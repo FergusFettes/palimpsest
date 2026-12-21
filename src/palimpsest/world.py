@@ -1,0 +1,259 @@
+"""The loop. It keeps the time, passes fields, takes commands and writes the log. It knows no biology.
+
+At each moment, in this order:
+  1. every process whose exchange is due covers its steps up to now, reading only what was published before
+     now; then all of them publish. The order they are listed in cannot change the result.
+  2. actors whose turn it is get a view and return commands.
+  3. commands sent for this moment are carried out.
+
+A command acts at once. Before it does, every process covers the whole steps already behind it, so trees
+felled in June are the trees of the last completed year, and the year in progress runs without them.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+from dataclasses import asdict
+from pathlib import Path
+
+import numpy as np
+
+from .actors import POLICIES, view_of
+from .commands import Account, Command, Experiment, Refused, judge
+from .parts import Board, Fields, Grid, Process
+
+
+class World:
+    def __init__(self, grid: Grid, parts: list[Process], seed: int = 0, scientific: bool = False,
+                 settings: dict | None = None):
+        self.grid, self.parts, self.seed, self.scientific = grid, list(parts), seed, scientific
+        self.settings = settings or {}
+        self.t, self.seq = 0, 0
+        self.board = Board()
+        self.accounts: dict[str, Account] = {}
+        self.policies: dict[str, object] = {}
+        self.waiting: list[Command] = []
+        self.log: list[dict] = []
+        self.experiments: list[dict] = []
+        self._check()
+        self.covered = {p.name: 0 for p in self.parts}
+        for p in self.parts:
+            self._post(p, p.start(grid, seed))
+        for p in self.parts:
+            p.begin({k: self.board.now(k) for k in p.reads})
+
+    def _check(self):
+        names = [p.name for p in self.parts]
+        if len(set(names)) < len(names):
+            raise ValueError(f"two parts share a name: {names}")
+        owner: dict[str, str] = {}
+        for p in self.parts:
+            if p.step < 1 or p.exchange < p.step or p.exchange % p.step:
+                raise ValueError(f"{p.name}: exchange must be a multiple of step")
+            for k in p.writes:
+                if k in owner:
+                    raise ValueError(f"field {k!r} is written by {owner[k]} and {p.name}")
+                owner[k] = p.name
+        for p in self.parts:
+            if lost := set(p.reads) - set(owner):
+                raise ValueError(f"{p.name} reads {sorted(lost)}, which nothing writes")
+            if bad := set(p.reads.values()) - {"last", "mean"}:
+                raise ValueError(f"{p.name}: unknown way to read {sorted(bad)}")
+
+    def _post(self, p: Process, fields: Fields):
+        if set(fields) != set(p.writes):
+            raise ValueError(f"{p.name} published {sorted(fields)}, declared {sorted(p.writes)}")
+        self.board.post(self.t, fields)
+
+    # ---- time ------------------------------------------------------------------------------------
+
+    def _cover(self, targets: dict[str, int]):
+        ran = []
+        for p in self.parts:
+            t0, t1 = self.covered[p.name], targets.get(p.name, 0)
+            if t1 > t0:
+                for a, b, fields in self.board.segments(p.reads, t0, t1, p.step):
+                    p.run(a, b, fields)
+                self.covered[p.name] = t1
+                ran.append(p)
+        for p in ran:
+            self._post(p, p.publish())
+        needed: dict[str, int] = {}
+        for p in self.parts:
+            for k in p.reads:
+                needed[k] = min(needed.get(k, self.covered[p.name]), self.covered[p.name])
+        self.board.trim(needed)
+
+    def _catch_up(self):
+        self._cover({p.name: self.t - self.t % p.step for p in self.parts})
+
+    def _next(self) -> int:
+        times = [self.t - self.t % p.exchange + p.exchange for p in self.parts]
+        times += [self.t - self.t % a.every + a.every for a in self.policies.values()]
+        times += [c.time for c in self.waiting]
+        return min(times, default=self.t + 1)
+
+    def advance(self, until: int) -> None:
+        if until < self.t:
+            raise ValueError(f"the world is already at month {self.t}")
+        while (t := self._next()) <= until:
+            self.t = t
+            self._cover({p.name: t for p in self.parts if t % p.exchange == 0})
+            for name, a in self.policies.items():
+                if t % a.every == 0:
+                    for c in a.act(view_of(self, self.accounts[name])):
+                        if c.actor != name:
+                            raise ValueError(f"{name} sent a command as {c.actor}")
+                        self._carry_out(c)
+            due = [c for c in self.waiting if c.time == t]
+            self.waiting = [c for c in self.waiting if c.time > t]
+            for c in due:
+                self._carry_out(c)
+        self.t = until
+
+    # ---- actors, commands, experiments -----------------------------------------------------------
+
+    def _record(self, book: list, entry: dict) -> dict:
+        entry = {"seq": self.seq, "at": self.t} | entry
+        self.seq += 1
+        book.append(entry)
+        return entry
+
+    def join(self, name: str, place=None, policy: str | None = None, sight: float | None = None, **settings) -> Account:
+        """Add an actor. Without a policy it is a player: it acts only through `submit`."""
+        if not name or name in self.accounts:
+            raise ValueError(f"the name {name!r} is empty or taken")
+        if place is None:
+            place = (self.grid.nx * self.grid.cell_m / 2, self.grid.ny * self.grid.cell_m / 2)
+        acc = Account(name, (float(place[0]), float(place[1])), paid_to=self.t, policy=policy, settings=settings, sight=sight)
+        if policy is not None:
+            self.policies[name] = POLICIES[policy](**settings)
+        self.accounts[name] = acc
+        self._record(self.log, {"type": "join", "name": name, "place": list(acc.place), "policy": policy, "sight": sight, "settings": settings})
+        return acc
+
+    def submit(self, cmd: Command) -> dict:
+        """Send a command. One for a later month waits, and is judged when that month comes."""
+        if cmd.time > self.t:
+            self.waiting.append(cmd)
+            return {"type": "command", "waiting": True} | cmd.as_dict()
+        return self._carry_out(cmd)
+
+    def _carry_out(self, cmd: Command) -> dict:
+        acc = self.accounts.get(cmd.actor)
+        out = {"type": "command"} | cmd.as_dict()
+        try:
+            cells, cost = judge(cmd, acc, self.grid, self.t, {k for p in self.parts for k in p.handles})
+            did = {}
+            if cmd.kind != "move":
+                self._catch_up()
+                for p in self.parts:
+                    if cmd.kind in p.handles:
+                        did |= p.effect(cmd.kind, cells, cmd.what)
+                        self._post(p, p.publish())
+        except Refused as e:
+            return self._record(self.log, out | {"ok": False, "reason": str(e)})
+        acc.pay(self.t, cost)
+        if cmd.kind == "move":
+            acc.place = cmd.place
+        return self._record(self.log, out | {"ok": True, "cost": cost, "did": did})
+
+    def experiment(self, e: Experiment) -> dict:
+        """Change a knob now. Processes read it from their next whole step."""
+        out = {"type": "experiment"} | e.as_dict() | {"time": self.t}
+        part = next((p for p in self.parts if p.name == e.part), None)
+        knob = next((k for k in part.knobs if k["key"] == e.knob), None) if part else None
+        reason = ("this run is marked scientific" if self.scientific else
+                  f"no knob {e.part}.{e.knob}" if knob is None else
+                  f"{e.knob} must be between {knob['min']} and {knob['max']}" if not knob["min"] <= e.value <= knob["max"] else None)
+        if reason:
+            return self._record(self.experiments, out | {"ok": False, "reason": reason})
+        self._catch_up()
+        part.turn(e.knob, float(e.value))
+        self._post(part, part.publish())
+        return self._record(self.experiments, out | {"ok": True})
+
+    # ---- keeping ---------------------------------------------------------------------------------
+
+    def digest(self) -> str:
+        """One hash over everything that decides the future."""
+        h = hashlib.sha256()
+        h.update(json.dumps([self.t, self.covered, [asdict(a) for a in self.accounts.values()],
+                             [c.as_dict() for c in self.waiting]], sort_keys=True).encode())
+        for p in self.parts:
+            for k, v in sorted(p.state().items()):
+                _feed(h, f"{p.name}/{k}", v)
+        for k, past in sorted(self.board.past.items()):
+            for t, v in past:
+                _feed(h, f"{k}@{t}", v)
+        return h.hexdigest()
+
+    def save(self, path) -> Path:
+        path = Path(path)
+        path.mkdir(parents=True, exist_ok=True)
+        meta = {"settings": self.settings, "t": self.t, "seq": self.seq, "covered": self.covered, "digest": self.digest(),
+                "accounts": [asdict(a) for a in self.accounts.values()], "waiting": [c.as_dict() for c in self.waiting],
+                "board": {k: [t for t, _ in past] for k, past in self.board.past.items()}}
+        (path / "run.json").write_text(json.dumps(meta, indent=1))
+        for name, book in (("log", self.log), ("experiments", self.experiments)):
+            (path / f"{name}.jsonl").write_text("".join(json.dumps(e) + "\n" for e in book))
+        arrays = {f"board/{i}/{k}": v for k, past in self.board.past.items() for i, (_, v) in enumerate(past)}
+        arrays |= {f"part/{p.name}/{k}": np.asarray(v) for p in self.parts for k, v in p.state().items()}
+        np.savez_compressed(path / "state.npz", **arrays)
+        return path
+
+    def restore(self, path) -> World:
+        """Put a freshly built world, with the same settings, into a saved state."""
+        path = Path(path)
+        meta, books = read_run(path)
+        with np.load(path / "state.npz") as z:
+            for p in self.parts:
+                head = f"part/{p.name}/"
+                p.load({k[len(head):]: z[k] for k in z.files if k.startswith(head)})
+            self.board = Board()
+            for k, times in meta["board"].items():
+                for i, t in enumerate(times):
+                    self.board.post(t, {k: z[f"board/{i}/{k}"]})
+        self.t, self.seq, self.covered = meta["t"], meta["seq"], meta["covered"]
+        self.log, self.experiments = books
+        for a in meta["accounts"]:
+            acc = Account(**a | {"place": tuple(a["place"])})
+            self.accounts[acc.name] = acc
+            if acc.policy:
+                self.policies[acc.name] = POLICIES[acc.policy](**acc.settings)
+        self.waiting = [Command(**c) for c in meta["waiting"]]
+        if self.digest() != meta["digest"]:
+            raise ValueError(f"{path} did not load to the state it was saved from")
+        return self
+
+    def replay(self, log: list[dict], experiments: list[dict], until: int) -> World:
+        """Run a fresh world through a recorded log. Actors with a policy do not think again: what they
+        sent is in the log. Any answer that differs from the recorded one is an error."""
+        for e in sorted(log + experiments, key=lambda e: e["seq"]):
+            self.advance(e["at"])
+            if e["type"] == "join":
+                self.join(e["name"], e["place"], None, e["sight"], **e["settings"])
+                self.accounts[e["name"]].policy = e["policy"]
+                self.log[-1]["policy"] = e["policy"]
+                continue
+            if e["type"] == "experiment":
+                new = self.experiment(Experiment(e["time"], e["part"], e["knob"], e["value"]))
+            else:
+                new = self._carry_out(Command(*(e[k] for k in ("actor", "time", "kind", "place", "size", "what"))))
+            if new != e:
+                raise ValueError(f"replay parted from the record at entry {e['seq']}: {new} against {e}")
+        self.advance(until)
+        return self
+
+
+def _feed(h, name, v):
+    v = np.asarray(v)
+    h.update(f"{name}{v.dtype}{v.shape}".encode())
+    h.update(np.ascontiguousarray(v).tobytes())
+
+
+def read_run(path) -> tuple[dict, tuple[list, list]]:
+    path = Path(path)
+    books = tuple([json.loads(x) for x in (path / f"{n}.jsonl").read_text().splitlines()] for n in ("log", "experiments"))
+    return json.loads((path / "run.json").read_text()), books
