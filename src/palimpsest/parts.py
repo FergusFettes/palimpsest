@@ -91,8 +91,9 @@ class Process:
     def publish(self) -> Fields:
         return {}
 
-    def effect(self, kind: str, share: np.ndarray, what: str) -> dict:
-        """Carry out an accepted command on a share (0 to 1) of each cell. Returns what it did, as plain numbers."""
+    def effect(self, kind: str, share: np.ndarray, what: str) -> tuple[float, dict]:
+        """Carry out an accepted command on a share (0 to 1) of each cell. Returns how much of it was done (0 to 1,
+        which scales the price) and what it did, as plain numbers."""
         raise NotImplementedError
 
     def turn(self, knob: str, value: float) -> None:

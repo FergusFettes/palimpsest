@@ -98,32 +98,30 @@ class Trees(Process):
         s = self.seen
         return {"cover": s["cover"], "height": s["height"], "stems": s["stems"], "basal_area": s["ba"].sum(-1)}
 
-    # ---- commands: TEMPORARY, these write weald's state arrays until it has calls for both --------------
+    # ---- commands ------------------------------------------------------------------------------------
 
     def effect(self, kind, share, what):
-        if kind == "plant" and what not in self.taxa:
-            raise Refused(f"cannot plant {what!r}; choose from {', '.join(self.taxa)}")
-        share = share[..., None, None, None]
-        n = np.array(self.trees["n"])
+        basal = self.seen["ba"].sum()
+        # weald keys an edit's draws by seed and year; a seed per edit keeps two in one year independent
+        draw = int(np.random.SeedSequence([self.seed, self.acts]).generate_state(1)[0])
         if kind == "clear":
             # Felling part of a cell thins its stands: weald has no place inside a cell to put a gap.
-            u = np.random.default_rng([self.seed, 104729, self.acts]).random(n.shape)
-            felled = np.minimum(np.floor(n * share + u), n)
-            basal = self.seen["ba"].sum() * self.grid.cell_ha
-            slow = np.where(share >= 1, 0.0, np.asarray(self.trees["slow"]))
-            self.trees = self.trees | {"n": jnp.asarray(n - felled), "slow": jnp.asarray(slow)}
-            self.ledger["felled"] += felled.sum((0, 1, 2, 4))
+            self.trees, moved = self.runner.clear(self.trees, share, seed=draw, year=0)
+            book, done = "felled", 1.0
+        elif what in self.taxa:
+            stand_ha = np.asarray(self.trees["frac"]) * self.grid.cell_ha
+            asked = PLANTED_PER_HA * stand_ha * share[..., None]
+            self.trees, moved = self.runner.plant(self.trees, what, asked)
+            book, done = "planted", float(moved.sum() / max(asked.sum(), 1e-9))
         else:
-            area = np.asarray(self.trees["frac"] * self.runner.model.cell_area * (1 - self.runner.model.treeless))
-            new = np.floor(area / 1e4 * PLANTED_PER_HA * share[..., 0, 0])
-            n[..., self.taxa.index(what), 0] += new
-            self.trees = self.trees | {"n": jnp.asarray(n)}
-            self.ledger["planted"][self.taxa.index(what)] += new.sum()
+            raise Refused(f"cannot plant {what!r}; choose from {', '.join(self.taxa)}")
         self.acts += 1
+        self.ledger[book] += moved.sum((0, 1, 2))
         self.seen = self._reduce(*self._look(self.trees))
-        if kind == "plant":
-            return {"stems planted": int(new.sum())}
-        return {"stems felled": int(felled.sum()), "basal area felled, m²": round(float(basal - self.seen["ba"].sum() * self.grid.cell_ha), 1)}
+        did = {f"stems {book}": int(moved.sum())}
+        if kind == "clear":
+            did["m² of basal area felled"] = round(float(basal - self.seen["ba"].sum()) * self.grid.cell_ha, 1)
+        return done, did
 
     def state(self):
         return ({k: np.asarray(v) for k, v in self.trees.items()} | {f"ledger/{k}": v for k, v in self.ledger.items()}

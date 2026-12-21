@@ -59,7 +59,7 @@ class Wood(Process):
     def effect(self, kind, share, what):
         gone = float((self.x * share).sum())
         self.x = self.x * (1 - share)
-        return {"gone": gone}
+        return 1.0, {"gone": gone}
 
     def state(self):
         return {"x": self.x}

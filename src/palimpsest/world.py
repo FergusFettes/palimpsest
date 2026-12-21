@@ -145,13 +145,16 @@ class World:
         out = {"type": "command"} | cmd.as_dict()
         try:
             share, ha, cost = judge(cmd, acc, self.grid, self.t, {k for p in self.parts for k in p.handles})
-            did = {}
+            did, done = {}, []
             if cmd.kind != "move":
                 self._catch_up()
                 for p in self.parts:
                     if cmd.kind in p.handles:
-                        did |= p.effect(cmd.kind, share, cmd.what)
+                        part, what = p.effect(cmd.kind, share, cmd.what)
+                        did |= what
+                        done.append(part)
                         self._post(p, p.publish())
+                cost *= max(done)
         except Refused as e:
             return self._record(self.log, out | {"ok": False, "reason": str(e)})
         acc.pay(self.t, cost)

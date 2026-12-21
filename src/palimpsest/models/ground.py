@@ -176,14 +176,20 @@ class WoldGround(GroundPart):
             "elevation": f["elevation"], "cell_soil_depth": f["soil_depth"],
         }
 
+    def _climate_note(self):
+        v = self.values
+        if v == {"warmer": 0.0, "wetter": 1.0}:
+            return dict(what="Climate", status="measured", text="The 1981 to 2010 average year, repeated every year. It is not a past climate.")
+        return dict(what="Climate", status="invented", text=f"The 1981 to 2010 average year, changed by hand: {v['warmer']:+g} °C and {v['wetter']:g} times the rain.")
+
     def notes(self):
         m = self.manifest
         priors = [k for k, v in m["fields"].items() if v.get("confidence") == "prior" and k != "wetness[class]"]
         credit = sorted({s["licence"]["attribution"] for s in m["sources"].values() if s["licence"].get("attribution")})
         return [
             dict(what="Terrain and rivers", status="measured", text=f"wold {m['wold']}, {m['water']} water: today's terrain with canals, drains and reservoirs left out."),
-            dict(what="Climate", status="measured", text="The 1981 to 2010 average year, repeated every year. It is not a past climate."),
+            self._climate_note(),
             dict(what="Soils and habitats", status="prior", text="From rules, not surveys: " + ", ".join(priors) + "."),
-            dict(what="Filled in", status="prior", text="; ".join(f"{k}: {v}" for k, v in self.FILLED.items()) + "."),
+            dict(what="Values filled in", status="prior", text="; ".join(f"{k}: {v}" for k, v in self.FILLED.items()) + "."),
             dict(what="Sources", status="measured", text=f"{m['licence']['name']}. " + " · ".join(credit)),
         ]

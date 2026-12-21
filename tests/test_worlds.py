@@ -52,7 +52,7 @@ def test_clearing_and_planting_do_what_the_log_says(lived):
     w, _ = lived
     mine = [e for e in w.log if e.get("actor") == "ann"]
     assert [e["ok"] for e in mine] == [True, True]
-    assert mine[0]["did"]["stems planted"] > 0 and mine[1]["did"]["stems felled"] > 0
+    assert mine[0]["did"]["stems planted"] > 0 and 0 < mine[0]["cost"] <= 2 * mine[0]["area_ha"] and mine[1]["did"]["stems felled"] > 0
     assert any(e.get("actor") == "bot" and e["kind"] == "clear" and e["ok"] for e in w.log)
 
 
