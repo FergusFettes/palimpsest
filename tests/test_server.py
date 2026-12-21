@@ -48,6 +48,7 @@ def test_two_tabs_two_worlds_commands_save_and_play(ask):
     assert ask(f"/w/{b}/head")[1]["packets"] == 1
     assert ask(f"/w/{a}/save", {"name": "one"})[0] == 200
     assert ask(f"/w/{a}/save", {"name": "../one"})[0] == 400 and ask(f"/w/{a}/save", {"name": "one"})[0] == 400
+    assert [len(r["weald"]) for r in ask("/menu")[1]["runs"]] == [7]
     play = ask("/play", {"name": "one"})[1]["id"]
     assert ask(f"/w/{play}/head")[1]["kind"] == "recorded"
     assert ask(f"/w/{play}/packet", {"i": 2}) == ask(f"/w/{a}/packet", {"i": 2})
