@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import hashlib
+import json
 import platform
+import shutil
 import subprocess
 from importlib.metadata import distribution, version
 from pathlib import Path
@@ -14,16 +17,38 @@ SIZES = {"island": {32: "32 × 32, 240 m", 64: "64 × 64, 120 m", 128: "128 × 1
 DEFAULTS = {"world": "island", "size": 64, "model": "light", "seed": 1, "scientific": False, "exchange_years": 5, "climate": {}}
 
 
-def versions() -> dict:
-    import json
+def _git(*args) -> str | None:
+    """git's answer, or None if it failed. An absolute path, no cwd and close_fds=False let Python use
+    posix_spawn: forking after the geo libraries are loaded can crash the child on macOS."""
+    exe = shutil.which("git")
+    if not exe:
+        return None
+    r = subprocess.run([exe, "-C", str(HERE), *args], capture_output=True, text=True, close_fds=False)
+    return r.stdout.strip() if r.returncode == 0 and r.stdout.strip() else None
 
+
+def _versions() -> dict:
     out = {k: version(k) for k in ("numpy", "jax", "jaxlib")} | {"python": platform.python_version(), "machine": platform.machine()}
     for k in ("weald", "wold"):
         url = json.loads(distribution(k).read_text("direct_url.json") or "{}")
-        out[k] = url.get("vcs_info", {}).get("commit_id", version(k))
-    git = subprocess.run(["git", "describe", "--always", "--dirty", "--abbrev=40"], cwd=Path(__file__).parent, capture_output=True, text=True)
-    out["palimpsest"] = git.stdout.strip() or version("palimpsest-sim")
+        out[k] = url.get("vcs_info", {}).get("commit_id") or UNKNOWN
+    tracked = _git("ls-files", "--error-unmatch", "build.py")  # not some other repository around an install
+    out["palimpsest"] = (tracked and _git("describe", "--always", "--dirty", "--abbrev=40")) or UNKNOWN
+    h = hashlib.sha256()
+    for f in sorted(HERE.rglob("*.py")):
+        h.update(f"{f.relative_to(HERE)}\0".encode() + f.read_bytes() + b"\0")
+    out["palimpsest_source"] = h.hexdigest()
     return out
+
+
+UNKNOWN = "unknown"
+HERE = Path(__file__).parent
+VERSIONS = _versions()  # once, at import: the code this process runs, whatever happens to the files later
+
+
+def differences(was: dict) -> list[str]:
+    """How this program differs from the one that made a run. An unknown version never counts as the same."""
+    return [f"{k}: was {was.get(k, UNKNOWN)}, now {v}" for k, v in VERSIONS.items() if v == UNKNOWN or was.get(k) != v]
 
 
 def settle(given: dict) -> dict:
@@ -53,7 +78,7 @@ def build(given: dict | None = None) -> World:
             raise ValueError(f"climate {k}={v} is not allowed here")
         ground.turn(k, float(v))
     trees = Trees(ground.classes, s["model"], int(s["exchange_years"]))
-    return World(ground.grid, [ground, trees], s["seed"], s["scientific"], s | {"versions": versions()})
+    return World(ground.grid, [ground, trees], s["seed"], s["scientific"], s | {"versions": VERSIONS})
 
 
 def load(path) -> World:

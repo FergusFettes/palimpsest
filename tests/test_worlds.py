@@ -103,6 +103,29 @@ def test_settings_carry_the_model_commits(lived):
         settle({"size": 33})
 
 
+def test_a_failed_git_call_is_recorded_as_unknown(monkeypatch):
+    from palimpsest import build as b
+
+    assert b.VERSIONS["palimpsest"] != b.UNKNOWN and len(b.VERSIONS["palimpsest_source"]) == 64
+    assert b.differences(b.VERSIONS) == []
+    monkeypatch.setattr(b.shutil, "which", lambda _: None)
+    lost = b._versions()
+    assert lost["palimpsest"] == b.UNKNOWN and lost["palimpsest_source"] == b.VERSIONS["palimpsest_source"]
+    assert any(d.startswith("palimpsest:") for d in b.differences(lost))
+
+
+def test_git_never_forks(monkeypatch):
+    import subprocess
+
+    from palimpsest import build as b
+
+    def no(*a, **k):
+        raise AssertionError("forked")
+
+    monkeypatch.setattr(subprocess, "_fork_exec", no)
+    assert b._git("rev-parse", "HEAD")
+
+
 @have_store
 def test_humber_square_grows_and_names_what_it_filled_in():
     w = build(dict(world="humber", size=10))

@@ -51,12 +51,10 @@ def main():
         print(f"{s.world.t // 12} years at {s.world.t / 12 / (time.perf_counter() - t):.1f} years/s")
         s.save(a.runs, a.name)
     else:
-        from .build import read_run, replay, versions
+        from .build import differences, read_run, replay
 
-        was = read_run(a.runs / a.name)[0]["settings"]["versions"]
-        for k, v in versions().items():
-            if was.get(k) != v:
-                print(f"{k} was {was.get(k)}, now {v}")
+        for d in differences(read_run(a.runs / a.name)[0]["settings"]["versions"]):
+            print(d)
         _, same = replay(a.runs / a.name)
         print("the same, bit for bit" if same else "NOT the same")
         raise SystemExit(0 if same else 1)
