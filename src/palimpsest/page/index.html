@@ -7,7 +7,7 @@
 body{background:var(--bg);color:var(--ink);font:14px/1.45 ui-sans-serif,system-ui,sans-serif;display:grid;grid-template-columns:minmax(0,1fr) 320px;height:100vh}
 #stage{position:relative;min-width:0;min-height:0;overflow:hidden;background:var(--sea)}
 #map{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair;touch-action:none}
-#clock{position:absolute;left:18px;top:14px;font:600 34px/1 ui-monospace,Menlo,monospace;font-variant-numeric:tabular-nums;text-shadow:0 2px 0 #0008;pointer-events:none}
+#clock{position:absolute;left:18px;top:14px;font:600 34px/1 ui-monospace,Menlo,monospace;font-variant-numeric:tabular-nums;background:#14211fd9;padding:8px 10px 5px;border-radius:3px;pointer-events:none}
 #clock small{display:block;font:12px/1.6 ui-monospace,Menlo,monospace;color:var(--ink)}
 #foot{position:absolute;left:18px;right:18px;bottom:14px;pointer-events:none;display:grid;gap:6px;justify-items:start}
 #foot div{background:#14211fd9;padding:3px 8px;border-radius:3px}#foot div:empty{display:none}
@@ -60,12 +60,12 @@ async function bin(u,b){const r=await post(u,b);if(r.headers.get("Content-Type")
 let chain=Promise.resolve();const serial=f=>chain=chain.then(f).catch(e=>{say(e.message==="Failed to fetch"?"The server has stopped. Start it again, then reload.":e.message);setPlay(false)});
 function setPlay(v){playing=v;$("play").textContent=v?"Pause":"Play";$("play").setAttribute("aria-pressed",v);if(v)pump()}
 
-function open_(k,auto){gen++;id=k;W=F=E=me=pick=null;queue=[];hist=[];next=0;ended=false;rate=0;setPlay(false);location.hash=k;
- serial(async()=>{const r=await bin(w("head")),h=r.h,c=h.ny*h.nx;W={...h,c};W.land=r.take(c);W.elev=new Uint16Array(r.take(2*c).slice().buffer);
+function open_(k,auto){const g=++gen;id=k;W=F=E=me=pick=null;queue=[];hist=[];next=0;ended=false;rate=0;setPlay(false);location.hash=k;
+ serial(async()=>{if(g!==gen)return;const r=await bin(w("head")),h=r.h,c=h.ny*h.nx;W={...h,c};W.land=r.take(c);W.elev=new Uint16Array(r.take(2*c).slice().buffer);
   for(const l of W.layers)l.rgb=l.colours.map(rgb);px.width=W.nx;px.height=W.ny;W.sh=shade();view=W.layers[0].key;
   const rec=W.kind==="recorded";next=rec?0:W.packets-1;$("recbox").hidden=!rec;$("seek").max=W.packets-1;$("save").disabled=rec;$("toolbox").hidden=$("expbox").hidden=rec;
-  if(!rec){me=sessionStorage["me"+k];if(!me)me=sessionStorage["me"+k]=(await ask(w("join"))).name}
-  controls();await pull();flush();say(rec?"":"");if(auto)setPlay(true);menu()})}
+  if(!rec){me=sessionStorage["me"+k];if(!me){const j=await ask(w("join"));me=sessionStorage["me"+k]=j.name;next=j.packet}}
+  controls();await pull();flush();say("");if(auto)setPlay(true);menu()})}
 async function pull(){const r=await bin(w("packet"),{i:next});if(!r){ended=true;return}
  next++;const h=r.h,n=h.times.length,fr=h.times.map(t=>({t}));for(const k of h.layers)for(let i=0;i<n;i++)fr[i][k]=r.take(W.c);
  fr[n-1].end={h,total:r.take(W.c),share:r.take(W.c*W.detail.labels.length)};if(h.ms)rate=n*1000/h.ms;queue.push(...fr)}
@@ -95,7 +95,7 @@ function paint(){if(!W)return;const{nx,ny,c,land}=W,im=pc.createImageData(nx,ny)
  if(hover&&tool!=="look"){cx.strokeStyle="#fff";cx.beginPath();cx.arc(hover.x,hover.y,Math.max(2,$("radius").value*m),0,7);cx.stroke()}
  $("year").textContent="Year "+(F?Math.floor(F.t/12):0)}
 function status(){const h=E.h;$("sub").textContent=[...h.stats,rate?`model runs ${rate<10?rate.toFixed(1):rate.toFixed(0)} years/s`:""].filter(Boolean).join(" · ");
- const a=h.actors.find(a=>a.name===me);$("me").textContent=a?`You are ${me}, with ${a.work} work to spend. Clearing a hectare costs 1. These prices are invented.`:"";
+ const a=h.actors.find(a=>a.name===me);$("me").textContent=a?`You are ${me}, with ${a.work} work to spend. Clearing a hectare costs 1, planting one costs 2. These prices are invented.`:"";
  if(W.kind==="recorded"){$("seek").value=next-1;$("recat").textContent="year "+Math.floor(h.times.at(-1)/12)}}
 function list(){const T=W.detail.labels.length;let v=E.h.mean,u="Whole map";if(pick){const i=pick.y*W.nx+pick.x,b=E.total[i]*W.detail.per;v=Array.from(E.share.subarray(i*T,i*T+T),s=>s/255*b);u=W.land[i]?`This cell, ${W.elev[i]} m up`:"Sea"}
  $("who").textContent=`${u}: ${W.detail.label.toLowerCase()}, ${W.detail.unit}`;const m=Math.max(1,...v),L=$("list");
@@ -108,9 +108,10 @@ function controls(){tool="look";$("toolset").hidden=true;
  $("tools").replaceChildren(choice("Inspect",()=>{tool="look";$("toolset").hidden=true},true),...W.tools.map(t=>choice(t.kind[0].toUpperCase()+t.kind.slice(1),()=>{tool=t.kind;$("toolset").hidden=false;$("radius").min=t.min;$("radius").max=t.max;const c=W.choices[t.kind];$("what").hidden=!c;if(c)$("what").replaceChildren(...c.map(x=>el("option",{textContent:x})))})));
  $("views").replaceChildren(...W.layers.map((l,i)=>choice(l.label,()=>{view=l.key;paint()},!i)));
  $("knobs").replaceChildren(...W.knobs.map(k=>{const o=el("output"),i=el("input",{type:"range",min:k.min,max:k.max,step:k.step,value:k.value}),t=()=>o.textContent=`${i.value} ${k.unit}`;i.setAttribute("aria-label",k.label);i.oninput=t;t();
-  i.onchange=()=>serial(async()=>{const r=await send("experiment",{part:k.part,knob:k.key,value:+i.value});if(r)say(`${k.label}: ${i.value} ${k.unit}, from year ${r.year}.`)});return el("div",{},el("label",{},k.label,o),i)}));
+  i.onchange=()=>serial(async()=>{const r=await send("experiment",{part:k.part,knob:k.key,value:+i.value});if(r){W.notes=r.notes;notes()}if(r)say(`${k.label}: ${i.value} ${k.unit}, from year ${r.year}.`)});return el("div",{},el("label",{},k.label,o),i)}));
  if(!W.knobs.length)$("knobs").replaceChildren(el("p",{textContent:"This run is marked scientific, so nothing can be changed by hand."}));
- $("notes").replaceChildren(...W.notes.flatMap(n=>[el("dt",{},n.what+", ",el("em",{textContent:n.status})),el("dd",{textContent:n.text})]));
+ notes()}
+function notes(){$("notes").replaceChildren(...W.notes.flatMap(n=>[el("dt",{},n.what+", ",el("em",{textContent:n.status})),el("dd",{textContent:n.text})]));
  const of=s=>W.notes.filter(n=>n.status===s).map(n=>n.what.toLowerCase()).join(", ");$("truth").textContent=[["invented","Invented"],["prior","Assumed, not measured"]].map(([s,l])=>of(s)&&`${l}: ${of(s)}`).filter(Boolean).join(". ")+"."}
 async function menu(){const m=await ask("/menu"),b=(t,f)=>{const x=el("button",{className:"link",textContent:t});x.onclick=f;return x};
  $("menu").replaceChildren(...m.worlds.filter(x=>x.id!==id).map(x=>b(`Join ${x.world}, ${x.model}, year ${x.years}`,()=>open_(x.id))),...m.runs.map(x=>b(`Play ${x.name}, ${x.years} years`,()=>serial(async()=>open_((await ask("/play",{name:x.name})).id,true)))))}

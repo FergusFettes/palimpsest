@@ -76,7 +76,8 @@ class Live:
             if what == "join":
                 name = next(n for i in range(1, 10**6) if (n := f"player {i}") not in w.accounts)
                 w.join(name)
-                return {"name": name}
+                self._still(what)
+                return {"name": name, "packet": len(self.packets) - 1}
             if what == "policy":
                 name = next(n for i in range(1, 10**6) if (n := f"clearer {i}") not in w.accounts)
                 w.join(name, policy="clearer", sight=1500.0 if w.grid.cell_m < 500 else 3000.0)
@@ -85,6 +86,7 @@ class Live:
                 r = w.submit(Command(q["actor"], w.t, q["kind"], q["place"], q.get("size", 0.0), q.get("what", "")))
             elif what == "experiment":
                 r = w.experiment(Experiment(w.t, q["part"], q["knob"], float(q["value"])))
+                r = r | {"notes": [n for p in w.parts for n in p.notes()]}
             else:
                 raise KeyError(what)
             if r["ok"]:

@@ -42,7 +42,7 @@ def test_two_tabs_two_worlds_commands_save_and_play(ask):
     assert p["times"] == [12, 24, 36, 48, 60] and size == 32 * 32 * (5 * len(p["layers"]) + 1 + len(head["labels"] if "labels" in head else head["detail"]["labels"]))
     me = ask(f"/w/{a}/join")[1]["name"]
     r = ask(f"/w/{a}/command", dict(actor=me, kind="clear", place=[3840, 3840], size=300))[1]
-    assert r["ok"] and r["packet"] == 2 and ask(f"/w/{a}/packet", {"i": 2})[1]["times"] == [60]
+    assert r["ok"] and r["packet"] == 3 and ask(f"/w/{a}/packet", {"i": 3})[1]["times"] == [60]
     assert not ask(f"/w/{a}/command", dict(actor="nobody", kind="clear", place=[1, 1], size=300))[1]["ok"]
     assert ask(f"/w/{a}/experiment", dict(part="ground", knob="t_sea", value=6))[1]["ok"]
     assert ask(f"/w/{b}/head")[1]["packets"] == 1
