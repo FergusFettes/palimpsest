@@ -64,6 +64,9 @@ class Trees(Process):
                            dispersal="two_dt", support_m=max(300.0, 1.5 * self.grid.cell_m), **self.cfg)
         self.taxa = list(self.runner.lib.names)
         self.trees = self.runner.init_state(0)
+        self.acts = 0
+        # stems since year 0, by taxon: standing = recruited + planted - died - felled
+        self.ledger = {k: np.zeros(len(self.taxa)) for k in ("recruited", "died", "planted", "felled")}
         self._look = jax.jit(self._observe)
         self.seen = self._reduce(*self._look(self.trees))
 
@@ -71,6 +74,8 @@ class Trees(Process):
         self.ground.now = fields
         for y in range(t0 // YEAR, t1 // YEAR):
             self.trees, raw, area = self.runner.run(range(y, y + 1), seed=self.seed, state=self.trees)
+            for k, col in (("recruited", "recruits"), ("died", "deaths")):
+                self.ledger[k] += raw[0][..., I[col]].sum((0, 1, 2))
             if self.filming or (y + 1) * YEAR == t1:
                 self.seen = self._reduce(raw[0], area[0])
             if self.filming:
@@ -93,29 +98,41 @@ class Trees(Process):
         s = self.seen
         return {"cover": s["cover"], "height": s["height"], "stems": s["stems"], "basal_area": s["ba"].sum(-1)}
 
-    # ---- commands: these reach into weald's state, which has no call for either ------------------------
+    # ---- commands: TEMPORARY, these write weald's state arrays until it has calls for both --------------
 
-    def effect(self, kind, cells, what):
-        n, m = self.trees["n"], jnp.asarray(cells)[..., None, None, None]
-        if kind == "clear":
-            before = self.seen
-            self.trees = self.trees | {k: jnp.where(m, 0.0, self.trees[k]) for k in ("n", "slow")}
-            self.seen = self._reduce(*self._look(self.trees))
-            lost = {k: float((before[k][cells]).sum() * self.grid.cell_ha) for k in ("stems", "ba")}
-            return {"stems felled": round(lost["stems"]), "basal area felled, m²": round(lost["ba"], 1)}
-        if what not in self.taxa:
+    def effect(self, kind, share, what):
+        if kind == "plant" and what not in self.taxa:
             raise Refused(f"cannot plant {what!r}; choose from {', '.join(self.taxa)}")
-        area = self.trees["frac"] * self.runner.model.cell_area * (1 - self.runner.model.treeless)
-        new = jnp.where(m[..., 0, 0], jnp.floor(area / 1e4 * PLANTED_PER_HA), 0.0)
-        self.trees = self.trees | {"n": n.at[..., self.taxa.index(what), 0].add(new)}
+        share = share[..., None, None, None]
+        n = np.array(self.trees["n"])
+        if kind == "clear":
+            # Felling part of a cell thins its stands: weald has no place inside a cell to put a gap.
+            u = np.random.default_rng([self.seed, 104729, self.acts]).random(n.shape)
+            felled = np.minimum(np.floor(n * share + u), n)
+            basal = self.seen["ba"].sum() * self.grid.cell_ha
+            slow = np.where(share >= 1, 0.0, np.asarray(self.trees["slow"]))
+            self.trees = self.trees | {"n": jnp.asarray(n - felled), "slow": jnp.asarray(slow)}
+            self.ledger["felled"] += felled.sum((0, 1, 2, 4))
+        else:
+            area = np.asarray(self.trees["frac"] * self.runner.model.cell_area * (1 - self.runner.model.treeless))
+            new = np.floor(area / 1e4 * PLANTED_PER_HA * share[..., 0, 0])
+            n[..., self.taxa.index(what), 0] += new
+            self.trees = self.trees | {"n": jnp.asarray(n)}
+            self.ledger["planted"][self.taxa.index(what)] += new.sum()
+        self.acts += 1
         self.seen = self._reduce(*self._look(self.trees))
-        return {"saplings planted": int(new.sum())}
+        if kind == "plant":
+            return {"stems planted": int(new.sum())}
+        return {"stems felled": int(felled.sum()), "basal area felled, m²": round(float(basal - self.seen["ba"].sum() * self.grid.cell_ha), 1)}
 
     def state(self):
-        return {k: np.asarray(v) for k, v in self.trees.items()}
+        return ({k: np.asarray(v) for k, v in self.trees.items()} | {f"ledger/{k}": v for k, v in self.ledger.items()}
+                | {"acts": np.int64(self.acts)})
 
     def load(self, state):
-        self.trees = {k: jnp.asarray(v) for k, v in state.items()}
+        self.acts = int(state["acts"])
+        self.ledger = {k: np.array(state[f"ledger/{k}"]) for k in self.ledger}
+        self.trees = {k: jnp.asarray(v) for k, v in state.items() if k != "acts" and not k.startswith("ledger/")}
         self.seen = self._reduce(*self._look(self.trees))
 
     def notes(self):

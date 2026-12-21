@@ -144,20 +144,20 @@ class World:
         acc = self.accounts.get(cmd.actor)
         out = {"type": "command"} | cmd.as_dict()
         try:
-            cells, cost = judge(cmd, acc, self.grid, self.t, {k for p in self.parts for k in p.handles})
+            share, ha, cost = judge(cmd, acc, self.grid, self.t, {k for p in self.parts for k in p.handles})
             did = {}
             if cmd.kind != "move":
                 self._catch_up()
                 for p in self.parts:
                     if cmd.kind in p.handles:
-                        did |= p.effect(cmd.kind, cells, cmd.what)
+                        did |= p.effect(cmd.kind, share, cmd.what)
                         self._post(p, p.publish())
         except Refused as e:
             return self._record(self.log, out | {"ok": False, "reason": str(e)})
         acc.pay(self.t, cost)
         if cmd.kind == "move":
             acc.place = cmd.place
-        return self._record(self.log, out | {"ok": True, "cost": cost, "did": did})
+        return self._record(self.log, out | {"ok": True, "area_ha": ha, "cost": cost, "did": did})
 
     def experiment(self, e: Experiment) -> dict:
         """Change a knob now. Processes read it from their next whole step."""

@@ -61,14 +61,14 @@ class Kind:
     invented for play and describe nobody."""
 
     max_size: float
+    min_size: float = 0.0
     per_ha: float = 0.0
     per_km: float = 0.0
-    on_land: bool = True
 
 
 RULES = {
-    "clear": Kind(max_size=2000.0, per_ha=1.0),
-    "plant": Kind(max_size=2000.0, per_ha=2.0),
+    "clear": Kind(min_size=10.0, max_size=2000.0, per_ha=1.0),
+    "plant": Kind(min_size=10.0, max_size=2000.0, per_ha=2.0),
     "move": Kind(max_size=0.0, per_km=1.0),
 }
 WORK_START, WORK_PER_YEAR, WORK_MAX = 1000.0, 100.0, 2000.0
@@ -98,7 +98,7 @@ class Refused(Exception):
 
 
 def judge(cmd: Command, account: Account | None, grid, now: int, handled: set[str]):
-    """(cells, cost) of a legal command, or Refused. The same for every sender. Says nothing about what the
+    """(share of each cell, hectares, cost) of a legal command, or Refused. The same for every sender. Says nothing about what the
     sender can see."""
     rule = RULES.get(cmd.kind)
     if account is None:
@@ -110,13 +110,16 @@ def judge(cmd: Command, account: Account | None, grid, now: int, handled: set[st
     x, y = cmd.place
     if not (0 <= x < grid.nx * grid.cell_m and 0 <= y < grid.ny * grid.cell_m):
         raise Refused("that place is off the map")
-    if not 0 <= cmd.size <= rule.max_size:
-        raise Refused(f"size must be between 0 and {rule.max_size:g} m")
-    cells = grid.disc(cmd.place, cmd.size) & grid.land
-    if rule.on_land and not cells.any():
+    if not rule.min_size <= cmd.size <= rule.max_size:
+        raise Refused(f"size must be between {rule.min_size:g} and {rule.max_size:g} m")
+    if cmd.kind == "move" and not grid.disc(cmd.place, 0.0)[grid.land].any():
+        raise Refused("there is no land there")
+    share = grid.share(cmd.place, cmd.size) * grid.land
+    ha = float(share.sum()) * grid.cell_ha
+    if cmd.kind != "move" and ha <= 0:
         raise Refused("there is no land there")
     km = math.hypot(x - account.place[0], y - account.place[1]) / 1000
-    cost = rule.per_ha * float(cells.sum()) * grid.cell_ha + rule.per_km * km
+    cost = rule.per_ha * ha + rule.per_km * km
     if cost > account.balance(now):
         raise Refused(f"needs {cost:.0f} work and {account.name} has {account.balance(now):.0f}")
-    return cells, cost
+    return share, ha, cost

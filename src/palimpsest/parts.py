@@ -48,6 +48,17 @@ class Grid:
         hit[int(place[1] // self.cell_m), int(place[0] // self.cell_m)] = True
         return hit
 
+    def share(self, place, radius: float) -> np.ndarray:
+        """Share of each cell's area inside the circle, so a circle covers the same ground at any cell size."""
+        c, (cx, cy) = self.cell_m, place
+        x0, y0 = np.arange(self.nx) * c, np.arange(self.ny)[:, None, None] * c
+        a = np.clip(cx - radius, x0, x0 + c)
+        w = np.clip(cx + radius, x0, x0 + c) - a
+        x = a[:, None] + w[:, None] * (np.arange(64) + 0.5) / 64
+        half = np.sqrt(np.maximum(radius**2 - (x - cx) ** 2, 0.0))
+        tall = np.clip(cy + half, y0, y0 + c) - np.clip(cy - half, y0, y0 + c)
+        return np.clip(tall.mean(-1) * w / c**2, 0.0, 1.0)
+
 
 class Process:
     """Acts everywhere at each of its steps, and meets the other parts only through fields.
@@ -80,8 +91,8 @@ class Process:
     def publish(self) -> Fields:
         return {}
 
-    def effect(self, kind: str, cells: np.ndarray, what: str) -> dict:
-        """Carry out an accepted command on a mask of cells. Returns what it did, as plain numbers."""
+    def effect(self, kind: str, share: np.ndarray, what: str) -> dict:
+        """Carry out an accepted command on a share (0 to 1) of each cell. Returns what it did, as plain numbers."""
         raise NotImplementedError
 
     def turn(self, knob: str, value: float) -> None:

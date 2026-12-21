@@ -73,7 +73,7 @@ class Clearer:
         wood = v.grid.land & (np.nan_to_num(v.fields["cover"]) > self.closed)
         if wood.any():
             at = to(np.where(wood, d, np.inf))
-            cost = (v.grid.disc(at, self.radius) & v.grid.land).sum() * v.grid.cell_ha * RULES["clear"].per_ha
+            cost = np.pi * self.radius**2 / 1e4 * RULES["clear"].per_ha
             if cost + np.hypot(at[0] - v.place[0], at[1] - v.place[1]) / 1000 > v.work:
                 return []
             return [Command(v.name, v.time, "clear", at, self.radius), Command(v.name, v.time, "move", at)]

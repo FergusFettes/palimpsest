@@ -56,9 +56,9 @@ class Wood(Process):
     def publish(self):
         return {"cover": self.x}
 
-    def effect(self, kind, cells, what):
-        gone = float(self.x[cells].sum())
-        self.x = np.where(cells, 0.0, self.x)
+    def effect(self, kind, share, what):
+        gone = float((self.x * share).sum())
+        self.x = self.x * (1 - share)
         return {"gone": gone}
 
     def state(self):
@@ -133,10 +133,18 @@ def test_a_command_inside_an_exchange_acts_on_the_last_whole_year():
     w = world(exchange=10 * YEAR)
     w.join("ann")
     w.advance(3 * YEAR + 5)
-    r = w.submit(clear(w.t))
-    assert r["ok"] and r["did"]["gone"] == 5 * 3.0  # five cells, three finished years
+    r = w.submit(clear(w.t, size=200.0))
+    assert r["ok"] and r["did"]["gone"] == pytest.approx(3.0 * r["area_ha"])  # one-hectare cells, three finished years
     w.advance(10 * YEAR)
     assert w.board.now("cover")[2, 2] == 7.0 and w.board.now("cover")[5, 5] == 10.0
+
+
+def test_a_circle_covers_the_same_ground_at_any_cell_size():
+    for n, cell in ((1, 1000.0), (8, 125.0), (50, 20.0)):
+        g = Grid(n, n, cell, np.ones((n, n), bool))
+        for r in (10.0, 150.0, 400.0):
+            assert g.share((510.0, 490.0), r).sum() * g.cell_ha == pytest.approx(np.pi * r * r / 1e4, rel=0.01)
+        assert g.share((0.0, 0.0), 150.0).sum() * g.cell_ha == pytest.approx(np.pi * 150**2 / 4e4, rel=0.01)
 
 
 def test_a_waiting_command_is_judged_when_its_month_comes():
@@ -148,7 +156,7 @@ def test_a_waiting_command_is_judged_when_its_month_comes():
 
 
 @pytest.mark.parametrize("cmd, why", [
-    (clear(0, who="bob"), "no actor"), (clear(0, x=900.0), "off the map"), (clear(0, y=10.0, size=0), "no land"),
+    (clear(0, who="bob"), "no actor"), (clear(0, x=900.0), "off the map"), (clear(0, y=10.0, size=10.0), "no land"),
     (clear(0, size=9e9), "size"), (Command("ann", 0, "burn", (1, 1)), "nothing"), (clear(-1), "passed"),
     (Command("ann", 0, "plant", (250, 250), 10, "oak"), "nothing"),
 ])

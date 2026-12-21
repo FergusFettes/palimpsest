@@ -52,8 +52,34 @@ def test_clearing_and_planting_do_what_the_log_says(lived):
     w, _ = lived
     mine = [e for e in w.log if e.get("actor") == "ann"]
     assert [e["ok"] for e in mine] == [True, True]
-    assert mine[0]["did"]["saplings planted"] > 0 and mine[1]["did"]["stems felled"] > 0
+    assert mine[0]["did"]["stems planted"] > 0 and mine[1]["did"]["stems felled"] > 0
     assert any(e.get("actor") == "bot" and e["kind"] == "clear" and e["ok"] for e in w.log)
+
+
+def test_every_stem_is_in_the_ledger(lived):
+    trees = lived[0].parts[1]
+    book = trees.ledger
+    assert all(v.sum() > 0 for v in book.values())
+    standing = np.asarray(trees.trees["n"]).sum((0, 1, 2, 4))
+    assert np.array_equal(standing, book["recruited"] + book["planted"] - book["died"] - book["felled"])
+
+
+def test_a_full_clear_also_resets_slow_growth_and_a_partial_one_takes_its_share():
+    w = build(ISLAND)
+    w.join("ann")
+    w.advance(25 * YEAR)
+    trees = w.parts[1]
+    cell = tuple(int(v // w.grid.cell_m) for v in MIDDLE)
+    trees.trees = trees.trees | {"slow": trees.trees["slow"] + 2.0}
+    assert np.asarray(trees.trees["n"])[cell].any()
+    before = np.asarray(trees.trees["n"]).sum((2, 3, 4))
+    r = w.submit(Command("ann", w.t, "clear", MIDDLE, 700.0))
+    share = w.grid.share(MIDDLE, 700.0) * w.grid.land
+    left = np.asarray(trees.trees["n"]).sum((2, 3, 4))
+    assert not np.asarray(trees.trees["slow"])[cell].any() and left[cell] == 0
+    assert np.array_equal(left[share == 0], before[share == 0])
+    assert r["did"]["stems felled"] == pytest.approx((before * share).sum(), rel=0.02)
+    assert r["area_ha"] == pytest.approx(share.sum() * w.grid.cell_ha)
 
 
 def test_replay_ends_in_the_same_bits(lived):
