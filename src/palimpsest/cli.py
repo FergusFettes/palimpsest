@@ -1,0 +1,62 @@
+"""palimpsest serve | record | replay"""
+
+from __future__ import annotations
+
+import argparse
+import os
+import time
+from pathlib import Path
+
+
+def main():
+    ap = argparse.ArgumentParser(prog="palimpsest", description=__doc__)
+    sub = ap.add_subparsers(dest="do", required=True)
+    for name, text in (("serve", "open the viewer on 127.0.0.1"), ("record", "run a world without the page and save it"),
+                       ("replay", "rebuild a saved run from its log and compare every bit")):
+        p = sub.add_parser(name, help=text)
+        p.add_argument("--runs", type=Path, default=Path("runs"))
+        if name == "serve":
+            p.add_argument("--port", type=int, default=8795)
+        else:
+            p.add_argument("name")
+        if name == "record":
+            p.add_argument("--world", default="island")
+            p.add_argument("--size", type=int, default=64)
+            p.add_argument("--model", default="light")
+            p.add_argument("--seed", type=int, default=1)
+            p.add_argument("--years", type=int, default=200)
+            p.add_argument("--clearer", action="store_true", help="add the scripted clearer")
+            p.add_argument("--scientific", action="store_true", help="refuse experiments")
+    a = ap.parse_args()
+    os.environ.setdefault("JAX_COMPILATION_CACHE_DIR", str(a.runs.resolve() / ".jaxcache"))
+    os.environ.setdefault("JAX_PERSISTENT_CACHE_MIN_COMPILE_TIME_SECS", "0.2")
+    if a.do == "serve":
+        from .server import serve
+
+        s = serve(a.port, a.runs)
+        print(f"http://127.0.0.1:{s.server_address[1]}", flush=True)
+        try:
+            s.serve_forever()
+        except KeyboardInterrupt:
+            pass
+    elif a.do == "record":
+        from .session import Live
+
+        s = Live(dict(world=a.world, size=a.size, model=a.model, seed=a.seed, scientific=a.scientific))
+        if a.clearer:
+            s.act("policy", {})
+        t = time.perf_counter()
+        while s.world.t < a.years * 12:
+            s.packet(len(s.packets))
+        print(f"{s.world.t // 12} years at {s.world.t / 12 / (time.perf_counter() - t):.1f} years/s")
+        s.save(a.runs, a.name)
+    else:
+        from .build import read_run, replay, versions
+
+        was = read_run(a.runs / a.name)[0]["settings"]["versions"]
+        for k, v in versions().items():
+            if was.get(k) != v:
+                print(f"{k} was {was.get(k)}, now {v}")
+        _, same = replay(a.runs / a.name)
+        print("the same, bit for bit" if same else "NOT the same")
+        raise SystemExit(0 if same else 1)

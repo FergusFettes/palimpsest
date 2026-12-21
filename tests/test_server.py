@@ -1,0 +1,65 @@
+import http.client
+import json
+import threading
+import zlib
+
+import pytest
+
+from palimpsest.build import replay
+from palimpsest.server import serve
+
+
+@pytest.fixture(scope="module")
+def ask(tmp_path_factory):
+    s = serve(0, tmp_path_factory.mktemp("runs"))
+    threading.Thread(target=s.serve_forever, daemon=True).start()
+    port = s.server_address[1]
+
+    def go(path, q=None, method="POST", **headers):
+        c = http.client.HTTPConnection("127.0.0.1", port, timeout=100)
+        c.request(method, path, json.dumps(q or {}), {"X-Viewer": "1"} | headers)
+        r = c.getresponse()
+        body = r.read()
+        c.close()
+        if r.getheader("Content-Encoding") == "deflate":
+            body = zlib.decompress(body)
+            n = int.from_bytes(body[:4], "little")
+            return r.status, json.loads(body[4 : 4 + n]), len(body) - 4 - n
+        return r.status, json.loads(body) if r.getheader("Content-Type") == "application/json" else body.decode(), 0
+
+    go.runs = s.RequestHandlerClass
+    go.root = tmp_path_factory.getbasetemp()
+    yield go
+    s.shutdown()
+
+
+def test_two_tabs_two_worlds_commands_save_and_play(ask):
+    a, b = (ask("/new", dict(size=32))[1]["id"] for _ in range(2))
+    assert a != b
+    _, head, size = ask(f"/w/{a}/head")
+    assert head["packets"] == 1 and size == 3 * 32 * 32 and {n["status"] for n in head["notes"]} >= {"invented"}
+    _, p, size = ask(f"/w/{a}/packet", {"i": 1})
+    assert p["times"] == [12, 24, 36, 48, 60] and size == 32 * 32 * (5 * len(p["layers"]) + 1 + len(head["labels"] if "labels" in head else head["detail"]["labels"]))
+    me = ask(f"/w/{a}/join")[1]["name"]
+    r = ask(f"/w/{a}/command", dict(actor=me, kind="clear", place=[3840, 3840], size=300))[1]
+    assert r["ok"] and r["packet"] == 2 and ask(f"/w/{a}/packet", {"i": 2})[1]["times"] == [60]
+    assert not ask(f"/w/{a}/command", dict(actor="nobody", kind="clear", place=[1, 1], size=300))[1]["ok"]
+    assert ask(f"/w/{a}/experiment", dict(part="ground", knob="t_sea", value=6))[1]["ok"]
+    assert ask(f"/w/{b}/head")[1]["packets"] == 1
+    assert ask(f"/w/{a}/save", {"name": "one"})[0] == 200
+    assert ask(f"/w/{a}/save", {"name": "../one"})[0] == 400 and ask(f"/w/{a}/save", {"name": "one"})[0] == 400
+    play = ask("/play", {"name": "one"})[1]["id"]
+    assert ask(f"/w/{play}/head")[1]["kind"] == "recorded"
+    assert ask(f"/w/{play}/packet", {"i": 2}) == ask(f"/w/{a}/packet", {"i": 2})
+    assert ask(f"/w/{play}/packet", {"i": 99})[1] == {"end": True}
+    assert ask(f"/w/{play}/command", {})[0] == 400
+    assert replay(next(ask.root.glob("runs*/one")))[1]
+
+
+def test_other_sites_and_bad_requests_are_turned_away(ask):
+    assert ask("/menu", **{"X-Viewer": "0"})[0] == 403
+    assert ask("/menu", Host="evil.example")[0] == 403
+    assert ask("/", method="GET", Host="evil.example")[0] == 404
+    assert ask("/new", {"size": 5000})[0] == 400
+    assert ask("/w/none/packet", {"i": 0})[0] == 410
+    assert ask("/play", {"name": "../../etc"})[0] == 400

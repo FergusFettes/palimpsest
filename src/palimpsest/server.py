@@ -1,0 +1,122 @@
+"""The local server. Each world has its own id; a tab makes one, or joins one by its link."""
+
+from __future__ import annotations
+
+import json
+import secrets
+import threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from importlib import resources
+from pathlib import Path
+
+from .session import Live, Recorded, runs
+
+MAX_WORLDS = 8
+TYPES = {"bin": "application/octet-stream", "json": "application/json", "html": "text/html; charset=utf-8", "txt": "text/plain; charset=utf-8"}
+
+
+class Hub:
+    def __init__(self, root: Path):
+        self.root, self.open, self.lock = root, {}, threading.Lock()
+        root.mkdir(parents=True, exist_ok=True)
+
+    def add(self, s) -> str:
+        with self.lock:
+            while len(self.open) >= MAX_WORLDS:
+                del self.open[min(self.open, key=lambda k: self.open[k].used)]
+            key = secrets.token_hex(4)
+            self.open[key] = s
+            return key
+
+    def handle(self, path: str, q: dict) -> tuple[bytes, str]:
+        def js(x):
+            return json.dumps(x).encode(), "json"
+
+        if path == "/menu":
+            with self.lock:
+                live = [dict(id=k, years=s.world.t // 12, players=len(s.world.accounts), **s.settings) for k, s in self.open.items() if s.kind == "live"]
+            return js({"worlds": live, "runs": runs(self.root)})
+        if path == "/new":
+            return js({"id": self.add(Live(q))})
+        if path == "/play":
+            if q.get("name") not in [r["name"] for r in runs(self.root)]:
+                raise ValueError("no such run")
+            return js({"id": self.add(Recorded(self.root / q["name"]))})
+        _, w, key, what = path.split("/")
+        if w != "w" or key not in self.open:
+            raise LookupError("this world is closed; start a new one")
+        s = self.open[key]
+        if what == "head":
+            if s.kind == "recorded":
+                return s.head_bytes(), "bin"
+            from .session import pack
+
+            with s.lock:
+                return pack(*_with_place(s)), "bin"
+        if what == "packet":
+            b = s.packet(int(q["i"]))
+            return (b, "bin") if b is not None else js({"end": True})
+        if what == "save":
+            return js(s.save(self.root, str(q.get("name", ""))))
+        return js(s.act(what, q))
+
+
+def _with_place(s):
+    head, arrays = s.head()
+    return head | {"packets": len(s.packets)}, arrays
+
+
+def handler(hub: Hub, port: int):
+    page = resources.files("palimpsest") / "page" / "index.html"
+    hosts = {f"127.0.0.1:{port}", f"localhost:{port}"}
+
+    class H(BaseHTTPRequestHandler):
+        protocol_version = "HTTP/1.1"
+
+        def reply(self, code, body, kind):
+            self.send_response(code)
+            self.send_header("Content-Type", TYPES[kind])
+            if kind == "bin":
+                self.send_header("Content-Encoding", "deflate")
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(body)
+
+        def do_GET(self):
+            if self.headers.get("Host") in hosts and self.path in ("/", "/index.html"):
+                self.reply(200, page.read_bytes(), "html")
+            else:
+                self.reply(404, b"not found", "txt")
+
+        def do_POST(self):
+            n = int(self.headers.get("Content-Length") or 0)
+            if n > 20_000:
+                self.close_connection = True
+                return self.reply(413, b"too long", "txt")
+            raw = self.rfile.read(n)
+            # Another site's page cannot send this header without a preflight, which this server never grants.
+            if self.headers.get("X-Viewer") != "1" or self.headers.get("Host") not in hosts:
+                return self.reply(403, b"forbidden", "txt")
+            try:
+                q = json.loads(raw or b"{}")
+                if not isinstance(q, dict):
+                    raise ValueError("send an object")
+                self.reply(200, *hub.handle(self.path, q))
+            except KeyError as e:
+                self.reply(400, f"missing or unknown: {e}".encode(), "txt")
+            except LookupError as e:
+                self.reply(410, str(e).encode(), "txt")
+            except (ValueError, TypeError) as e:
+                self.reply(400, str(e).encode(), "txt")
+
+        def log_message(self, *a):
+            pass
+
+    return H
+
+
+def serve(port: int = 8795, root: Path = Path("runs")) -> ThreadingHTTPServer:
+    s = ThreadingHTTPServer(("127.0.0.1", port), None)
+    s.RequestHandlerClass = handler(Hub(root), s.server_address[1])
+    return s
