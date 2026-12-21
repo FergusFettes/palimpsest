@@ -40,7 +40,7 @@ and does not know who sent it.
 | `plant` | adds 2500 saplings a hectare of the species in `what`, on ground that can hold trees |
 | `move` | puts the actor somewhere else |
 
-A circle that covers part of a cell thins the whole cell by that share, because weald has no places inside a cell.
+A circle that covers part of a cell thins the whole cell by that share, because weald has no places inside a cell. In 100 m cells a 300 m clearing is a real gap.
 
 **A command between two steps.** Every process first covers the whole steps behind it. Then the command acts. So trees
 felled in June are those standing at the end of last year, and this year runs without them. In the live viewer the

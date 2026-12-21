@@ -14,7 +14,8 @@ uv run pytest
 
 **Worlds.** An invented island (32, 64 or 128 cells across 7.7 km), and any 10 or 40 km square of
 Britain in 1 km cells, read from ``. Name a square by its OS grid reference, such as
-SE82, or click the small map. A 40 km square has the named one at its south-west corner. **Models:** `light` has 20 height classes, `full` has 40;
+SE82, or click the small map. A 40 km square has the named one at its south-west corner. Two 10 km squares, on the
+Humber and in the Lake District, also come in 100 m and 250 m cells from `wold/out/fine/`; their climate has no detail below 1 km. **Models:** `light` has 20 height classes, `full` has 40;
 on the island `light` also drops the mix of dry and wet ground inside a cell.
 
 **Tabs.** Each tab starts its own world. To share one, open its link or join it from the list. The server keeps the

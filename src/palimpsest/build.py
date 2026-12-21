@@ -13,7 +13,8 @@ from pathlib import Path
 from .world import World, read_run
 
 SIZES = {"island": {32: "32 × 32, 240 m", 64: "64 × 64, 120 m", 128: "128 × 128, 60 m"},
-         "britain": {10: "10 km, 10 × 10 cells", 40: "40 km, 40 × 40 cells"}}
+         "britain": {10: "10 km, 10 × 10 cells", 40: "40 km, 40 × 40 cells"},
+         **{k: {c: f"{name}, 10 km, {c} m cells" for c in (250, 100)} for k, name in (("humber_fine", "Humber"), ("lakes_fine", "Lake District"))}}
 DEFAULTS = {"world": "island", "size": 64, "square": "", "model": "light", "seed": 1, "scientific": False, "exchange_years": 5, "climate": {}}
 
 
@@ -77,14 +78,14 @@ def build(given: dict | None = None) -> World:
     if s["world"] == "island":
         ground = Island(s["size"], s["seed"], mosaic=s["model"] == "full")
     else:
-        ground = WoldGround(s["square"], s["size"])
+        ground = WoldGround.square(s["square"], s["size"]) if s["world"] == "britain" else WoldGround.fine(s["world"], s["size"])
     knobs = {k["key"]: k for k in ground.knobs}
     for k, v in s["climate"].items():
         if k not in knobs or not knobs[k]["min"] <= float(v) <= knobs[k]["max"]:
             raise ValueError(f"climate {k}={v} is not allowed here")
         ground.turn(k, float(v))
     trees = Trees(ground.classes, s["model"], int(s["exchange_years"]))
-    return World(ground.grid, [ground, trees], s["seed"], s["scientific"], s | {"versions": VERSIONS | ({"ground_store": ground.store} if s["world"] == "britain" else {})})
+    return World(ground.grid, [ground, trees], s["seed"], s["scientific"], s | {"versions": VERSIONS | ({"ground_store": ground.store} if s["world"] != "island" else {})})
 
 
 def load(path) -> World:

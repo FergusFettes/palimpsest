@@ -7,7 +7,7 @@ import pytest
 
 from palimpsest import Command, Experiment
 from palimpsest.build import build, load, replay, settle
-from palimpsest.models.ground import STORE, corner
+from palimpsest.models.ground import FINE, STORE, corner
 from palimpsest.parts import YEAR
 
 ISLAND = dict(world="island", size=32, model="light")
@@ -159,6 +159,20 @@ def test_squares_that_cannot_be_opened_say_why():
 def test_a_gap_on_land_is_filled_and_reported():
     from palimpsest.models.ground import WoldGround
 
-    g = WoldGround("TF33")
-    assert g.gaps == {"base_status[class]": 1} and "was missing in 1 land cells" in " ".join(n["text"] for n in g.notes())
+    g = WoldGround.square("TF33")
+    assert g.gaps == {"base_status[class]": 1} and "was missing and filled in 1." in " ".join(n["text"] for n in g.notes())
     assert all(np.isfinite(v).all() for v in g.fields().values())
+
+
+@pytest.mark.skipif(not FINE.exists(), reason="no fine wold stores on this machine")
+def test_fine_square_opens_clears_a_gap_and_says_what_it_lacks():
+    w = build(dict(world="humber_fine", size=250))
+    assert w.grid.shape == (40, 40) and w.grid.cell_m == 250
+    text = " ".join(n["text"] for n in w.parts[0].notes())
+    assert "59 of 1,454 land cells have no geology" in text and "filled in 42" in text and "no detail below 1 km" in text
+    w.join("ann")
+    w.advance(15 * YEAR)
+    cover = w.board.now("cover")
+    y, x = np.unravel_index(np.argmax(cover), cover.shape)
+    r = w.submit(Command("ann", w.t, "clear", ((x + 0.5) * 250.0, (y + 0.5) * 250.0), 300.0))
+    assert r["ok"] and cover[y, x] > 0 and w.board.now("cover")[y, x] == 0

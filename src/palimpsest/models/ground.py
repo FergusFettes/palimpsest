@@ -118,6 +118,9 @@ class Island(GroundPart):
 # ---- wold cut --------------------------------------------------------------------------------------------
 
 STORE = Path("natural").expanduser()
+FINE = Path("fine").expanduser()
+FINE_BOXES = {"humber_fine": ("humber", (480000, 418000, 490000, 428000)),
+              "lakes_fine": ("lake_district", (327000, 507000, 337000, 517000))}
 LETTERS = "ABCDEFGHJKLMNOPQRSTUVWXYZ"
 
 
@@ -161,7 +164,17 @@ class WoldGround(GroundPart):
         "pet": "from the store, but recomputed with weald's Thornthwaite once the temperature knob moves",
     }
 
-    def __init__(self, square="SE82", km=10, root=STORE):
+    @classmethod
+    def square(cls, ref="SE82", km=10, root=STORE):
+        x, y = corner(ref)
+        return cls(root, (x, y, x + km * 1000, y + km * 1000), f"{km} km from {ref}")
+
+    @classmethod
+    def fine(cls, world, cell_m, root=FINE):
+        name, box = FINE_BOXES[world]
+        return cls(Path(root) / f"{name}-{cell_m}m", box, f"{name} at {cell_m} m")
+
+    def __init__(self, root, box, name):
         import wold
 
         self.setup({"warmer": 0.0, "wetter": 1.0})
@@ -169,13 +182,12 @@ class WoldGround(GroundPart):
         if not manifest.exists():
             raise ValueError(f"no wold store at {root}")
         self.store = hashlib.sha256(manifest.read_bytes()).hexdigest()
-        x, y = corner(square)
         x0, y0, x1, y1 = json.loads(manifest.read_text())["bounds"]
-        if x < x0 or y < y0 or x + km * 1000 > x1 or y + km * 1000 > y1:
-            raise ValueError(f"{km} km from {square} reaches past the edge of the map")
-        tile = wold.fetch((x, y, x + km * 1000, y + km * 1000), "open", root)
+        if box[0] < x0 or box[1] < y0 or box[2] > x1 or box[3] > y1:
+            raise ValueError(f"{name} reaches past the edge of the map")
+        tile = wold.fetch(box, "open", root)
         if not (tile.fields["land_fraction"] >= 0.5).any():
-            raise ValueError(f"{square} is all sea")
+            raise ValueError(f"{name} is all sea")
         lat = tile.grid.lattice
         self.manifest = tile.manifest
         self.grid = Grid(*tile.grid.shape, tile.grid.res, tile.fields["land_fraction"] >= 0.5,
@@ -189,10 +201,11 @@ class WoldGround(GroundPart):
             lost = ~np.isfinite(v)
             on_land = int((lost.any(-1) if lost.ndim == 3 else lost)[self.grid.land].sum())
             if on_land and k != "base_status[class]":
-                raise ValueError(f"{square}: {k} is missing in {on_land} land cells")
+                raise ValueError(f"{name}: {k} is missing in {on_land} land cells")
             if on_land:
                 self.gaps[k] = on_land
             self.f[k] = np.where(lost, 0.5 if k == "base_status[class]" else 0.0, v)
+        self.unmapped = int((~np.isfinite(tile.fields["base_status"]))[self.grid.land].sum())
         self.latitude = tile.grid.latitudes()
 
     def fields(self):
@@ -217,9 +230,16 @@ class WoldGround(GroundPart):
 
     def _climate_note(self):
         v = self.values
+        fine = " It has no detail below 1 km, so neighbouring cells differ less than they should." if self.grid.cell_m < 1000 else ""
         if v == {"warmer": 0.0, "wetter": 1.0}:
-            return dict(what="Climate", status="measured", text="The 1981 to 2010 average year, repeated every year. It is not a past climate.")
-        return dict(what="Climate", status="invented", text=f"The 1981 to 2010 average year, changed by hand: {v['warmer']:+g} °C and {v['wetter']:g} times the rain.")
+            return dict(what="Climate", status="measured", text="The 1981 to 2010 average year, repeated every year. It is not a past climate." + fine)
+        return dict(what="Climate", status="invented", text=f"The 1981 to 2010 average year, changed by hand: {v['warmer']:+g} °C and {v['wetter']:g} times the rain." + fine)
+
+    def _gap_note(self):
+        if not self.unmapped and not self.gaps:
+            return ""
+        n = self.gaps.get("base_status[class]", 0)
+        return f" On this map {self.unmapped:,} of {self.grid.land.sum():,} land cells have no geology, and base_status[class] was missing and filled in {n:,}."
 
     def notes(self):
         m = self.manifest
@@ -229,6 +249,6 @@ class WoldGround(GroundPart):
             dict(what="Terrain and rivers", status="measured", text=f"wold {m['wold']}, {m['water']} water: today's terrain with canals, drains and reservoirs left out."),
             self._climate_note(),
             dict(what="Soils and habitats", status="prior", text="From rules, not surveys: " + ", ".join(priors) + "."),
-            dict(what="Values filled in", status="prior", text="; ".join(f"{k}: {v}" for k, v in self.FILLED.items()) + "." + "".join(f" Here {k} was missing in {n} land cells." for k, n in self.gaps.items())),
+            dict(what="Values filled in", status="prior", text="; ".join(f"{k}: {v}" for k, v in self.FILLED.items()) + "." + self._gap_note()),
             dict(what="Sources", status="measured", text=f"{m['licence']['name']}. " + " · ".join(credit)),
         ]
