@@ -1,0 +1,72 @@
+# Interfaces
+
+## Time
+
+A whole number of months from the start. At each moment the loop does three things, in this order:
+
+1. Every process whose exchange is due covers its steps up to now, then all of them publish. While they run they see
+   only what was published before now, so the order they are listed in cannot change the result.
+2. Actors whose turn it is get a view and return commands.
+3. Commands sent for this moment are carried out.
+
+## Processes
+
+A process acts everywhere, at each of its steps. Subclass `Process` and declare:
+
+| | |
+|---|---|
+| `step` | months in one of its own steps: 12 for trees, 3 for something seasonal |
+| `exchange` | months between publications, a multiple of `step`. It sets how old its fields can be when others read them |
+| `reads` | field name -> `"last"`, as it stood when the step began, or `"mean"`, weighted by time over the step |
+| `writes` | fields it publishes. Each field has one writer |
+| `visible` | written fields that actors may see |
+| `handles` | command kinds that change it |
+| `knobs` | settings an experimenter may turn |
+
+and write `start`, `begin`, `run(t0, t1, fields)`, `publish`, `effect`, `state` and `load`. `run` is called with fields that
+hold for every step in the span; the loop splits the span where a field changed. So `exchange` never changes what the
+process itself reads. All parts share one grid.
+
+## Commands
+
+`Command(actor, time, kind, place, size, what)`, the same for a player and a policy. `place` is (x, y) in metres from the
+north-west corner and `size` is a radius in metres. A circle acts on the share of each cell it covers, so it means the
+same area at every cell size; the answer gives that area. `judge` in `commands.py` checks and prices every command
+and does not know who sent it.
+
+| Kind | Does |
+|---|---|
+| `clear` | fells all trees in the circle |
+| `plant` | adds 2500 saplings a hectare of the species in `what`, on ground that can hold trees |
+| `move` | puts the actor somewhere else |
+
+A circle that covers part of a cell thins the whole cell by that share, because weald has no places inside a cell.
+
+**A command between two steps.** Every process first covers the whole steps behind it. Then the command acts. So trees
+felled in June are those standing at the end of last year, and this year runs without them. In the live viewer the
+world has already run up to one exchange past the picture, and a click acts there; the page jumps to that year.
+
+**Experiments** (`Experiment(time, part, knob, value)`) are a separate type with a separate log. Processes read the change
+from their next whole step. A run with `scientific: true` refuses them.
+
+## Actors
+
+A policy has `every` (months between turns) and `act(view) -> [Command]`. It must hold no memory of its own, since only
+its settings are saved. A player has no policy; its commands arrive through `World.submit`.
+
+A `View` holds the date, the actor's place and work, and the visible fields with the date each was published. `whole_map`
+shows everything; `within(radius)` turns the rest to NaN. Sight limits what an actor knows, not what it may do: a command
+outside its sight is judged like any other.
+
+## Log and replay
+
+`log.jsonl` holds joins and commands, refused ones too; `experiments.jsonl` holds experiments. Entries share one numbering.
+`run.json` holds settings, seed, model commits and a hash of this package's source. `replay` builds a new world, applies the
+entries at their dates, stops if any answer differs from the recorded one, and compares a hash of the whole state.
+Policies do not think again in a replay, since what they sent is in the log. A version that could not be read is stored as
+`unknown` and never counts as a match. The same bits are expected on the same machine and library versions only.
+
+## Packets
+
+The page receives a JSON head and bytes: one or more dated pictures as layers, then a breakdown per cell. The first head
+says what the layers are, how to colour them, and which tools and knobs exist. A recorded run is the same packets in a file.
