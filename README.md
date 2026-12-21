@@ -18,6 +18,9 @@ SE82, or click the small map. A 40 km square has the named one at its south-west
 Humber and in the Lake District, also come in 100 m and 250 m cells from `wold/out/fine/`; their climate has no detail below 1 km. **Models:** `light` has 20 height classes, `full` has 40;
 on the island `light` also drops the mix of dry and wet ground inside a cell.
 
+**Precision.** 64-bit by default. 32-bit is up to 1.9 times faster and for viewing only: it is written in the run's settings
+and a scientific run refuses it.
+
 **Tabs.** Each tab starts its own world. To share one, open its link or join it from the list. The server keeps the
 eight worlds used last. *Save run* writes to `runs/<name>/`: settings, versions, log, final state, and the pictures.
 
