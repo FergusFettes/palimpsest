@@ -7,12 +7,14 @@ It holds no biology or hydrology of its own.
 ```sh
 uv run palimpsest serve                                   # http://127.0.0.1:8795, this machine only
 uv run palimpsest record my-run --years 200 --clearer     # run without the page and save
+uv run palimpsest record nevis --world britain --square NN17 --size 40
 uv run palimpsest replay my-run                           # rebuild it from its log and compare every bit
 uv run pytest
 ```
 
-**Worlds.** An invented island (32, 64 or 128 cells across 7.7 km), and real ground on the Humber (10 or 40 km, 1 km
-cells) read from ``. **Models:** `light` has 20 height classes, `full` has 40;
+**Worlds.** An invented island (32, 64 or 128 cells across 7.7 km), and any 10 or 40 km square of
+Britain in 1 km cells, read from ``. Name a square by its OS grid reference, such as
+SE82, or click the small map. A 40 km square has the named one at its south-west corner. **Models:** `light` has 20 height classes, `full` has 40;
 on the island `light` also drops the mix of dry and wet ground inside a cell.
 
 **Tabs.** Each tab starts its own world. To share one, open its link or join it from the list. The server keeps the

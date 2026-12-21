@@ -17,7 +17,7 @@ TYPES = {"bin": "application/octet-stream", "json": "application/json", "html": 
 
 class Hub:
     def __init__(self, root: Path):
-        self.root, self.open, self.lock = root, {}, threading.Lock()
+        self.root, self.open, self.lock, self.britain = root, {}, threading.Lock(), None
         root.mkdir(parents=True, exist_ok=True)
 
     def add(self, s) -> str:
@@ -36,6 +36,14 @@ class Hub:
             with self.lock:
                 live = [dict(id=k, years=s.world.t // 12, players=len(s.world.accounts), **s.settings) for k, s in self.open.items() if s.kind == "live"]
             return js({"worlds": live, "runs": runs(self.root)})
+        if path == "/britain":
+            from .models.ground import overview
+            from .session import pack
+
+            if self.britain is None:
+                land = overview()
+                self.britain = pack({"ny": land.shape[0], "nx": land.shape[1]}, [(255 * land).round().astype("u1")])
+            return self.britain, "bin"
         if path == "/new":
             return js({"id": self.add(Live(q))})
         if path == "/play":

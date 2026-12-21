@@ -7,12 +7,12 @@ import pytest
 
 from palimpsest import Command, Experiment
 from palimpsest.build import build, load, replay, settle
-from palimpsest.models.ground import STORE, WINDOWS
+from palimpsest.models.ground import STORE, corner
 from palimpsest.parts import YEAR
 
 ISLAND = dict(world="island", size=32, model="light")
 MIDDLE = (3840.0, 3840.0)
-have_store = pytest.mark.skipif(not (STORE / WINDOWS[10][0]).exists(), reason="no wold store on this machine")
+have_store = pytest.mark.skipif(not STORE.exists(), reason="no wold store on this machine")
 
 
 @pytest.fixture(scope="module")
@@ -126,12 +126,39 @@ def test_git_never_forks(monkeypatch):
     assert b._git("rev-parse", "HEAD")
 
 
+def test_grid_squares():
+    assert corner("SE82") == (480000, 420000) and corner("tq 38") == (530000, 180000) and corner("SV91") == (90000, 10000)
+    assert corner("HP61") == (460000, 1210000) and corner("NN17") == (210000, 770000)
+    for bad in ("SE8", "S182", "IE82", "SE8263", "", "SE\u0668\u0662"):
+        with pytest.raises(ValueError):
+            corner(bad)
+
+
 @have_store
-def test_humber_square_grows_and_names_what_it_filled_in():
-    w = build(dict(world="humber", size=10))
+def test_a_square_of_britain_grows_and_names_what_it_filled_in():
+    w = build(dict(world="britain", size=10))
+    assert w.settings["square"] == "SE82" and len(w.settings["versions"]["ground_store"]) == 64
     w.advance(40 * YEAR)
     assert w.board.now("cover")[w.grid.land].mean() > 0.05
     text = " ".join(n["text"] for n in w.parts[0].notes())
-    for k in ("soil_maturity", "gdd55", "flood_days", "wetness[class]", "Environment Agency"):
+    for k in ("soil_maturity", "gdd55", "flood_days", "wetness[class]", "Met Office"):
         assert k in text
     assert w.experiment(Experiment(w.t, "ground", "warmer", 2.0))["ok"]
+
+
+@have_store
+def test_squares_that_cannot_be_opened_say_why():
+    for s, why in (({"square": "TA99"}, "sea"), ({"square": "HP61", "size": 40}, "edge"), ({"square": "ZZ99"}, "edge")):
+        with pytest.raises(ValueError, match=why):
+            build(dict(world="britain", size=10) | s)
+    with pytest.raises(ValueError, match="SE82"):
+        settle({"world": "humber", "size": 10})
+
+
+@have_store
+def test_a_gap_on_land_is_filled_and_reported():
+    from palimpsest.models.ground import WoldGround
+
+    g = WoldGround("TF33")
+    assert g.gaps == {"base_status[class]": 1} and "was missing in 1 land cells" in " ".join(n["text"] for n in g.notes())
+    assert all(np.isfinite(v).all() for v in g.fields().values())

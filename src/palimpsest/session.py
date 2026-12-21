@@ -40,7 +40,7 @@ class Live:
         kinds = {k for p in w.parts for k in p.handles}
         knobs = [k | {"part": p.name, "value": p.values[k["key"]]} for p in w.parts for k in p.knobs]
         return dict(kind=self.kind, settings=w.settings, ny=g.ny, nx=g.nx, cell_m=g.cell_m, elev_max=float(elev.max()),
-                    size=SIZES[self.settings["world"]][self.settings["size"]], notes=[n for p in w.parts for n in p.notes()],
+                    size=f'{self.settings["square"]} {SIZES[self.settings["world"]][self.settings["size"]]}'.strip(), notes=[n for p in w.parts for n in p.notes()],
                     knobs=[] if w.scientific else knobs, work_max=WORK_MAX,
                     tools=[dict(kind=k, min=r.min_size, max=r.max_size, per_ha=r.per_ha) for k, r in RULES.items() if k in kinds],
                     **self.trees.look()), [g.land.astype("u1"), elev.clip(0, 65535).astype("<u2")]
@@ -146,6 +146,6 @@ def runs(root: Path) -> list[dict]:
     out = []
     for p in sorted(root.glob("[a-z0-9]*/frames.bin")):
         m = json.loads((p.parent / "run.json").read_text())
-        out.append(dict(name=p.parent.name, years=m["t"] // YEAR, world=m["settings"]["world"], model=m["settings"]["model"],
+        out.append(dict(name=p.parent.name, years=m["t"] // YEAR, world=m["settings"]["world"], square=m["settings"].get("square", ""), model=m["settings"]["model"],
                         weald=m["settings"]["versions"]["weald"][:7]))
     return out

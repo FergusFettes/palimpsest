@@ -61,7 +61,7 @@ outside its sight is judged like any other.
 ## Log and replay
 
 `log.jsonl` holds joins and commands, refused ones too; `experiments.jsonl` holds experiments. Entries share one numbering.
-`run.json` holds settings, seed, model commits and a hash of this package's source. `replay` builds a new world, applies the
+`run.json` holds settings, seed, model commits, a hash of this package's source and, for Britain, of the ground store's manifest. `replay` builds a new world, applies the
 entries at their dates, stops if any answer differs from the recorded one, and compares a hash of the whole state.
 Policies do not think again in a replay, since what they sent is in the log. A version that could not be read is stored as
 `unknown` and never counts as a match. The same bits are expected on the same machine and library versions only.

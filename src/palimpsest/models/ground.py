@@ -3,6 +3,8 @@ climate knob, and publish the fields weald's contract names, for one average yea
 
 from __future__ import annotations
 
+import hashlib
+import json
 from pathlib import Path
 
 import numpy as np
@@ -116,10 +118,29 @@ class Island(GroundPart):
 # ---- wold cut --------------------------------------------------------------------------------------------
 
 STORE = Path("natural").expanduser()
-WINDOWS = {  # size -> (store, box)
-    10: ("humber", (480000, 418000, 490000, 428000)),
-    40: ("humber-1km", (465000, 403000, 505000, 443000)),
-}
+LETTERS = "ABCDEFGHJKLMNOPQRSTUVWXYZ"
+
+
+def corner(ref: str) -> tuple[int, int]:
+    """South-west corner of an OS grid square such as SE82, in metres east and north."""
+    r = ref.replace(" ", "").upper()
+    if len(r) != 4 or not all(c in LETTERS for c in r[:2]) or not (r[2:].isascii() and r[2:].isdigit()):
+        raise ValueError(f"{ref!r} is not a 10 km grid square; write it like SE82")
+    i, j = (LETTERS.index(c) for c in r[:2])
+    e, n = (i - 2) % 5 * 5 + j % 5, 19 - i // 5 * 5 - j // 5
+    return e * 100_000 + int(r[2]) * 10_000, n * 100_000 + int(r[3]) * 10_000
+
+
+def overview(root=STORE) -> np.ndarray:
+    """Share of land in each 10 km square of the store, north first."""
+    import wold
+
+    m = json.loads((Path(root) / "open/manifest.json").read_text())
+    land = np.nan_to_num(wold.fetch(m["bounds"], "open", root, groups=("static",)).fields["land_fraction"])
+    ny, nx = land.shape[0] // 10, land.shape[1] // 10
+    return land.reshape(ny, 10, nx, 10).mean((1, 3))
+
+
 SOIL_MATURITY = 1000.0
 
 
@@ -134,26 +155,44 @@ class WoldGround(GroundPart):
         "soil_maturity": f"set to {SOIL_MATURITY:.0f} years everywhere, weald's default for old soil",
         "flood_days, scour": "one value per habitat class, repeated in every cell",
         "year": "the 1981 to 2010 average year, repeated",
-        "gaps": "cells with no value, mostly sea, are set to 0",
+        "sea": "cells with no value are set to 0",
+        "base_status[class]": "0.5, neutral, where the geology map has a gap",
         "wetness[class]": "in the store but not used: this weald takes one wetness per class",
         "pet": "from the store, but recomputed with weald's Thornthwaite once the temperature knob moves",
     }
 
-    def __init__(self, km=10, root=STORE):
+    def __init__(self, square="SE82", km=10, root=STORE):
         import wold
 
         self.setup({"warmer": 0.0, "wetter": 1.0})
-        name, box = WINDOWS[km]
-        if not (Path(root) / name / "open/manifest.json").exists():
-            raise ValueError(f"no wold store at {Path(root) / name}")
-        tile = wold.fetch(box, "open", Path(root) / name)
+        manifest = Path(root) / "open/manifest.json"
+        if not manifest.exists():
+            raise ValueError(f"no wold store at {root}")
+        self.store = hashlib.sha256(manifest.read_bytes()).hexdigest()
+        x, y = corner(square)
+        x0, y0, x1, y1 = json.loads(manifest.read_text())["bounds"]
+        if x < x0 or y < y0 or x + km * 1000 > x1 or y + km * 1000 > y1:
+            raise ValueError(f"{km} km from {square} reaches past the edge of the map")
+        tile = wold.fetch((x, y, x + km * 1000, y + km * 1000), "open", root)
+        if not (tile.fields["land_fraction"] >= 0.5).any():
+            raise ValueError(f"{square} is all sea")
         lat = tile.grid.lattice
         self.manifest = tile.manifest
         self.grid = Grid(*tile.grid.shape, tile.grid.res, tile.fields["land_fraction"] >= 0.5,
                          **{k: lat[k] for k in ("y0", "x0", "NY", "NX")})
         keys = ("name", "wetness", "treeless", "flood_days", "soil_depth", "scour")
         self.classes = tuple(SiteClass(**{k: c[k] for k in keys}) for c in tile.classes)
-        self.f = {k: np.where(np.isfinite(v), v, 0.0).astype(float) for k, v in tile.fields.items()}
+        used = ("elevation", "soil_depth", "tas", "pr", "pet", "site_fraction[class]", "soil_depth[class]", "base_status[class]")
+        self.f, self.gaps = {}, {}
+        for k in used:
+            v = tile.fields[k].astype(float)
+            lost = ~np.isfinite(v)
+            on_land = int((lost.any(-1) if lost.ndim == 3 else lost)[self.grid.land].sum())
+            if on_land and k != "base_status[class]":
+                raise ValueError(f"{square}: {k} is missing in {on_land} land cells")
+            if on_land:
+                self.gaps[k] = on_land
+            self.f[k] = np.where(lost, 0.5 if k == "base_status[class]" else 0.0, v)
         self.latitude = tile.grid.latitudes()
 
     def fields(self):
@@ -190,6 +229,6 @@ class WoldGround(GroundPart):
             dict(what="Terrain and rivers", status="measured", text=f"wold {m['wold']}, {m['water']} water: today's terrain with canals, drains and reservoirs left out."),
             self._climate_note(),
             dict(what="Soils and habitats", status="prior", text="From rules, not surveys: " + ", ".join(priors) + "."),
-            dict(what="Values filled in", status="prior", text="; ".join(f"{k}: {v}" for k, v in self.FILLED.items()) + "."),
+            dict(what="Values filled in", status="prior", text="; ".join(f"{k}: {v}" for k, v in self.FILLED.items()) + "." + "".join(f" Here {k} was missing in {n} land cells." for k, n in self.gaps.items())),
             dict(what="Sources", status="measured", text=f"{m['licence']['name']}. " + " · ".join(credit)),
         ]

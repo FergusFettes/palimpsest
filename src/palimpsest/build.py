@@ -13,8 +13,8 @@ from pathlib import Path
 from .world import World, read_run
 
 SIZES = {"island": {32: "32 × 32, 240 m", 64: "64 × 64, 120 m", 128: "128 × 128, 60 m"},
-         "humber": {10: "10 km, 10 × 10 cells", 40: "40 km, 40 × 40 cells"}}
-DEFAULTS = {"world": "island", "size": 64, "model": "light", "seed": 1, "scientific": False, "exchange_years": 5, "climate": {}}
+         "britain": {10: "10 km, 10 × 10 cells", 40: "40 km, 40 × 40 cells"}}
+DEFAULTS = {"world": "island", "size": 64, "square": "", "model": "light", "seed": 1, "scientific": False, "exchange_years": 5, "climate": {}}
 
 
 def _git(*args) -> str | None:
@@ -46,16 +46,22 @@ HERE = Path(__file__).parent
 VERSIONS = _versions()  # once, at import: the code this process runs, whatever happens to the files later
 
 
-def differences(was: dict) -> list[str]:
+def differences(was: dict, now: dict | None = None) -> list[str]:
     """How this program differs from the one that made a run. An unknown version never counts as the same."""
-    return [f"{k}: was {was.get(k, UNKNOWN)}, now {v}" for k, v in VERSIONS.items() if v == UNKNOWN or was.get(k) != v]
+    return [f"{k}: was {was.get(k, UNKNOWN)}, now {v}" for k, v in (now or VERSIONS).items() if v == UNKNOWN or was.get(k) != v]
 
 
 def settle(given: dict) -> dict:
     given = {k: v for k, v in given.items() if k != "versions"}
     if bad := set(given) - set(DEFAULTS):
         raise ValueError(f"unknown settings {sorted(bad)}")
+    if given.get("world") == "humber":
+        raise ValueError("the Humber world read a store with a river fault and is gone; use world britain, square SE82")
     s = DEFAULTS | given
+    if s["world"] == "britain":
+        s["square"] = str(s["square"] or "SE82").replace(" ", "").upper()
+    elif s["square"]:
+        raise ValueError("only britain has grid squares")
     if s["world"] not in SIZES or s["size"] not in SIZES[s["world"]] or s["model"] not in ("light", "full"):
         raise ValueError("unknown world, size or model")
     if not 1 <= s["exchange_years"] <= 100:
@@ -71,14 +77,14 @@ def build(given: dict | None = None) -> World:
     if s["world"] == "island":
         ground = Island(s["size"], s["seed"], mosaic=s["model"] == "full")
     else:
-        ground = WoldGround(s["size"])
+        ground = WoldGround(s["square"], s["size"])
     knobs = {k["key"]: k for k in ground.knobs}
     for k, v in s["climate"].items():
         if k not in knobs or not knobs[k]["min"] <= float(v) <= knobs[k]["max"]:
             raise ValueError(f"climate {k}={v} is not allowed here")
         ground.turn(k, float(v))
     trees = Trees(ground.classes, s["model"], int(s["exchange_years"]))
-    return World(ground.grid, [ground, trees], s["seed"], s["scientific"], s | {"versions": VERSIONS})
+    return World(ground.grid, [ground, trees], s["seed"], s["scientific"], s | {"versions": VERSIONS | ({"ground_store": ground.store} if s["world"] == "britain" else {})})
 
 
 def load(path) -> World:

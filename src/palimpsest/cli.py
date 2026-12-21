@@ -22,6 +22,7 @@ def main():
         if name == "record":
             p.add_argument("--world", default="island")
             p.add_argument("--size", type=int, default=64)
+            p.add_argument("--square", default="", help="grid square for britain, like SE82")
             p.add_argument("--model", default="light")
             p.add_argument("--seed", type=int, default=1)
             p.add_argument("--years", type=int, default=200)
@@ -42,7 +43,7 @@ def main():
     elif a.do == "record":
         from .session import Live
 
-        s = Live(dict(world=a.world, size=a.size, model=a.model, seed=a.seed, scientific=a.scientific))
+        s = Live(dict(world=a.world, size=a.size, square=a.square, model=a.model, seed=a.seed, scientific=a.scientific))
         if a.clearer:
             s.act("policy", {})
         t = time.perf_counter()
@@ -53,8 +54,8 @@ def main():
     else:
         from .build import differences, read_run, replay
 
-        for d in differences(read_run(a.runs / a.name)[0]["settings"]["versions"]):
+        w, same = replay(a.runs / a.name)
+        for d in differences(read_run(a.runs / a.name)[0]["settings"]["versions"], w.settings["versions"]):
             print(d)
-        _, same = replay(a.runs / a.name)
         print("the same, bit for bit" if same else "NOT the same")
         raise SystemExit(0 if same else 1)
