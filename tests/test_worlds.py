@@ -176,3 +176,26 @@ def test_fine_square_opens_clears_a_gap_and_says_what_it_lacks():
     y, x = np.unravel_index(np.argmax(cover), cover.shape)
     r = w.submit(Command("ann", w.t, "clear", ((x + 0.5) * 250.0, (y + 0.5) * 250.0), 300.0))
     assert r["ok"] and cover[y, x] > 0 and w.board.now("cover")[y, x] == 0
+
+
+def test_32_bit_is_for_viewing_and_still_replays(tmp_path):
+    with pytest.raises(ValueError, match="scientific"):
+        settle({"scientific": True, "precision": "float32"})
+    w = build(ISLAND | {"precision": "float32"})
+    w.join("ann")
+    w.advance(17 * YEAR)
+    w.submit(Command("ann", w.t, "clear", MIDDLE, 500.0))
+    w.submit(Command("ann", w.t, "plant", MIDDLE, 500.0, "oak"))
+    w.advance(22 * YEAR)
+    trees = w.parts[1]
+    assert trees.trees["n"].dtype == np.float32
+    standing = np.asarray(trees.trees["n"]).sum((0, 1, 2, 4), dtype=float)
+    book = trees.ledger
+    assert np.array_equal(standing, book["recruited"] + book["planted"] - book["died"] - book["felled"])
+    w.save(tmp_path / "a")
+    assert "for viewing only" in str(trees.notes()) and replay(tmp_path / "a")[1]
+    back = load(tmp_path / "a")
+    for x in (w, back):
+        x.submit(Command("ann", x.t, "clear", MIDDLE, 900.0))
+        x.advance(27 * YEAR)
+    assert back.digest() == w.digest() and back.log == w.log

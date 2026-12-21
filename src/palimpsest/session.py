@@ -146,6 +146,6 @@ def runs(root: Path) -> list[dict]:
     out = []
     for p in sorted(root.glob("[a-z0-9]*/frames.bin")):
         m = json.loads((p.parent / "run.json").read_text())
-        out.append(dict(name=p.parent.name, years=m["t"] // YEAR, world=m["settings"]["world"], square=m["settings"].get("square", ""), model=m["settings"]["model"],
+        out.append(dict(name=p.parent.name, years=m["t"] // YEAR, world=m["settings"]["world"], square=m["settings"].get("square", ""), model=m["settings"]["model"], precision=m["settings"].get("precision", "float64"),
                         weald=m["settings"]["versions"]["weald"][:7]))
     return out

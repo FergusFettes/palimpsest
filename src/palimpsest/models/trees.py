@@ -48,8 +48,9 @@ class Trees(Process):
     visible = ("cover", "height")
     handles = ("clear", "plant")
 
-    def __init__(self, classes, model="light", exchange_years=5, seed_rain=0.02):
+    def __init__(self, classes, model="light", exchange_years=5, precision="float64", seed_rain=0.02):
         self.exchange = exchange_years * YEAR
+        self.precision = precision
         self.classes, self.cfg, self.seed_rain = classes, MODELS[model], seed_rain
         self.filming, self._film = False, []
 
@@ -59,8 +60,7 @@ class Trees(Process):
 
     def begin(self, fields):
         self.ground = BoardGround(self.grid, self.classes, fields)
-        # One year per call: weald gives the same bits for any chunk, and one length compiles once.
-        self.runner = make(recipe.load("forclim-like"), self.ground, chunk=1, observe="stand", seed_rain=self.seed_rain,
+        self.runner = make(recipe.load("forclim-like"), self.ground, dtype=self.precision, observe="stand", seed_rain=self.seed_rain,
                            dispersal="two_dt", support_m=max(300.0, 1.5 * self.grid.cell_m), **self.cfg)
         self.taxa = list(self.runner.lib.names)
         self.trees = self.runner.init_state(0)
@@ -68,18 +68,24 @@ class Trees(Process):
         # stems since year 0, by taxon: standing = recruited + planted - died - felled
         self.ledger = {k: np.zeros(len(self.taxa)) for k in ("recruited", "died", "planted", "felled")}
         self._look = jax.jit(self._observe)
-        self.seen = self._reduce(*self._look(self.trees))
+        self.seen = self._see()
 
     def run(self, t0, t1, fields):
         self.ground.now = fields
-        for y in range(t0 // YEAR, t1 // YEAR):
-            self.trees, raw, area = self.runner.run(range(y, y + 1), seed=self.seed, state=self.trees)
+        y, end, block = t0 // YEAR, t1 // YEAR, self.exchange // YEAR
+        while y < end:
+            # Whole exchanges in one call, single years around a command: two lengths to compile, the same bits.
+            n = block if end - y >= block else 1
+            self.runner.chunk = n
+            self.trees, raw, area = self.runner.run(range(y, y + n), seed=self.seed, state=self.trees)
             for k, col in (("recruited", "recruits"), ("died", "deaths")):
-                self.ledger[k] += raw[0][..., I[col]].sum((0, 1, 2))
-            if self.filming or (y + 1) * YEAR == t1:
-                self.seen = self._reduce(raw[0], area[0])
-            if self.filming:
-                self._film.append(((y + 1) * YEAR, self.pixels()))
+                self.ledger[k] += raw[..., I[col]].sum((0, 1, 2, 3), dtype=float)
+            for i in range(n):
+                if self.filming or y + i + 1 == end:
+                    self.seen = self._reduce(raw[i], area[i])
+                if self.filming:
+                    self._film.append(((y + i + 1) * YEAR, self.pixels()))
+            y += n
 
     def _observe(self, state):
         m = self.runner.model
@@ -87,9 +93,14 @@ class Trees(Process):
         none = jnp.zeros((*area.shape, m.T))
         return m.observe(state, self.runner.params, none, none, area)
 
+    def _see(self):
+        """The trees as they stand, from the state alone, so a loaded world answers a command as the first one did."""
+        with jax.enable_x64(self.precision == "float64"):
+            return self._reduce(*self._look(self.trees))
+
     def _reduce(self, raw, area):
-        raw = np.asarray(raw)
-        cell = np.maximum(np.asarray(area).sum(-1), 1e-9)
+        raw = np.asarray(raw, float)
+        cell = np.maximum(np.asarray(area, float).sum(-1), 1e-9)
         x = raw.sum(2)
         return dict(ba=x[..., I["ba"]] / cell[..., None] * 1e4, cover=np.minimum(1, x[..., I["ca"]].sum(-1) / cell),
                     height=raw[..., I["hmax"]].max((2, 3)), stems=x[..., I["stems"]].sum(-1) / cell * 1e4)
@@ -101,7 +112,7 @@ class Trees(Process):
     # ---- commands ------------------------------------------------------------------------------------
 
     def effect(self, kind, share, what):
-        basal = self.seen["ba"].sum()
+        basal = self._see()["ba"].sum()
         # weald keys an edit's draws by seed and year; a seed per edit keeps two in one year independent
         draw = int(np.random.SeedSequence([self.seed, self.acts]).generate_state(1)[0])
         if kind == "clear":
@@ -116,9 +127,9 @@ class Trees(Process):
         else:
             raise Refused(f"cannot plant {what!r}; choose from {', '.join(self.taxa)}")
         self.acts += 1
-        self.ledger[book] += moved.sum((0, 1, 2))
-        self.seen = self._reduce(*self._look(self.trees))
-        did = {f"stems {book}": int(moved.sum())}
+        self.ledger[book] += moved.sum((0, 1, 2), dtype=float)
+        self.seen = self._see()
+        did = {f"stems {book}": int(moved.sum(dtype=float))}
         if kind == "clear":
             did["m² of basal area felled"] = round(float(basal - self.seen["ba"].sum()) * self.grid.cell_ha, 1)
         return done, did
@@ -131,10 +142,11 @@ class Trees(Process):
         self.acts = int(state["acts"])
         self.ledger = {k: np.array(state[f"ledger/{k}"]) for k in self.ledger}
         self.trees = {k: jnp.asarray(v) for k, v in state.items() if k != "acts" and not k.startswith("ledger/")}
-        self.seen = self._reduce(*self._look(self.trees))
+        self.seen = self._see()
 
     def notes(self):
-        return [dict(what="Trees", status="prior", text=f"weald, {self.cfg['n_bins']} height classes. Seed of every species falls everywhere at {self.seed_rain:g} per m² a year, which is assumed."),
+        return [dict(what="Trees", status="prior", text=f"weald, {self.cfg['n_bins']} height classes. Seed of every species falls everywhere at {self.seed_rain:g} per m² a year, which is assumed."
+                     + (" Run in 32-bit numbers, for viewing only." if self.precision == "float32" else "")),
                 dict(what="Work costs", status="invented", text="Game rules. They describe nobody.")]
 
     # ---- pictures ------------------------------------------------------------------------------------

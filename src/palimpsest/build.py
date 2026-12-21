@@ -15,7 +15,7 @@ from .world import World, read_run
 SIZES = {"island": {32: "32 × 32, 240 m", 64: "64 × 64, 120 m", 128: "128 × 128, 60 m"},
          "britain": {10: "10 km, 10 × 10 cells", 40: "40 km, 40 × 40 cells"},
          **{k: {c: f"{name}, 10 km, {c} m cells" for c in (250, 100)} for k, name in (("humber_fine", "Humber"), ("lakes_fine", "Lake District"))}}
-DEFAULTS = {"world": "island", "size": 64, "square": "", "model": "light", "seed": 1, "scientific": False, "exchange_years": 5, "climate": {}}
+DEFAULTS = {"world": "island", "size": 64, "square": "", "model": "light", "precision": "float64", "seed": 1, "scientific": False, "exchange_years": 5, "climate": {}}
 
 
 def _git(*args) -> str | None:
@@ -65,6 +65,10 @@ def settle(given: dict) -> dict:
         raise ValueError("only britain has grid squares")
     if s["world"] not in SIZES or s["size"] not in SIZES[s["world"]] or s["model"] not in ("light", "full"):
         raise ValueError("unknown world, size or model")
+    if s["precision"] not in ("float64", "float32"):
+        raise ValueError("precision must be float64 or float32")
+    if s["scientific"] and s["precision"] != "float64":
+        raise ValueError("a scientific run must use float64")
     if not 1 <= s["exchange_years"] <= 100:
         raise ValueError("exchange_years must be between 1 and 100")
     return s
@@ -84,7 +88,7 @@ def build(given: dict | None = None) -> World:
         if k not in knobs or not knobs[k]["min"] <= float(v) <= knobs[k]["max"]:
             raise ValueError(f"climate {k}={v} is not allowed here")
         ground.turn(k, float(v))
-    trees = Trees(ground.classes, s["model"], int(s["exchange_years"]))
+    trees = Trees(ground.classes, s["model"], int(s["exchange_years"]), s["precision"])
     return World(ground.grid, [ground, trees], s["seed"], s["scientific"], s | {"versions": VERSIONS | ({"ground_store": ground.store} if s["world"] != "island" else {})})
 
 

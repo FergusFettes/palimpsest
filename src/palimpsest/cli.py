@@ -26,6 +26,7 @@ def main():
             p.add_argument("--model", default="light")
             p.add_argument("--seed", type=int, default=1)
             p.add_argument("--years", type=int, default=200)
+            p.add_argument("--float32", action="store_true", help="faster 32-bit numbers, for viewing only")
             p.add_argument("--clearer", action="store_true", help="add the scripted clearer")
             p.add_argument("--scientific", action="store_true", help="refuse experiments")
     a = ap.parse_args()
@@ -43,7 +44,7 @@ def main():
     elif a.do == "record":
         from .session import Live
 
-        s = Live(dict(world=a.world, size=a.size, square=a.square, model=a.model, seed=a.seed, scientific=a.scientific))
+        s = Live(dict(world=a.world, size=a.size, square=a.square, model=a.model, seed=a.seed, scientific=a.scientific, precision="float32" if a.float32 else "float64"))
         if a.clearer:
             s.act("policy", {})
         t = time.perf_counter()
@@ -57,5 +58,5 @@ def main():
         w, same = replay(a.runs / a.name)
         for d in differences(read_run(a.runs / a.name)[0]["settings"]["versions"], w.settings["versions"]):
             print(d)
-        print("the same, bit for bit" if same else "NOT the same")
+        print("the same, bit for bit" if same else "NOT the same. If versions are listed above, use those to rebuild it.")
         raise SystemExit(0 if same else 1)
