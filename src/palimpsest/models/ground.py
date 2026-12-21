@@ -162,7 +162,7 @@ class WoldGround(GroundPart):
         tas, pr = f["tas"] + warmer, f["pr"] * wetter
         pet = f["pet"] if warmer == 0 else water.thornthwaite(tas, self.latitude)
         depth = f["soil_depth[class]"]
-        d = syn.drivers_from_monthly(tas, pr, pet, syn.AWC_PER_M * np.minimum(f["soil_depth"], 1.5))
+        d = syn.drivers_from_monthly(tas, pr, pet, water.AWC_PER_M * np.minimum(f["soil_depth"], 1.5))
         top, sub = water.two_layer(pr[..., None, :], pet[..., None, :], depth)
         two = [np.stack([v, v], -2)[..., None, :, :] for v in (pr, pet, tas)]
         out = d | {k: np.broadcast_to([getattr(c, k) for c in self.classes], (*self.grid.shape, n)).astype(float)
@@ -170,7 +170,7 @@ class WoldGround(GroundPart):
         return out | {
             "tas": tas, "pr": pr, "pet": pet, "swc_top": top, "swc_sub": sub,
             "gdd55": (np.maximum(tas - water.TM_DTT, 0.0) * syn.MONTH_DAYS).sum(-1),
-            "aet_pet_tm": water.forclim_bucket(*two, syn.AWC_PER_M * depth),
+            "aet_pet_tm": water.forclim_bucket(*two, water.AWC_PER_M * depth),
             "site_fraction": f["site_fraction[class]"], "soil_depth": depth, "base_status": f["base_status[class]"],
             "soil_maturity": np.full(self.grid.shape, SOIL_MATURITY),
             "elevation": f["elevation"], "cell_soil_depth": f["soil_depth"],
