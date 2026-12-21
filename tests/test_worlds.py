@@ -199,3 +199,36 @@ def test_32_bit_is_for_viewing_and_still_replays(tmp_path):
         x.submit(Command("ann", x.t, "clear", MIDDLE, 900.0))
         x.advance(27 * YEAR)
     assert back.digest() == w.digest() and back.log == w.log
+
+
+@pytest.mark.parametrize("precision", ["float64", "float32"])
+def test_many_edits_in_one_year_all_go_through(precision):
+    """Each edit has its own 32-bit draw seed, half of them above 2**31."""
+    w = build(ISLAND | {"precision": precision})
+    w.join("ann")
+    w.advance(5 * YEAR)
+    for i in range(12):
+        assert w.submit(Command("ann", w.t, "clear", (2500.0 + 200 * i, 3840.0), 150.0))["ok"]
+
+
+@pytest.mark.parametrize("world, size, model", [
+    ("island", 32, "light"), ("island", 32, "full"),
+    *(pytest.param(w, n, "light", marks=have_store) for w, n in (("britain", 10), ("britain", 40))),
+    *(pytest.param(w, n, "light", marks=pytest.mark.skipif(not FINE.exists(), reason="no fine wold stores on this machine"))
+      for w in ("humber_fine", "lakes_fine") for n in (250, 100)),
+])
+def test_every_world_can_be_cleared_and_planted_in_32_bit(world, size, model):
+    w = build(dict(world=world, size=size, model=model, precision="float32"))
+    w.join("ann")
+    w.advance(5 * YEAR)
+    trees = w.parts[1]
+    y, x = np.unravel_index(np.argmax(w.board.now("stems")), w.grid.shape)
+    at = ((x + 0.5) * w.grid.cell_m, (y + 0.5) * w.grid.cell_m)
+    for _ in range(3):
+        cut = w.submit(Command("ann", w.t, "clear", at, 150.0))
+        put = w.submit(Command("ann", w.t, "plant", at, 150.0, "birch"))
+        assert cut["ok"] and put["ok"] and cut["did"]["stems felled"] > 0 and put["did"]["stems planted"] > 0
+    w.advance(10 * YEAR)
+    book = trees.ledger
+    standing = np.asarray(trees.trees["n"]).sum((0, 1, 2, 4), dtype=float)
+    assert np.array_equal(standing, book["recruited"] + book["planted"] - book["died"] - book["felled"])

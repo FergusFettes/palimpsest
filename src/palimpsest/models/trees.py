@@ -114,7 +114,7 @@ class Trees(Process):
     def effect(self, kind, share, what):
         basal = self._see()["ba"].sum()
         # weald keys an edit's draws by seed and year; a seed per edit keeps two in one year independent
-        draw = int(np.random.SeedSequence([self.seed, self.acts]).generate_state(1)[0])
+        draw = np.random.SeedSequence([self.seed, self.acts]).generate_state(1)[0]  # uint32: an int may not fit in 32-bit mode
         if kind == "clear":
             # Felling part of a cell thins its stands: weald has no place inside a cell to put a gap.
             self.trees, moved = self.runner.clear(self.trees, share, seed=draw, year=0)

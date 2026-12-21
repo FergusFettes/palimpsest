@@ -64,3 +64,15 @@ def test_other_sites_and_bad_requests_are_turned_away(ask):
     assert ask("/new", {"size": 5000})[0] == 400
     assert ask("/w/none/packet", {"i": 0})[0] == 410
     assert ask("/play", {"name": "../../etc"})[0] == 400
+
+
+def test_a_failure_inside_the_model_is_told_to_the_page(ask, monkeypatch):
+    from palimpsest.session import Live
+
+    def broken(*a):
+        raise RuntimeError("inside")
+
+    a = ask("/new", dict(size=32))[1]["id"]
+    monkeypatch.setattr(Live, "act", broken)
+    code, text, _ = ask(f"/w/{a}/command", {})
+    assert code == 500 and "RuntimeError" in text

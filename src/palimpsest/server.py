@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import secrets
 import threading
+import traceback
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib import resources
 from pathlib import Path
@@ -117,6 +118,9 @@ def handler(hub: Hub, port: int):
                 self.reply(410, str(e).encode(), "txt")
             except (ValueError, TypeError) as e:
                 self.reply(400, str(e).encode(), "txt")
+            except Exception as e:
+                traceback.print_exc()
+                self.reply(500, f"The simulator failed: {type(e).__name__}. The server's output has the details.".encode(), "txt")
 
         def log_message(self, *a):
             pass
