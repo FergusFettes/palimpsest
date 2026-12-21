@@ -1,0 +1,36 @@
+[project]
+name = "palimpsest-sim"
+version = "0.1.0"
+description = "Runs separate land models together as one world, with players, replay and a live viewer"
+readme = "README.md"
+authors = [
+    { name = "Fergus Fettes", email = "" }
+]
+requires-python = ">=3.12"
+dependencies = [
+    "numpy>=2.5.5",
+    "weald",
+    "wold",
+]
+
+[project.scripts]
+palimpsest = "palimpsest.cli:main"
+
+[build-system]
+requires = ["uv_build>=0.9.28,<0.10.0"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "palimpsest"
+
+[tool.uv.sources]
+weald = { git = "file://weald", rev = "6eff4e0c329053fc944cfa47a006a256573adc0d" }
+wold = { git = "file://wold", rev = "142cf7c7e973c1c7dd16feba69a07de7d3b27ac0" }
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+]
