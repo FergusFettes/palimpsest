@@ -63,7 +63,7 @@ class Trees(Process):
     handles = ("clear", "plant")
     drifts = True
 
-    def __init__(self, classes, model="light", exchange_years=5, precision="float64", seed=None, disturbance="reset", storm_adapt=0.5):
+    def __init__(self, classes, model="light", exchange_years=5, precision="float64", seed=None, disturbance="reset", storm_adapt=0.0):
         """disturbance: "reset" is weald's own stand-in for storms and fire, a stand wiped once in 300 years. Under anything else it is off.
         storm_adapt: how far trees are used to the wind of their place, 0 to 1. At 0 a gust fells as many on a hilltop as in a sheltered lowland."""
         self.exchange = exchange_years * YEAR

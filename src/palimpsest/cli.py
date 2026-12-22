@@ -30,7 +30,7 @@ def main():
             p.add_argument("--float32", action="store_true", help="faster 32-bit numbers, for viewing only")
             p.add_argument("--clearer", action="store_true", help="add the scripted clearer")
             p.add_argument("--disturbance", default="reset", help="what kills whole stands: reset (weald's random one), none, fire, storm or storm+fire")
-            p.add_argument("--storm-adapt", type=float, default=0.5, help="how far trees are used to the wind of their place, 0 to 1")
+            p.add_argument("--storm-adapt", type=float, default=0.0, help="how far trees are used to the wind of their place, 0 to 1")
             p.add_argument("--starts", type=float, default=1.0, help="fires started per 100 km2 a year, with --disturbance fire")
             p.add_argument("--scientific", action="store_true", help="refuse experiments")
     a = ap.parse_args()
