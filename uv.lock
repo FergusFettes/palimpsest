@@ -551,7 +551,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "numpy", specifier = ">=2.5.5" },
-    { name = "weald", git = "file://weald?rev=947e36f8843c67e24d59a799314e9ec3c33ac196" },
+    { name = "weald", git = "file://weald?rev=ceec652c24ce5455ad9bd2145d3ec2829a7a69e4" },
     { name = "wold", git = "file://wold?rev=142cf7c7e973c1c7dd16feba69a07de7d3b27ac0" },
 ]
 
@@ -1118,7 +1118,7 @@ wheels = [
 [[package]]
 name = "weald"
 version = "0.1.0"
-source = { git = "file://weald?rev=947e36f8843c67e24d59a799314e9ec3c33ac196#947e36f8843c67e24d59a799314e9ec3c33ac196" }
+source = { git = "file://weald?rev=ceec652c24ce5455ad9bd2145d3ec2829a7a69e4#ceec652c24ce5455ad9bd2145d3ec2829a7a69e4" }
 dependencies = [
     { name = "jax" },
     { name = "numpy" },
