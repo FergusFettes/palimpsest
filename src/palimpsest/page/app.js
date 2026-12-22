@@ -175,7 +175,7 @@ function status() {
 const cost = () => { const t = W && W.tools.find(t => t.kind === tool); return t ? Math.PI * radius() ** 2 / 1e4 * t.per_ha : 0; };
 const radius = () => brush[tool === "look" ? "look" : "act"]; // metres; 0 when inspecting is one cell
 const least = () => tool === "look" && W ? .6 * W.cell_m : 10; // the smallest brush the slider gives above none
-function resize(r, sliding) { const look = tool === "look"; r = Math.min(10000, r); if (look && r <= W.cell_m * .55) r = 0; else r = Math.max(10, r); brush[look ? "look" : "act"] = r && +r.toPrecision(2); if (!sliding) slide(); purse(); map.draw(); tip(); }
+function resize(r, sliding) { const look = tool === "look"; r = Math.min(10000, r); if (look && r <= W.cell_m * .55) r = 0; else r = Math.max(10, r); brush[look ? "look" : "act"] = r && +r.toPrecision(2); if (look && pick) { pick = {...pick, r: brush.look}; if (E) table(); } if (!sliding) slide(); purse(); map.draw(); tip(); } // a pinned place takes the new size too
 const slide = () => $("radius").value = radius() ? Math.max(tool === "look" ? .5 : 0, 100 * Math.log(radius() / least()) / Math.log(10000 / least())) : 0;
 function purse() {
   if (!W || W.work === undefined) return; $("work").hidden = W.free; const m = W.work_max || 2000, c = Math.min(cost(), W.work), q = $("purse").children, r = radius(), h = Math.PI * r ** 2 / 1e4; q[0].style.width = 100 * W.work / m + "%"; q[1].style.left = 100 * (W.work - c) / m + "%"; q[1].style.width = 100 * c / m + "%"; $("left").textContent = `${fmt(W.work)} of ${fmt(m)}`;
