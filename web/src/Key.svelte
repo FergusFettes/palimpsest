@@ -6,7 +6,7 @@
   import { cap, fmt, MONTH } from "./util";
 
   const W = $derived(app.W!), l = $derived(app.layer!), month = $derived(app.month);
-  const name = $derived((l.key === "basal" && app.solo !== null ? `${cap(W.detail.labels[app.solo])} alone` : l.label) + (l.months ? `, ${month < 0 ? "whole year" : MONTH[month]}` : ""));
+  const name = $derived((l.key === "basal" && app.solo !== null ? `${cap(W.detail.labels[app.solo])} alone` : l.label) + (l.kinds ? `, ${l.kinds[app.kind]}` : "") + (l.months ? `, ${month < 0 ? "whole year" : MONTH[month]}` : ""));
   const ends = $derived(l.ramp ? range(l) : null), digits = $derived(!ends ? 0 : ends[1] - ends[0] < 3 ? 2 : ends[1] - ends[0] < 12 ? 1 : 0);
 
   const swatches = $derived.by((): [string, string][] => {
@@ -39,11 +39,12 @@
   {:else}
     <div id="swatches">{#each swatches as [t, c], i (i)}<span><i style:background={c}></i>{cap(t)}</span>{/each}{#if holes}<span>Hatched: no data</span>{/if}</div>
   {/if}
+  {#if l.kinds}<div id="kinds">{#each l.kinds as k, i (k)}<button class="tab" aria-pressed={app.kind === i} onclick={() => app.setKind(i)}>{cap(k)}</button>{/each}</div>{/if}
   {#if l.months}
     <div id="months">
-      {#each bars as b, m (m)}<button title={b.title} aria-pressed={month === m} onclick={() => app.setView(l.key, m)}><b style:height="{b.high}px"></b>{MONTH[m][0]}</button>{/each}
-      <button class="yr" title="The whole year" aria-pressed={month < 0} onclick={() => app.setView(l.key, -1)}>Year</button>
+      {#each bars as b, m (m)}<button title={b.title} aria-pressed={month === m} onclick={() => { app.turn12(false); app.setView(l.key, m); }}><b style:height="{b.high}px"></b>{MONTH[m][0]}</button>{/each}
+      <button class="yr" title="The whole year" aria-pressed={month < 0} onclick={() => { app.turn12(false); app.setView(l.key, -1); }}>Year</button>
     </div>
   {/if}
-  <p id="ktext">{l.text}</p>
+  <p id="ktext">{#if l.group === "Ground plants" && app.herd?.made_up}<b class="madeup">Made-up numbers.</b>&nbsp;{/if}{l.text}</p>
 </section>

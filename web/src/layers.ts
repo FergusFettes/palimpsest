@@ -9,30 +9,30 @@ export const RAMPS: Record<string, string[]> = {
   height: ["#8aa67c", "#c3c98d", "#dcc48a", "#b48a62", "#8a6a5a", "#f0ece6"], steep: ["#f4f1e6", "#cdbb9a", "#8d7a6e", "#3e3a45"], soil: ["#efe4c8", "#c69c6a", "#7d5233", "#3d2619"],
   lime: ["#a03c5c", "#dfb9ab", "#f2efdf", "#8fb0a0", "#2f6f7c"], green: ["#ece8d0", "#b7cc8a", "#5f9f5a", "#1f6a45", "#0d3b30"],
 };
-export const GROUPS = ["Forest", "Water", "Climate", "Ground"];
+export const GROUPS = ["Forest", "Ground plants", "Water", "Climate", "Ground"];
 export const NONE = 65535;
 
 /** One number a cell, NaN where there is none. */
-export function values(l: Layer): Float32Array {
+export function values(l: Layer, kind = app.kind): Float32Array {
   const W = app.W!, { c, land } = W;
   if (l.live === "basal") {
     const T = W.detail.labels.length, { E, solo } = app;
     return Float32Array.from(E!.total, (v, i) => (!land[i] ? NaN : v * l.step * (solo === null ? 1 : E!.share[i * T + solo] / 255)));
   }
   if (l.live) return Float32Array.from((app.F as unknown as Record<string, Uint8Array>)[l.live], (v, i) => (land[i] ? v * l.step : NaN));
-  const month = l.months ? app.month : 0, data = l.data!, memo = (l.memo ??= {});
-  if (memo[month]) return memo[month];
-  const out = new Float32Array(c), get = (m: number, i: number) => { const v = data[m * c + i]; return v === NONE ? NaN : l.lo + v * l.step; };
+  const month = l.months ? app.month : 0, skip = l.kinds ? kind * 12 * c : 0, at = month + (l.kinds ? kind * 16 : 0), data = l.data!, memo = (l.memo ??= {});
+  if (memo[at]) return memo[at];
+  const out = new Float32Array(c), get = (m: number, i: number) => { const v = data[skip + m * c + i]; return v === NONE ? NaN : l.lo + v * l.step; };
   for (let i = 0; i < c; i++)
     if (month >= 0) out[i] = get(month, i);
     else { let s = 0; for (let m = 0; m < 12; m++) s += get(m, i); out[i] = l.agg === "mean" ? s / 12 : s; }
-  return (memo[month] = out);
+  return (memo[at] = out);
 }
 
 /** Lowest and highest value of the colours, so that every month is drawn on one scale. */
 export function range(l: Layer): [number, number] {
   if (l.live) return [0, l.live === "basal" && app.solo !== null ? Math.max(5, l.max! / 2) : l.max!];
-  const k = l.months && app.month >= 0 ? "month" : "year", spans = (l.spans ??= {});
+  const k = l.kinds || (l.months && app.month >= 0) ? "month" : "year", spans = (l.spans ??= {});
   if (spans[k]) return spans[k];
   const v = k === "month" ? Float32Array.from(l.data!).filter((x) => x !== NONE).map((x) => l.lo + x * l.step) : values(l).filter(Number.isFinite);
   v.sort();
@@ -45,9 +45,9 @@ export function range(l: Layer): [number, number] {
 
 /** The mean of each month over the land. */
 export const monthly = (l: Layer, { c, land }: World) =>
-  (l.means ??= MONTH.map((_, m) => {
+  ((l.means ??= {})[l.kinds ? app.kind : 0] ??= MONTH.map((_, m) => {
     let s = 0, n = 0;
-    for (let i = 0; i < c; i++) { const v = l.data![m * c + i]; if (v !== NONE && land[i]) { s += v; n++; } }
+    for (let i = 0; i < c; i++) { const v = l.data![((l.kinds ? app.kind * 12 : 0) + m) * c + i]; if (v !== NONE && land[i]) { s += v; n++; } }
     return l.lo + (s / Math.max(1, n)) * l.step;
   }));
 

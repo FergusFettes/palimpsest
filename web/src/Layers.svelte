@@ -2,7 +2,7 @@
   import { app } from "./app.svelte";
   import type { Show } from "./atlas.js";
   import { GROUPS, swatch } from "./layers";
-  import { cap } from "./util";
+  import { cap, fmt, MONTH } from "./util";
   const OVER: [keyof Show, string][] = [["rivers", "Rivers"], ["names", "Names"], ["contours", "Contours"], ["relief", "Relief"], ["cells", "Show cells"]];
   const over = $derived(OVER.filter(([k]) => app.backdrop || (k !== "rivers" && k !== "names")));
 </script>
@@ -19,4 +19,10 @@
     {/each}
   </div>
   <div id="over">{#each over as [k, name] (k)}<label><input type="checkbox" checked={app.show[k]} onchange={(e) => app.overlay(k, e.currentTarget.checked)}>{name}</label>{/each}</div>
+  {#if app.herd}
+    {const m = $derived(Math.max(0, app.month))}
+    <div id="herd"><label><input type="checkbox" bind:checked={app.deer}>Deer</label><button class="tab" id="turn" aria-pressed={app.turning} title="Let the months go by" onclick={() => app.turn12(!app.turning)}>{app.turning ? "Stop" : "Play"} months</button>
+      {#if app.deer}<small>{MONTH[m]}: {fmt(app.herd.months[m].length / 5)} deer</small><span class="deer"><i class="hind"></i>Hind<i class="stag"></i>Stag<i class="calf"></i>Calf</span>{/if}
+      {#if app.herd.made_up}<b class="madeup">Plants and deer are made-up samples, not results</b>{/if}</div>
+  {/if}
 </section>

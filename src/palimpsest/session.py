@@ -11,6 +11,8 @@ import time
 import zlib
 from pathlib import Path
 
+import numpy as np
+
 from .build import build, load, settle, title
 from .commands import RULES, WORK_MAX, Command, Drift, Experiment, Paint
 from .parts import YEAR
@@ -66,6 +68,18 @@ class Live:
             made = g.layers()
             head, arrays = g.scenery()
         return pack(dict(layers=[m for m, _ in made], year=self.world.t // YEAR, **head), [a for _, a in made] + arrays)
+
+    def life(self) -> bytes:
+        """Ground plants and deer by month. Invented numbers, to try the pictures with."""
+        from .models import plants
+
+        with self.lock:
+            g, b = self.world.grid, self.world.board
+            frac = np.asarray(b.now("site_fraction"), float)
+            table = plants.made_up_plants(self.world.parts[0].classes, frac, b.now("tas"), self.settings["seed"])
+            made = plants.plant_layers(table, frac, g.land, "invented")
+            deer = plants.pack_animals(plants.made_up_deer(g.land, np.asarray(b.now("elevation"), float), g.cell_m, self.settings["seed"]), g.nx * g.cell_m, g.ny * g.cell_m)
+        return pack(dict(layers=[m for m, _ in made], animals=[len(d) for d in deer], made_up=True), [a for _, a in made] + deer)
 
     def _packet(self, frames: list, ms: float, why: str = ""):
         w, d = self.world, self.trees.detail()

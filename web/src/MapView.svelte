@@ -20,7 +20,7 @@
   });
 
   $effect(() => { // everything `marks` draws, apart from the camera
-    void [app.tool, app.radius, app.pick, app.E, app.drift, app.dragging, app.climate, painter.stroke, painter.mask, painter.mode, painter.shape, seeder.edges, seeder.amount];
+    void [app.tool, app.radius, app.pick, app.E, app.drift, app.dragging, app.climate, app.deer && app.herd && app.month, painter.stroke, painter.mask, painter.mode, painter.shape, seeder.edges, seeder.amount];
     if (app.tool !== "look" || app.radius) void app.hover;
     app.map?.draw();
   });
@@ -31,11 +31,22 @@
     x.lineWidth = 1.75; x.strokeStyle = c; x.stroke();
   }
 
+  const DEER = ["#c2410c", "#1d3f8f", "#f7f6f0"];
+  function deer(x: CanvasRenderingContext2D) {
+    const b = app.herd!.months[Math.max(0, app.month)], map = app.map, r = Math.max(1.8, Math.min(5, 14 * map.cam.s));
+    x.lineWidth = 1; x.strokeStyle = "#1c2733";
+    for (let o = 0; o < b.length; o += 5) {
+      const [p, q] = map.toPx(((b[o] | (b[o + 1] << 8)) / 65535) * map.W, ((b[o + 2] | (b[o + 3] << 8)) / 65535) * map.H), k = b[o + 4] & 3;
+      x.beginPath(); x.arc(p, q, k === 2 ? 0.75 * r : r, 0, 7); x.fillStyle = DEER[k]; x.fill(); x.stroke();
+    }
+  }
+
   function marks(x: CanvasRenderingContext2D) {
     const { W, E, map, pick, hover, tool } = app;
     if (!W || !E) return;
     const s = map.cam.s;
     if (tool === "paint") painter.dim(x);
+    if (app.deer) deer(x);
     if (pick?.r) ring(x, ...map.toPx(pick.mx, pick.my), pick.r * s, "#b0134f");
     else if (pick) {
       const [a, b] = map.toPx(pick.x * W.cell_m, pick.y * W.cell_m), k = W.cell_m * s;

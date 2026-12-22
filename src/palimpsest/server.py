@@ -17,7 +17,8 @@ TYPES = {"bin": "application/octet-stream", "json": "application/json", "html": 
 
 
 class Hub:
-    def __init__(self, root: Path):
+    def __init__(self, root: Path, made_up: bool = False):
+        self.made_up = made_up
         self.root, self.open, self.lock, self.britain = root, {}, threading.Lock(), None
         root.mkdir(parents=True, exist_ok=True)
 
@@ -68,10 +69,13 @@ class Hub:
             from .session import pack
 
             with s.lock:
-                return pack(*_with_place(s)), "bin"
+                head, arrays = _with_place(s)
+                return pack(head | {"life": self.made_up}, arrays), "bin"
         if what == "ground":
             b = s.ground()
             return (b, "bin") if b is not None else js({"none": True})
+        if what == "life":
+            return (s.life(), "bin") if self.made_up and s.kind == "live" else js({"none": True})
         if what == "packet":
             b = s.packet(int(q["i"]))
             return (b, "bin") if b is not None else js({"end": True})
@@ -142,7 +146,7 @@ def handler(hub: Hub, port: int):
     return H
 
 
-def serve(port: int = 8795, root: Path = Path("runs")) -> ThreadingHTTPServer:
+def serve(port: int = 8795, root: Path = Path("runs"), made_up: bool = False) -> ThreadingHTTPServer:
     s = ThreadingHTTPServer(("127.0.0.1", port), None)
-    s.RequestHandlerClass = handler(Hub(root), s.server_address[1])
+    s.RequestHandlerClass = handler(Hub(root, made_up), s.server_address[1])
     return s

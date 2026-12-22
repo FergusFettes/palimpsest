@@ -6,6 +6,7 @@ It holds no biology or hydrology of its own.
 
 ```sh
 uv run palimpsest serve                                   # http://127.0.0.1:8795, this machine only
+uv run palimpsest serve --made-up --port 8797             # the same with invented ground plants and deer, marked as such
 uv run palimpsest record my-run --years 200 --clearer     # run without the page and save
 uv run palimpsest record nevis --world britain --square NN17 --size 40
 uv run palimpsest record affric --world place --size 100 --box 214000 818000 224000 828000
@@ -56,6 +57,7 @@ up to a hectare with straight sides. The page blends dots across cell edges; *Sh
 | `world.py` | the loop, log, replay, save and load |
 | `commands.py`, `actors.py` | commands, rules and prices; views and the scripted clearer |
 | `models/` | the only code that knows weald and wold |
+| `models/plants.py` | ground plants by kind and month, and deer as dots, for the viewer; also the invented samples |
 | `models/layers.py`, `models/scenery.py` | map layers and their status; rivers, names and backdrop |
 | `models/cuts.py`, `models/places.py` | ground cut on demand; finding a place by name |
 | `session.py`, `server.py` | packets, local server |

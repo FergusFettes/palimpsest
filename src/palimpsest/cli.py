@@ -17,6 +17,7 @@ def main():
         p.add_argument("--runs", type=Path, default=Path("runs"))
         if name == "serve":
             p.add_argument("--port", type=int, default=8795)
+            p.add_argument("--made-up", action="store_true", help="show invented ground plants and deer, to try the pictures")
         else:
             p.add_argument("name")
         if name == "record":
@@ -36,7 +37,7 @@ def main():
     if a.do == "serve":
         from .server import serve
 
-        s = serve(a.port, a.runs)
+        s = serve(a.port, a.runs, a.made_up)
         print(f"http://127.0.0.1:{s.server_address[1]}", flush=True)
         try:
             s.serve_forever()

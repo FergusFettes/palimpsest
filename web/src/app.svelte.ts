@@ -4,7 +4,7 @@ import { paint } from "./layers";
 import { painter } from "./painter.svelte";
 import { seeder } from "./seeder.svelte";
 import { ask, bin } from "./server";
-import type { Drift, End, Frame, Ground, Head, Knob, Layer, Note, PacketHead, Pick, Reply, World } from "./types";
+import type { Drift, End, Frame, Ground, Head, Herd, Knob, Layer, Note, PacketHead, Pick, Reply, World } from "./types";
 import { area, cap, rgb } from "./util";
 
 type GroundHead = { layers: Layer[]; around?: Around; rivers?: River[]; names?: unknown[]; origin?: XY };
@@ -41,6 +41,10 @@ class App {
   dragging = $state(false);
   view = $state("forest");
   month = $state(-1);
+  kind = $state(0); // of ground plants; 0 is all of them
+  herd = $state.raw<Herd | null>(null);
+  deer = $state(false);
+  turning = $state(false); // the months of one year go by
   solo = $state<number | null>(null);
   show = $state<Show>({ rivers: true, names: true, contours: true, relief: true, cells: false });
   backdrop = $state(false);
@@ -89,7 +93,8 @@ class App {
 
   open(id: string, then?: "play" | "paint") {
     const g = ++this.#gen;
-    Object.assign(this, { id, F: null, E: null, me: null, pick: null, solo: null, hist: [], packet: 0, rate: 0 });
+    Object.assign(this, { id, F: null, E: null, me: null, pick: null, solo: null, hist: [], packet: 0, rate: 0, kind: 0, herd: null, deer: false });
+    this.turn12(false);
     this.#queue = []; this.#ended = false; this.#flow = this.#pace = 0; this.#part = 1;
     this.setPlay(false);
     location.hash = id;
@@ -100,6 +105,7 @@ class App {
       const W: World = { ...h, c, land: r.take(c), elev: r.take16(c), rgb: h.detail.colours.map(rgb) };
       Object.assign(this, { W, knobs: h.knobs, notes: h.notes, drift: h.drift ?? null, painted: h.painted ?? 0 });
       await this.ground();
+      if (h.life) await this.life();
       const recorded = h.kind === "recorded";
       this.packet = recorded ? 0 : h.packets - 1;
       if (!recorded) {
@@ -151,6 +157,25 @@ class App {
       { ...live, key: "basal", label: "Basal area", unit: "m²/ha", live: "basal", step: W.detail.per, max: 60, digits: 1, text: "Trunk area at chest height. Click a species in the table to see it alone." },
       ...layers] };
   }
+
+  /** Ground plants and deer, where the server has any. */
+  async life() {
+    const { c } = this.W!, r = await bin<{ layers: Layer[]; animals: number[]; made_up: boolean }>(this.at("life"));
+    if (!r) return;
+    for (const l of r.h.layers) l.data = r.take16(12 * l.kinds!.length * c);
+    this.G = { ...this.G!, layers: [...this.G!.layers, ...r.h.layers] };
+    this.herd = { made_up: r.h.made_up, months: r.h.animals.map((n) => r.take(5 * n)) };
+  }
+
+  #year = 0;
+  /** Let the months of one year go by on the map, over and over. */
+  turn12(on: boolean) {
+    clearInterval(this.#year);
+    this.turning = on;
+    if (on) this.#year = setInterval(() => { this.month = (this.month + 1) % 12; if (this.layer?.months) paint(); }, 600);
+  }
+
+  setKind(k: number) { this.kind = k; paint(); }
 
   // ---- time ------------------------------------------------------------------------------------------------
 
@@ -267,6 +292,7 @@ class App {
       this.notes = r.notes;
       this.knobs = this.knobs.map((q) => (q.part === k.part && q.key === k.key ? { ...q, value } : q));
       await this.ground(true);
+      if (this.W!.life) await this.life();
       painter.world();
       paint();
       this.say(`From year ${r.year.toLocaleString("en-GB")}: ${k.label.toLowerCase()} ${value} ${k.unit}.`);

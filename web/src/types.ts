@@ -12,18 +12,20 @@ export type Head = {
   detail: { labels: string[]; colours: string[]; per: number };
   layers: { key: string; type: string; label: string; unit: string; per: number; max: number }[];
   tools: Tool[]; choices?: { plant?: string[] }; knobs: Knob[]; notes: Note[]; habitats?: Habitat[]; names?: Record<string, string[]>;
-  work_max?: number; can_paint?: boolean; can_drift?: boolean; drift?: Drift; painted?: number;
+  work_max?: number; life?: boolean; can_paint?: boolean; can_drift?: boolean; drift?: Drift; painted?: number;
 };
 export type World = Head & { c: number; land: Uint8Array; elev: Uint16Array; rgb: number[][] };
 
 export type Layer = {
   key: string; group: string; label: string; unit: string; status: string; text: string; digits?: number;
   ramp?: string; colours?: string[]; labels?: string[]; live?: string; lo: number; step: number; max?: number; span?: number;
-  months?: boolean; agg?: string; data?: Uint16Array;
-  memo?: Record<number, Float32Array>; spans?: Record<string, [number, number]>; means?: number[];
+  months?: boolean; kinds?: string[]; agg?: string; data?: Uint16Array;
+  memo?: Record<number, Float32Array>; spans?: Record<string, [number, number]>; means?: Record<number, number[]>;
 };
 export type Ground = { layers: Layer[]; elev: Float32Array };
 
+/** Deer by month: five bytes an animal, x and y as shares of the map's sides, then hind, stag or under one year. */
+export type Herd = { made_up: boolean; months: Uint8Array[] };
 export type Actor = { name: string; policy: string | null; free: boolean; work: number; place: [number, number] };
 export type PacketHead = { why?: string; times: number[]; layers: string[]; ms?: number; mean: number[]; stats: string[]; actors: Actor[] };
 /** One year as drawn: a byte a cell for each picture. */

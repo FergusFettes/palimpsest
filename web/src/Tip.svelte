@@ -25,6 +25,10 @@
       return [[...n].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k, c]) => cap(l.labels![k]) + (many ? ` ${fmt((100 * c) / cells.length)}%` : "")).join(", ") || "No data", ""];
     }
     const v = mean(cells, (i) => V[i]);
+    if (l.kinds && Number.isFinite(v)) {
+      const each = l.kinds.map((k, j): [string, number] => { const U = values(l, j); return [k, mean(cells, (i) => U[i])]; }).slice(1).filter((a) => a[1] > 0).sort((a, b) => b[1] - a[1]);
+      return [`${fmt(v, l.digits || 0)} ${l.unit}`, "  ·  " + each.map(([k, u]) => `${k} ${fmt(u, l.digits || 0)}`).join(", ")];
+    }
     return Number.isFinite(v) ? [`${fmt(v, l.digits || 0)} ${l.unit === "0 to 1" ? "" : l.unit}`, many ? " on average" : ""] : ["No data", ""];
   });
   const more = $derived((app.W!.land[first] ? `  ·  ${fmt(mean(cells, (i) => app.G!.elev[i]))} m up` : "") + (many ? `  ·  ${fmt(cells.length)} cells` : ""));

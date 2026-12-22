@@ -81,6 +81,9 @@ Policies do not think again in a replay, since what they sent is in the log. A v
 The page receives a JSON head and bytes: one or more dated pictures as layers, then a breakdown per cell. The first head
 says what the layers are, how to colour them, and which tools and knobs exist. A recorded run is the same packets in a file.
 
+`life` answers with ground plants as layers of (kind, month, ny, nx) and, for deer, five bytes an animal for each month
+(wights' film). `models/plants.py` turns weald's `ground_table` and wights' months into these.
+
 A ground part also gives `layers()`, a list of (what it is, 16-bit numbers) made with `models/layers.py`, and `scenery()`, pictures
 to draw around the square. The page asks for them when it opens a world and after a knob is turned. A save keeps them in
 `ground.bin` as they stood at the end; runs saved before this have none and show only the forest.
