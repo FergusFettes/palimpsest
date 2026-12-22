@@ -17,16 +17,16 @@ have_store = pytest.mark.skipif(not STORE.exists(), reason="no wold store on thi
 
 @pytest.fixture(scope="module")
 def lived(tmp_path_factory):
-    """An island run with a policy, a player's commands and a climate change, saved at year 33 and month 4."""
+    """An island run with a policy, a player's commands and a climate change, saved at year 58 and month 4."""
     w = build(ISLAND)
     w.join("bot", MIDDLE, policy="clearer", sight=1500.0)
     w.join("ann")
-    w.advance(20 * YEAR)
+    w.advance(45 * YEAR)
     w.submit(Command("ann", w.t, "plant", MIDDLE, 400.0, "oak"))
-    w.advance(27 * YEAR + 5)
+    w.advance(52 * YEAR + 5)
     w.submit(Command("ann", w.t, "clear", (3000.0, 3000.0), 500.0))
     w.experiment(Experiment(w.t, "ground", "t_sea", 8.0))
-    w.advance(33 * YEAR + 4)
+    w.advance(58 * YEAR + 4)
     path = w.save(tmp_path_factory.mktemp("run"))
     return w, path
 
@@ -92,7 +92,7 @@ def test_load_and_go_on(lived):
     w, path = lived
     back = load(path)
     for x in (w, back):
-        x.advance(40 * YEAR)
+        x.advance(75 * YEAR)
     assert back.digest() == w.digest()
 
 

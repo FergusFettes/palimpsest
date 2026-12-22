@@ -27,7 +27,7 @@ NAMES = {"birch": ("Betula pendula and pubescens", "silver downy"), "pine": ("Pi
          "lime": ("Tilia cordata", "small-leaved linden"), "ash": ("Fraxinus excelsior", "european"), "beech": ("Fagus sylvatica", "european"),
          "willow": ("Salix, from caprea and alba", "goat white sallow"), "juniper": ("Juniperus communis", "common"), "aspen": ("Populus tremula", "poplar"),
          "yew": ("Taxus baccata", "english"), "holly": ("Ilex aquifolium", "european"), "rowan": ("Sorbus aucuparia", "mountain ash")}
-HEIGHT = dict(growth_state="height", canopy="weald", light_curve="weald", bin_axis="height", bin_flux="centre")  # weald's rules before 22 December 2026
+HEIGHT = dict(establishment="weald", growth_state="height", canopy="weald", light_curve="weald", bin_axis="height", bin_flux="centre")  # weald's rules before 22 December 2026
 MODELS = {"light": dict(n_bins=20), "full": dict(n_bins=40), "height": dict(n_bins=20) | HEIGHT}
 PLANTED_PER_HA = 2500.0
 MOST_STEMS_HA = 10_000.0  # young trees have small crowns: without a limit, 80% cover of seedlings is a million stems
