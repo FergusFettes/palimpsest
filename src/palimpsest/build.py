@@ -19,8 +19,8 @@ SIZES = {"island": {32: "32 × 32, 240 m", 64: "64 × 64, 120 m", 128: "128 × 1
 CELLS = (100, 250, 1000)  # metres, for a place anyone picks
 MOST_CELLS, LEAST_SIDE = 40_000, 10
 SIZES["place"] = {c: f"{c} m cells" for c in CELLS}
-DEFAULTS = {"world": "island", "size": 64, "square": "", "box": [], "name": "", "start": [], "model": "light", "precision": "float64", "seed": 1, "scientific": False, "exchange_years": 5, "climate": {}, "drift": {}, "disturbance": "reset", "starts": 1.0}
-DISTURBANCE = ("reset", "none", "fire")
+DEFAULTS = {"world": "island", "size": 64, "square": "", "box": [], "name": "", "start": [], "model": "light", "precision": "float64", "seed": 1, "scientific": False, "exchange_years": 5, "climate": {}, "drift": {}, "disturbance": "reset", "starts": 1.0, "storm_adapt": 1.0}
+DISTURBANCE = ("reset", "none", "fire", "storm", "storm+fire")
 
 
 def _git(*args) -> str | None:
@@ -83,7 +83,10 @@ def settle(given: dict) -> dict:
     if s["scientific"] and s["precision"] != "float64":
         raise ValueError("a scientific run must use float64")
     if s["disturbance"] not in DISTURBANCE:
-        raise ValueError(f"disturbance must be one of {', '.join(DISTURBANCE)}. The reset already stands for storms and fire, so it cannot run beside them; storms are not built")
+        raise ValueError(f"disturbance must be one of {', '.join(DISTURBANCE)}. The reset already stands for storms and fire, so it cannot run beside them")
+    s["storm_adapt"] = float(s["storm_adapt"])
+    if not 0 <= s["storm_adapt"] <= 1:
+        raise ValueError("storm_adapt must be between 0 and 1")
     s["starts"] = float(s["starts"])
     if not 0 <= s["starts"] <= 100:
         raise ValueError("starts must be between 0 and 100 fires per 100 km² a year")
@@ -115,6 +118,7 @@ def build(given: dict | None = None) -> World:
     from .models.cuts import ground as cut_ground
     from .models.ground import STORE, Island, WoldGround, land_in
     from .models.fire import Fire
+    from .models.storm import Storm
     from .models.trees import Trees
 
     s = settle(given or {})
@@ -132,11 +136,13 @@ def build(given: dict | None = None) -> World:
         if k not in knobs or not knobs[k]["min"] <= float(v) <= knobs[k]["max"]:
             raise ValueError(f"climate {k}={v} is not allowed here")
         ground.turn(k, float(v))
-    trees = Trees(ground.classes, s["model"], int(s["exchange_years"]), s["precision"], s["drift"], disturbance=s["disturbance"])
+    trees = Trees(ground.classes, s["model"], int(s["exchange_years"]), s["precision"], s["drift"], disturbance=s["disturbance"], storm_adapt=s["storm_adapt"])
     parts = [ground, trees]
-    if s["disturbance"] == "fire":
+    if trees.burns:
         ground.for_fire()
         parts.append(Fire(ground.classes, s["starts"]))
+    if trees.blows:
+        parts.append(Storm(*ground.national(), ground.publish()["elevation"]))
     w = World(ground.grid, parts, s["seed"], s["scientific"], s | {"versions": VERSIONS | ({"ground_store": ground.store} if s["world"] != "island" else {})})
     for p in s["start"]:
         w.paint(Paint.from_dict(p), record=False)

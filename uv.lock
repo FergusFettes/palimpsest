@@ -551,8 +551,8 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "numpy", specifier = ">=2.5.5" },
-    { name = "weald", git = "file://weald?rev=71c3966caad30bf23e6860e4f78e8af1c685e221" },
-    { name = "wold", git = "file://wold?rev=142cf7c7e973c1c7dd16feba69a07de7d3b27ac0" },
+    { name = "weald", git = "file://weald?rev=d28f9c67b0290e8d58bf8200ba8b49a003da9203" },
+    { name = "wold", git = "file://wold?rev=ac8086b0260fd08d1af1804a77a8b74db21ac6c1" },
 ]
 
 [package.metadata.requires-dev]
@@ -1118,7 +1118,7 @@ wheels = [
 [[package]]
 name = "weald"
 version = "0.1.0"
-source = { git = "file://weald?rev=71c3966caad30bf23e6860e4f78e8af1c685e221#71c3966caad30bf23e6860e4f78e8af1c685e221" }
+source = { git = "file://weald?rev=d28f9c67b0290e8d58bf8200ba8b49a003da9203#d28f9c67b0290e8d58bf8200ba8b49a003da9203" }
 dependencies = [
     { name = "jax" },
     { name = "numpy" },
@@ -1130,11 +1130,12 @@ dependencies = [
 [[package]]
 name = "wold"
 version = "0.1.0"
-source = { git = "file://wold?rev=142cf7c7e973c1c7dd16feba69a07de7d3b27ac0#142cf7c7e973c1c7dd16feba69a07de7d3b27ac0" }
+source = { git = "file://wold?rev=ac8086b0260fd08d1af1804a77a8b74db21ac6c1#ac8086b0260fd08d1af1804a77a8b74db21ac6c1" }
 dependencies = [
     { name = "geopandas" },
     { name = "h5netcdf" },
     { name = "h5py" },
+    { name = "numba" },
     { name = "numpy" },
     { name = "pyflwdir" },
     { name = "pyproj" },

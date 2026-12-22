@@ -62,6 +62,10 @@ class GroundPart(Process):
         """Also publish the range between day and night, which a fire needs."""
         self.writes += ("dtr",)
 
+    def national(self) -> tuple[np.ndarray, np.ndarray]:
+        """x and y of the middle of each cell on the British National Grid, m. The island has none and takes the wind of the Midlands."""
+        return np.full(self.grid.shape, 450_000.0), np.full(self.grid.shape, 300_000.0)
+
     def daily_range(self) -> np.ndarray:
         """Mean daily high less mean daily low by month, °C."""
         return np.full((*self.grid.shape, 12), 7.0)
@@ -260,6 +264,10 @@ class WoldGround(GroundPart):
         self.unmapped = int((~np.isfinite(tile.fields["base_status"]))[self.grid.land].sum())
         self.latitude = tile.grid.latitudes()
         self.box, self.raw_tile = box, tile
+
+    def national(self):
+        c, (ny, nx) = self.grid.cell_m, self.grid.shape
+        return tuple(np.broadcast_to(v, (ny, nx)) for v in (self.box[0] + (np.arange(nx) + 0.5) * c, self.box[3] - (np.arange(ny)[:, None] + 0.5) * c))
 
     def fields(self):
         f, n = self.f, len(self.classes)

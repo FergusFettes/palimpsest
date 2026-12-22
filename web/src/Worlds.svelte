@@ -101,7 +101,7 @@
         <label>Cell size<select id="size" bind:value={size} onchange={() => (picker.cell = size)}>{#each sizes as [v, t] (v)}<option value={v}>{t}</option>{/each}</select></label>
         {#if !island}<label id="widelab">Width and height, km<span class="two"><input class="txt" id="bw" type="number" min="1" aria-label="Width, km" value={wide} oninput={(e) => measure(+e.currentTarget.value, high)}><input class="txt" id="bh" type="number" min="1" aria-label="Height, km" value={high} oninput={(e) => measure(wide, +e.currentTarget.value)}></span></label>{/if}
         <label>Trees<select id="model" bind:value={model}><option value="light">20 diameter classes, faster</option><option value="full">40 diameter classes</option><option value="height">20 height classes, weald's older rules</option></select></label>
-        <label>Storms and fire<select id="disturbance" bind:value={disturbance}><option value="reset">Random, 1 in 300 years</option><option value="fire">Fire, early model</option><option value="none">None</option></select></label>
+        <label>Storms and fire<select id="disturbance" bind:value={disturbance}><option value="reset">Random, 1 in 300 years</option><option value="storm+fire">Storms and fire, early models</option><option value="storm">Storms, early model</option><option value="fire">Fire, early model</option><option value="none">None</option></select></label>
         <label>Numbers<select id="precision" bind:value={precision}><option value="float64">64-bit</option><option value="float32">32-bit, faster, for viewing only</option></select></label>
       </div>
       <p id="est" class={{ bad }}>{bad || estimate}</p>

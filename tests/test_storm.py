@@ -1,0 +1,81 @@
+"""Storms: wold's gusts, weald's falling trees, and both beside fire."""
+
+import numpy as np
+import pytest
+from wold.engine import storm
+
+from palimpsest.build import build, load, replay
+from palimpsest.parts import YEAR
+
+ISLAND = dict(world="island", size=32, disturbance="storm")
+
+
+def parts(w):
+    return {p.name: p for p in w.parts}
+
+
+def test_each_year_gets_its_own_gust_before_its_growth():
+    """Trees cover five years in one go. Expect weald to be handed, for year y, the gust wold draws for year y."""
+    w = build(ISLAND)
+    trees, seen = parts(w)["trees"], {}
+    run = trees.run
+
+    def spy(t0, t1, fields):
+        for y in range(t0 // YEAR, t1 // YEAR):
+            seen[y] = fields["gust"].max()
+        run(t0, t1, fields)
+
+    trees.run = spy
+    w.advance(20 * YEAR)
+    fifty = parts(w)["storm"].fifty.max()
+    assert [seen[y] for y in range(20)] == pytest.approx(list(storm.gust(fifty, storm.rarity(1, 20))))
+    assert parts(w)["storm"].gone.max() == pytest.approx(seen[19])
+
+
+def test_storms_fell_tall_trees_and_calm_years_none():
+    """The same forest under one gust. Expect 28 m/s to change no death at all, 45 to fell some, and short trees to stand."""
+    from palimpsest.models.trees import I
+
+    def dead(gust):
+        w = build(ISLAND | {"disturbance": "none"})
+        w.advance(60 * YEAR)
+        calm = parts(w)["trees"]
+        s = build(ISLAND)
+        t = parts(s)["trees"]
+        s.advance(YEAR)
+        t.trees = calm.trees
+        f = {k: s.board.now(k) for k in t.reads}
+        before = t.ledger["died"].sum()
+        t.run(60 * YEAR, 61 * YEAR, f | {"gust": np.full(s.grid.shape, gust)})
+        return t.ledger["died"].sum() - before, t._raw_now()[..., I["ba"]].sum()
+
+    still, breeze, gale = dead(0.0), dead(28.0), dead(55.0)
+    assert still == breeze and gale[0] > still[0] and gale[1] < 0.95 * still[1]
+
+
+def test_storm_and_fire_save_and_replay(tmp_path):
+    w = build(ISLAND | {"disturbance": "storm+fire", "starts": 100.0})
+    w.advance(23 * YEAR + 5)
+    w.save(tmp_path / "s")
+    again = load(tmp_path / "s")
+    assert again.digest() == w.digest() and replay(tmp_path / "s")[1]
+    w.advance(41 * YEAR)
+    again.advance(41 * YEAR)
+    assert again.digest() == w.digest()
+
+
+def test_only_storms_make_wind_and_the_reset_stays_apart():
+    assert "gust" not in build(dict(world="island", size=32)).board.past
+    with pytest.raises(ValueError, match="cannot run beside"):
+        build(ISLAND | {"disturbance": "reset+storm"})
+    assert "burned" not in build(ISLAND).board.past
+
+
+def test_the_page_gets_the_gust_of_the_year_shown():
+    from palimpsest.session import Live
+
+    s = Live(ISLAND)
+    s.packet(1)
+    film = parts(s.world)["storm"]
+    keys = [m["key"] for m in s.head()[0]["layers"]]
+    assert "gust" in keys and film.pixels()["gust"].max() == np.round(4 * film.gone.max())

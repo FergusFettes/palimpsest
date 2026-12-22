@@ -63,14 +63,18 @@ class Trees(Process):
     handles = ("clear", "plant")
     drifts = True
 
-    def __init__(self, classes, model="light", exchange_years=5, precision="float64", seed=None, disturbance="reset"):
-        """disturbance: "reset" is weald's own stand-in for storms and fire, a stand wiped once in 300 years. Under anything else it is off."""
+    def __init__(self, classes, model="light", exchange_years=5, precision="float64", seed=None, disturbance="reset", storm_adapt=1.0):
+        """disturbance: "reset" is weald's own stand-in for storms and fire, a stand wiped once in 300 years. Under anything else it is off.
+        storm_adapt: how far trees are used to the wind of their place, 0 to 1. At 0 a gust fells as many on a hilltop as in a sheltered lowland."""
         self.exchange = exchange_years * YEAR
         self.precision = precision
         self.classes, self.cfg, self.outside = classes, MODELS[model], seed or None
         self.filming, self._film = False, []
         self.disturbance = disturbance
-        if disturbance == "fire":
+        self.wind = {"storm_adapt": float(storm_adapt)} if self.blows else {}
+        if self.blows:
+            self.reads = self.reads | {"gust": "last", "gust_50": "last"}
+        if self.burns:
             self.reads = self.reads | {"burned": "last", "fire_intensity": "last"}
             self.writes += ("cover_needle", "cover_broad")
 
@@ -81,14 +85,14 @@ class Trees(Process):
     def begin(self, fields):
         self.ground = BoardGround(self.grid, self.classes, self._ground(fields))
         self.runner = make(recipe.load("forclim-like"), self.ground, dtype=self.precision, observe="stand", seed_rain=0.0,
-                           dispersal="two_dt", support_m=max(300.0, 1.5 * self.grid.cell_m), disturbance=self.disturbance, **self.cfg)
+                           dispersal="two_dt", support_m=max(300.0, 1.5 * self.grid.cell_m), disturbance=self.disturbance, **self.wind, **self.cfg)
         self.taxa = list(self.runner.lib.names)
         drift.attach(self.runner, lambda: self.arriving)
         self.drift(self.outside or drift.usual(self.taxa))
         self.trees = self.runner.init_state(0)
         self.acts = 0
         # stems since year 0, by taxon: standing = recruited + planted - died - felled
-        self.ledger = {k: np.zeros(len(self.taxa)) for k in ("recruited", "died", "planted", "felled", *(["burned"] if self.disturbance == "fire" else []))}
+        self.ledger = {k: np.zeros(len(self.taxa)) for k in ("recruited", "died", "planted", "felled", *(["burned"] if self.burns else []))}
         self._look = jax.jit(self._observe)
         self.seen = self._see()
 
@@ -119,7 +123,7 @@ class Trees(Process):
 
     @staticmethod
     def _ground(fields):
-        return {k: v for k, v in fields.items() if k in TREE_FIELDS}
+        return {k: v for k, v in fields.items() if k in (*TREE_FIELDS, "gust", "gust_50")}
 
     def _burn(self, event, key):
         draw = np.random.SeedSequence(key).generate_state(1)[0]
@@ -130,7 +134,11 @@ class Trees(Process):
 
     @property
     def burns(self):
-        return self.disturbance == "fire"
+        return "fire" in self.disturbance
+
+    @property
+    def blows(self):
+        return "storm" in self.disturbance
 
     def burn(self, event):
         """A fire lit by hand, now."""

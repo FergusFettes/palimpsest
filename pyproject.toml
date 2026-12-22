@@ -24,8 +24,8 @@ build-backend = "uv_build"
 module-name = "palimpsest"
 
 [tool.uv.sources]
-weald = { git = "file://weald", rev = "71c3966caad30bf23e6860e4f78e8af1c685e221" }
-wold = { git = "file://wold", rev = "142cf7c7e973c1c7dd16feba69a07de7d3b27ac0" }
+weald = { git = "file://weald", rev = "d28f9c67b0290e8d58bf8200ba8b49a003da9203" }
+wold = { git = "file://wold", rev = "ac8086b0260fd08d1af1804a77a8b74db21ac6c1" }
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
