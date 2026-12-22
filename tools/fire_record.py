@@ -16,7 +16,16 @@ Written before the first run, with every constant in models/fire.py already set.
 * Not comparable after all: the record is a whole country's, and most years one 10 km square has next to no fire.
 
 Kept aside, unopened until this has run: the Scottish fire service's wildfire records (Scottish Government). Expected of it: the size
-shares above hold there too, and spring burns more than summer."""
+shares above hold there too, and spring burns more than summer.
+
+What it showed, opened after the figures above were committed. Fires over 0.1 ha by season, model on wet Lakes ground against Scotland
+2009-2020: the season is too flat. Nothing was changed.
+
+                 March to May         June to August       November to February
+  Open           52 % (record 86 %)   24 % (record 10 %)   18 % (record 4 %)      record: shrubland
+  Pine           34 % (record 64 %)   51 % (record 28 %)    5 % (record 2 %)      record: conifers
+  Broadleaf      37 % (record 69 %)   46 % (record 31 %)    8 % (record 0 %)      record: broadleaves
+It gives no sizes in hectares above 0.1 ha, so the size shares stay untested."""
 
 import sys
 from concurrent.futures import ProcessPoolExecutor
@@ -78,6 +87,8 @@ def main():
             print(f"{place:12s}{cover:10s} took {100 * book[1] / book[0]:4.1f}% of starts | mean {ha.mean():5.2f} ha, median {np.median(ha):5.2f}, largest {ha.max():6.0f} | under 1 ha {100 * (ha < 1).mean():3.0f}%, "
                   f"1 to 49 {100 * ((ha >= 1) & (ha < 50)).mean():3.0f}%, 50 up {100 * (ha >= 50).mean():4.1f}% | burned a year {100 * ha.sum() / land / n:.3f}%, by seed {each.min():.3f} to {each.max():.3f}")
             print(" " * 22, "area by month %:", *(f"{100 * m:.0f}" for m in months))
+            big = np.bincount(month[ha > 0.1], minlength=13)[1:]
+            print(" " * 22, "fires over 0.1 ha by month %:", *(f"{100 * m / max(big.sum(), 1):.0f}" for m in big), f"| of those, over 1 ha {100 * (ha > 1).sum() / max(big.sum(), 1):.0f}%")
             sys.stdout.flush()
 
 
