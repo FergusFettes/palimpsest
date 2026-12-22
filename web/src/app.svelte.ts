@@ -1,0 +1,342 @@
+// What is open, what is shown, and how time runs. Panels read this and redraw themselves; the map is drawn by hand.
+import type { Around, Atlas, River, Show, XY } from "./atlas.js";
+import { paint } from "./layers";
+import { painter } from "./painter.svelte";
+import { seeder } from "./seeder.svelte";
+import { ask, bin } from "./server";
+import type { Drift, End, Frame, Ground, Head, Knob, Layer, Note, PacketHead, Pick, Reply, World } from "./types";
+import { area, cap, rgb } from "./util";
+
+type GroundHead = { layers: Layer[]; around?: Around; rivers?: River[]; names?: unknown[]; origin?: XY };
+
+const LARGEST = 10000, SMALLEST = 10; // brush radius, metres
+
+class App {
+  id = $state<string | null>(null);
+  W = $state.raw<World | null>(null);
+  G = $state.raw<Ground | null>(null);
+  F = $state.raw<Frame | null>(null);
+  E = $state.raw<End | null>(null);
+  hist = $state.raw<{ y: number; mean: number[] }[]>([]);
+  me = $state<string | null>(null);
+  packet = $state(0); // the next one to ask for
+
+  // Parts of a world that change while it is open.
+  knobs = $state.raw<Knob[]>([]);
+  notes = $state.raw<Note[]>([]);
+  drift = $state.raw<Drift | null>(null);
+  painted = $state(0);
+
+  playing = $state(false);
+  speed = $state(15);
+  rate = $state(0);
+  message = $state("");
+  waiting = $state.raw<{ title: string; text: string } | null>({ title: "Opening the world", text: "" });
+
+  tool = $state("look");
+  brush = $state({ look: 0, act: 300 });
+  planting = $state("oak");
+  pick = $state.raw<Pick | null>(null);
+  hover = $state.raw<{ x: number; y: number } | null>(null);
+  dragging = $state(false);
+  view = $state("forest");
+  month = $state(-1);
+  solo = $state<number | null>(null);
+  show = $state<Show>({ rivers: true, names: true, contours: true, relief: true, cells: false });
+  backdrop = $state(false);
+  climate = $state(false); // is its panel open
+  worlds = $state(false);
+
+  year = $derived(this.F ? Math.floor(this.F.t / 12) : 0);
+  recorded = $derived(this.W?.kind === "recorded");
+  layer = $derived(this.G && (this.G.layers.find((l) => l.key === this.view) ?? this.G.layers[0]));
+  tools = $derived(!this.W ? [] : ["look", ...this.W.tools.map((t) => t.kind), ...(this.W.can_paint ? ["paint"] : []), ...(this.W.can_drift ? ["seed"] : [])]);
+  actor = $derived(this.E?.h.actors.find((a) => a.name === this.me));
+  radius = $derived(this.tool === "look" ? this.brush.look : this.brush.act); // metres; 0 when inspecting is one cell
+  least = $derived(this.tool === "look" && this.W ? 0.6 * this.W.cell_m : SMALLEST); // the smallest brush the slider gives above none
+  cost = $derived(area(this.radius) * (this.W?.tools.find((t) => t.kind === this.tool)?.per_ha ?? 0));
+
+  map!: Atlas;
+  #chain: Promise<unknown> = Promise.resolve();
+  #hush = 0;
+  #gen = 0;
+  #queue: Frame[] = [];
+  #ended = false;
+  #busy = false;
+  #since = 0;
+  #flow = 0; // years a second that really reach this page
+  #last = 0;
+  #pace = 0;
+  #part = 1;
+
+  say = (m: string) => {
+    clearTimeout(this.#hush);
+    this.message = m;
+    if (m) this.#hush = setTimeout(() => (this.message = ""), 7000);
+  };
+
+  /** Run after everything asked for so far. */
+  serial = (f: () => Promise<unknown> | void) =>
+    (this.#chain = this.#chain.then(f).catch((e: Error) => {
+      this.waiting = this.W ? null : { title: "That did not work", text: e.message };
+      this.say(e.message === "Failed to fetch" ? "The server has stopped. Start it again, then reload." : e.message);
+      this.setPlay(false);
+    }));
+
+  at = (what: string) => `/w/${this.id}/${what}`;
+
+  // ---- opening ---------------------------------------------------------------------------------------------
+
+  open(id: string, then?: "play" | "paint") {
+    const g = ++this.#gen;
+    Object.assign(this, { id, F: null, E: null, me: null, pick: null, solo: null, hist: [], packet: 0, rate: 0 });
+    this.#queue = []; this.#ended = false; this.#flow = this.#pace = 0; this.#part = 1;
+    this.setPlay(false);
+    location.hash = id;
+    this.waiting = { title: "Opening the world", text: "Reading the ground, rivers and names." };
+    this.serial(async () => {
+      if (g !== this.#gen) return;
+      const r = (await bin<Head>(this.at("head")))!, h = r.h, c = h.ny * h.nx;
+      const W: World = { ...h, c, land: r.take(c), elev: r.take16(c), rgb: h.detail.colours.map(rgb) };
+      Object.assign(this, { W, knobs: h.knobs, notes: h.notes, drift: h.drift ?? null, painted: h.painted ?? 0 });
+      await this.ground();
+      const recorded = h.kind === "recorded";
+      this.packet = recorded ? 0 : h.packets - 1;
+      if (!recorded) {
+        this.me = sessionStorage["me" + id] ?? null;
+        if (!this.me) {
+          const j = await ask<{ name: string; packet: number }>(this.at("join"));
+          this.me = sessionStorage["me" + id] = j.name;
+          this.packet = j.packet;
+        }
+      }
+      if (h.choices?.plant && !h.choices.plant.includes(this.planting)) this.planting = h.choices.plant[0];
+      this.view = "forest"; this.month = -1;
+      this.setTool("look");
+      painter.world(); seeder.world();
+      await this.pull();
+      this.flush();
+      this.say("");
+      this.waiting = null;
+      if (then === "paint" && h.can_paint) this.setTool("paint");
+      else if (then === "play") this.setPlay(true);
+    });
+  }
+
+  async ground(keep = false) {
+    const W = this.W!, { c, nx, ny } = W, r = await bin<GroundHead>(this.at("ground")), layers: Layer[] = [];
+    let land = Uint8Array.from(W.land, (v) => v * 255), elev = Float32Array.from(W.elev), more = {};
+    if (r) {
+      for (const l of r.h.layers) { l.data = r.take16(l.months ? 12 * c : c); layers.push(l); }
+      const a = r.h.around;
+      if (a) {
+        const n = a.nx * a.ny, wet = r.take(c);
+        land = land.map((v, i) => (v ? 255 - wet[i] : 0));
+        a.elev = Float32Array.from(r.take16(n), (v) => v / 10 - 100);
+        a.land = r.take(n);
+        more = { around: a, rivers: r.h.rivers, names: r.h.names, origin: r.h.origin };
+      }
+      const e = layers.find((l) => l.key === "elevation");
+      if (e) elev = Float32Array.from(e.data!, (v) => (v === 65535 ? 0 : e.lo + v * e.step));
+    }
+    if (!keep) {
+      this.map.world({ nx, ny, cell: W.cell_m, elev, land, ...more });
+      this.backdrop = !!this.map.around;
+    }
+    const named: Record<string, string> = { height: "Tree height", cover: "Canopy cover" }, live = { group: "Forest", status: "modelled", ramp: "green", lo: 0 };
+    this.G = { elev, layers: [
+      { ...live, ramp: undefined, key: "forest", label: "Forest", unit: "", step: 1, text: "Dots are a drawing, not single trees. How many shows the cover, and their colours, blended with the cell's average, follow each species' share." },
+      ...W.layers.filter((l) => l.type === "ramp").map((l) => ({ ...live, key: l.key, label: named[l.key] ?? l.label, unit: l.unit, live: l.key, step: l.per, max: l.max, digits: 0,
+        text: l.key === "height" ? "Tallest tree in the cell." : "Share of the ground under crowns." })),
+      { ...live, key: "basal", label: "Basal area", unit: "m²/ha", live: "basal", step: W.detail.per, max: 60, digits: 1, text: "Trunk area at chest height. Click a species in the table to see it alone." },
+      ...layers] };
+  }
+
+  // ---- time ------------------------------------------------------------------------------------------------
+
+  async pull() {
+    this.#since = performance.now();
+    const W = this.W!, r = await bin<PacketHead>(this.at("packet"), { i: this.packet });
+    if (!r) { this.#ended = true; return; }
+    this.packet++;
+    const h = r.h, n = h.times.length;
+    if (!h.why) {
+      const now = performance.now(), v = (n * 1000) / Math.max(1, now - this.#since);
+      this.#flow = this.#flow ? 0.7 * this.#flow + 0.3 * v : v;
+    }
+    if (h.why !== "paint" && h.why !== "undo") painter.undo = 0;
+    const frames = h.times.map((t) => ({ t }) as Frame);
+    for (const k of h.layers) for (const f of frames) (f as unknown as Record<string, Uint8Array>)[k] = r.take(W.c);
+    const last = frames[n - 1];
+    last.end = { h, frame: last, total: r.take(W.c), share: r.take(W.c * W.detail.labels.length) };
+    if (h.ms) this.rate = (n * 1000) / h.ms;
+    this.#queue.push(...frames);
+  }
+
+  #pump() {
+    if (!this.playing || this.#busy || this.#ended || this.#queue.length > 9) return;
+    this.#busy = true;
+    const g = this.#gen;
+    this.serial(async () => {
+      try { if (g === this.#gen) await this.pull(); } finally { this.#busy = false; }
+      this.#pump();
+    });
+  }
+
+  #see(f: Frame) {
+    this.F = f;
+    if (!f.end) return;
+    this.E = f.end;
+    const y = (f.t / 12) | 0, old = this.hist.at(-1)?.y === y ? this.hist.slice(0, -1) : this.hist;
+    this.hist = [...old, { y, mean: f.end.h.mean }];
+  }
+
+  flush() {
+    for (const f of this.#queue) this.#see(f);
+    this.#queue = [];
+    paint();
+  }
+
+  setPlay(on: boolean) {
+    this.playing = on;
+    if (on) return this.#pump();
+    this.map.fade = { uCover: 1, uTree: 1 };
+    this.#part = 1;
+    this.map.draw();
+  }
+
+  togglePlay() {
+    if (this.#ended && !this.playing) { this.packet = 0; this.#ended = false; this.hist = []; }
+    this.setPlay(!this.playing);
+  }
+
+  seek(i: number) {
+    this.serial(async () => {
+      this.#queue = []; this.hist = []; this.packet = i; this.#ended = false;
+      await this.pull();
+      this.flush();
+      this.#pump();
+    });
+  }
+
+  /** Time runs evenly at the chosen speed, or at the speed the model keeps up with, and each year fades into the next. */
+  tick = (now: number) => {
+    const dt = Math.min(0.1, (now - this.#last) / 1000), map = this.map;
+    this.#last = now;
+    if (this.playing && this.W && this.F) {
+      const want = Math.min(this.speed, (this.#flow || this.speed) * (0.55 + 0.08 * this.#queue.length));
+      this.#pace += (want - this.#pace) * Math.min(1, 2 * dt);
+      this.#part += this.#pace * dt;
+      map.fade.uTree = Math.min(1, map.fade.uTree + (this.#pace * dt) / 5);
+      let ends = false, moved = false;
+      while (this.#part >= 1 && this.#queue.length) {
+        const f = this.#queue.shift()!;
+        this.#see(f);
+        this.#part -= 1; moved = true; ends ||= !!f.end;
+      }
+      this.#part = Math.min(this.#part, 1);
+      const forest = this.view === "forest";
+      if (moved) {
+        if (forest || (this.layer!.live && (ends || this.view !== "basal"))) paint(true);
+        this.#pump();
+      }
+      map.fade.uCover = this.#part;
+      if (forest) map.draw();
+      if (this.#ended && !this.#queue.length && this.#part >= 1) { this.setPlay(false); this.say("End of the recorded run."); }
+    }
+    requestAnimationFrame(this.tick);
+  };
+
+  // ---- acting ----------------------------------------------------------------------------------------------
+
+  /** Do something to the world and show it. Null when it was refused. */
+  async send<T = object>(what: string, body?: unknown): Promise<(T & Reply) | null> {
+    const r = await ask<T & Reply>(this.at(what), body);
+    if (r.ok === false) { this.say(`Refused: ${r.reason}.`); return null; }
+    this.flush();
+    while (this.packet <= r.packet) await this.pull();
+    this.flush();
+    this.#pump();
+    return r;
+  }
+
+  turn(k: Knob, value: number) {
+    this.serial(async () => {
+      const r = await this.send<{ notes: Note[] }>("experiment", { part: k.part, knob: k.key, value });
+      if (!r) { this.knobs = [...this.knobs]; return; }
+      this.notes = r.notes;
+      this.knobs = this.knobs.map((q) => (q.part === k.part && q.key === k.key ? { ...q, value } : q));
+      await this.ground(true);
+      painter.world();
+      paint();
+      this.say(`From year ${r.year.toLocaleString("en-GB")}: ${k.label.toLowerCase()} ${value} ${k.unit}.`);
+    });
+  }
+
+  /** Clear or plant along a stroke, as the player. */
+  work(path: XY[]) {
+    const kind = this.tool, what = kind === "plant" ? this.planting : "", place = path.find((p) => p[0] >= 0 && p[1] >= 0 && p[0] < this.map.W && p[1] < this.map.H);
+    if (!place) return;
+    this.serial(async () => {
+      const r = await this.send<{ area_ha: number; cost: number; did: Record<string, number> }>("command", { actor: this.me, kind, place, size: this.radius, what, path: path.length > 1 ? path : [] });
+      if (!r) return;
+      const n = (v: number, d = 0) => v.toLocaleString("en-GB", { minimumFractionDigits: d, maximumFractionDigits: d });
+      this.say(`Year ${n(r.year)}: ${kind === "clear" ? "cleared" : `planted ${what} on`} ${n(r.area_ha, 1)} ha${this.actor?.free ? "" : ` for ${n(r.cost)} work`}. ${Object.entries(r.did).map(([k, v]) => `${v.toLocaleString("en-GB")} ${k}`).join(", ")}.`);
+    });
+  }
+
+  addClearer() {
+    this.serial(async () => {
+      const r = await this.send<{ name: string }>("policy");
+      if (r) this.say(`${cap(r.name)} starts in the middle of the map. It obeys the same rules as you.`);
+    });
+  }
+
+  // ---- looking ---------------------------------------------------------------------------------------------
+
+  setTool(k: string) {
+    this.tool = k;
+    painter.stroke = null;
+    if (k === "paint") painter.open();
+    if (k === "seed" && this.view !== "forest") this.setView("forest");
+  }
+
+  setView(k: string, month = this.month) {
+    this.view = k;
+    this.month = month;
+    if (k !== "basal") this.solo = null;
+    paint();
+  }
+
+  alone(species: number) {
+    const off = this.solo === species && this.view === "basal";
+    this.solo = off ? null : species;
+    this.setView(off ? "forest" : "basal");
+  }
+
+  overlay(k: keyof Show, on: boolean) {
+    this.show[k] = this.map.show[k] = on;
+    paint();
+  }
+
+  resize(r: number) {
+    const look = this.tool === "look";
+    r = Math.min(LARGEST, r);
+    r = look && r <= this.W!.cell_m * 0.55 ? 0 : Math.max(SMALLEST, r);
+    this.brush[look ? "look" : "act"] = r && +r.toPrecision(2);
+    if (look && this.pick) this.pick = { ...this.pick, r: this.brush.look };
+  }
+
+  /** The brush slider runs evenly by ratio, from the least brush to the largest. */
+  slider = $derived(this.radius ? Math.max(this.tool === "look" ? 0.5 : 0, (100 * Math.log(this.radius / this.least)) / Math.log(LARGEST / this.least)) : 0);
+  slide(v: number) { this.resize(v || this.tool !== "look" ? this.least * (LARGEST / this.least) ** (v / 100) : 0); }
+
+  choose(px: number, py: number) {
+    const q = this.map.cellAt(px, py), p = this.pick, r = this.radius;
+    if (!q || this.tool !== "look") return;
+    const same = p && p.r === r && (r ? Math.hypot(p.mx - q.mx, p.my - q.my) < r / 3 : p.x === q.x && p.y === q.y);
+    this.pick = same ? null : { ...q, r };
+  }
+}
+
+export const app = new App();

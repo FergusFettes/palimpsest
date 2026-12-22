@@ -1,6 +1,5 @@
 // The map of Britain for choosing a place. Positions are metres on the British grid.
-"use strict";
-class Picker {
+export class Picker {
   constructor(el) {
     this.el = el; this.x = el.getContext("2d"); this.box = [327000, 507000, 337000, 517000]; this.cell = 100; this.fixed = false; this.pin = null; this.changed = () => {}; this.cam = null; let d = null;
     const at = e => { const R = el.getBoundingClientRect(); return [e.clientX - R.left, e.clientY - R.top]; };

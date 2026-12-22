@@ -1,7 +1,9 @@
+import hashlib
 import http.client
 import json
 import threading
 import zlib
+from pathlib import Path
 
 import pytest
 
@@ -57,8 +59,16 @@ def test_two_tabs_two_worlds_commands_save_and_play(ask):
     assert replay(next(ask.root.glob("runs*/one")))[1]
 
 
+def test_the_page_was_built_from_its_source():
+    web = Path(__file__).parent.parent / "web"
+    h = hashlib.sha256()
+    for f in [web / "index.html", web / "package-lock.json", *sorted((web / "src").iterdir())]:
+        h.update(f"{f.relative_to(web).as_posix()}\0".encode() + f.read_bytes() + b"\0")
+    assert h.hexdigest() == (web.parent / "src/palimpsest/page/source.txt").read_text().strip(), "run `npm run build` in web/"
+
+
 def test_the_page_its_files_and_the_ground_layers(ask):
-    for path, want in (("/", "text/html"), ("/style.css", "text/css"), ("/map.js", "text/javascript"), ("/pick.js", "text/javascript"), ("/app.js", "text/javascript"), ("/paint.js", "text/javascript"), ("/seed.js", "text/javascript")):
+    for path, want in (("/", "text/html"), ("/style.css", "text/css"), ("/app.js", "text/javascript")):
         assert ask(path, method="GET")[0] == 200, want
     assert ask("/session.py", method="GET")[0] == 404 and ask("/../server.py", method="GET")[0] == 404
     a = ask("/new", dict(size=32))[1]["id"]
