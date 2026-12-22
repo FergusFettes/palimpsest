@@ -64,6 +64,8 @@ up to a hectare with straight sides. The page blends dots across cell edges; *Sh
 | `models/fire.py`, `models/burnt.py` | fire; which trees it kills, until weald says |
 | `models/layers.py`, `models/scenery.py` | map layers and their status; rivers, names and backdrop |
 | `models/cuts.py`, `models/places.py` | ground cut on demand; finding a place by name |
-| `session.py`, `server.py`, `page/` | packets, local server, page (`map.js` draws, `pick.js` chooses a place, `paint.js` paints trees, `seed.js` sets seed from outside, `app.js` runs it) |
+| `session.py`, `server.py` | packets, local server |
+| `web/` | the page, in Svelte and TypeScript. `app.svelte.ts` holds what is open and runs time, `atlas.js` draws the map, `layers.ts` colours it, `painter.svelte.ts` and `seeder.svelte.ts` hold those two tools, and each panel is one `.svelte` file |
+| `page/` | the page as built from `web/`, kept in git so that running needs no Node. After a change: `npm install` once, then `npm run check` and `npm run build` in `web/`, and start the server again |
 
 [docs/interfaces.md](docs/interfaces.md) says how to plug something in.

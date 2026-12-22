@@ -1,0 +1,47 @@
+<script lang="ts">
+  // What grows on the whole map, or in the place that is picked.
+  import { app } from "./app.svelte";
+  import { cellRef, inside, mean, species } from "./cells";
+  import History from "./History.svelte";
+  import Icon from "./Icon.svelte";
+  import People from "./People.svelte";
+  import Spark from "./Spark.svelte";
+  import { cap, fmt, sum } from "./util";
+
+  let tab = $state("trees");
+  const W = $derived(app.W!), E = $derived(app.E!), pick = $derived(app.pick), cells = $derived(pick ? inside(pick, pick.r) : []);
+  const has = $derived(pick ? species(cells) : E.h.mean), total = $derived(sum(has));
+  const rows = $derived(has.map((x, i) => ({ x, i })).filter((a) => a.x >= 0.05).sort((a, b) => b.x - a.x).slice(0, 8));
+
+  const title = $derived(!pick ? (W.settings.world === "island" ? "Invented island" : W.settings.name || W.size)
+    : pick.r ? `${fmt(cells.length)} cell${cells.length === 1 ? "" : "s"} around ${cellRef(pick)}` : (W.land[cells[0]] ? "Cell " : "Sea, ") + cellRef(pick));
+
+  const facts = $derived.by((): [string, string][] => {
+    const basal: [string, string] = [fmt(total, 1), "m²/ha"];
+    if (pick) return [[fmt(mean(cells, (i) => app.G!.elev[i])), "m high"], [fmt(mean(cells, (i) => E.frame.height[i] / 5)), pick.r ? "m, tall trees" : "m, tallest"], [fmt(mean(cells, (i) => E.frame.cover[i] / 2.55)) + "%", "cover"], basal];
+    const stats = E.h.stats.map((s): [string, string] => { const m = /^([\d.]+)(%?) (.*)$/.exec(s); return m ? [fmt(+m[1]) + m[2], m[3]] : [s, ""]; });
+    return [...stats, basal, [app.rate ? fmt(app.rate, app.rate < 10 ? 1 : 0) : "–", "years/s"]];
+  });
+</script>
+
+<section id="stand" class="p" aria-label="What grows here">
+  <header>
+    <h3 id="who">{title}</h3>
+    {#if pick}<button class="tab" id="unpick" title="Back to the whole map (Esc)" onclick={() => (app.pick = null)}>Whole map</button>{/if}
+    {#each [["trees", "Trees", "tree"], ["folk", "People", "folk"]] as [k, name, icon] (k)}<button class="tab" aria-pressed={tab === k} title={name} onclick={() => (tab = k)}><Icon name={icon} /></button>{/each}
+  </header>
+  {#if tab === "folk"}<People />{:else}
+    <div id="facts">{#each facts as [value, what], i (i)}<div><b>{value}</b><small>{what}</small></div>{/each}</div>
+    <table><thead><tr><th>Species</th><th class="trend">Trend</th><th>m²/ha</th><th>Share</th></tr></thead>
+      <tbody id="rows">
+        {#each rows as { x, i } (i)}
+          {const name = $derived(W.detail.labels[i])}
+          <tr class={{ on: app.solo === i && app.view === "basal" }} title="Show {name} alone on the map" tabindex="0" onclick={() => app.alone(i)} onkeydown={(e) => { if (e.key === "Enter") app.alone(i); }}>
+            <td><i style:background={W.detail.colours[i]}></i>{cap(name)}</td><td class="trend"><Spark values={app.hist.slice(-60).map((m) => m.mean[i])} /></td><td class="n">{fmt(x, 1)}</td><td class="n">{fmt((100 * x) / total)}%</td>
+          </tr>
+        {/each}
+      </tbody></table>
+    {#if !rows.length}<div class="none">No trees yet.</div>{/if}
+    <History />
+  {/if}
+</section>

@@ -1,0 +1,14 @@
+export const MONTH = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+export const rgb = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+export const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
+export const fmt = (v: number, d = 0) => (Object.is(+v.toFixed(d), -0) ? 0 : v).toLocaleString("en-GB", { minimumFractionDigits: d, maximumFractionDigits: d });
+export const sum = (v: number[]) => v.reduce((a, b) => a + b, 0);
+export const dice = () => 1 + ((Math.random() * 99999) | 0);
+export const area = (r: number) => (Math.PI * r ** 2) / 1e4; // hectares
+
+const LET = "ABCDEFGHJKLMNOPQRSTUVWXYZ";
+/** The 10 km square of the British grid, from its column and row. */
+export function toRef(e: number, n: number) {
+  const c = ((e / 10) | 0) + 10, r = 19 - ((n / 10) | 0);
+  return LET[((r / 5) | 0) * 5 + (((c / 5) | 0) % 5)] + LET[(r % 5) * 5 + (c % 5)] + (e % 10) + (n % 10);
+}

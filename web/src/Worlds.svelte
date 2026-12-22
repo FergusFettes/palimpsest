@@ -1,0 +1,117 @@
+<script lang="ts">
+  // Choosing a place in Britain, a starting forest, or a run made before.
+  import { onMount, tick } from "svelte";
+  import { app } from "./app.svelte";
+  import Dialog from "./Dialog.svelte";
+  import FindPlace, { type Found } from "./FindPlace.svelte";
+  import { Picker, type Box, type Pin } from "./picker.js";
+  import { ask, bin } from "./server";
+  import { fresh, type Wanted } from "./start";
+  import { dice, fmt, toRef } from "./util";
+
+  type Place = { k: string; t: string; d: string; box?: Box; pin?: Pin; sizes?: [number, string][] };
+  type Old = { name: string; world: string; square?: string; place?: string; years: number };
+  type Menu = { worlds: (Old & { id: string })[]; runs: Old[]; starts?: { name: string; title: string }[] };
+
+  const PLACES: Place[] = [
+    { k: "affric", t: "Glen Affric", d: "Native pinewood, lochs and high hills. 10 km, 100 m cells.", box: [214000, 818000, 224000, 828000], pin: { n: "Glen Affric", x: 222722, y: 824319 } },
+    { k: "lakes_fine", t: "Lake District", d: "South of Helvellyn, from finer 10 m terrain.", box: [327000, 507000, 337000, 517000], sizes: [[100, "100 m"], [250, "250 m, faster"]] },
+    { k: "humber_fine", t: "Humber", d: "Where the Ouse and the Trent meet, from finer 10 m terrain.", box: [480000, 418000, 490000, 428000], sizes: [[100, "100 m"], [250, "250 m, faster"]] },
+    { k: "island", t: "Invented island", d: "Made from random noise. Every number in it is invented.", sizes: [[64, "120 m"], [32, "240 m, faster"], [128, "60 m, slower"]] },
+  ];
+  const CELLS: [number, string][] = [[100, "100 m"], [250, "250 m"], [1000, "1 km, coarse"]], MOST = 40000;
+  const NAMES: Record<string, string> = { lakes_fine: "Lake District", humber_fine: "Humber", humber: "Humber", island: "Island", britain: "Britain", place: "Place" };
+
+  let canvas: HTMLCanvasElement, picker: Picker, loading: Promise<void> | null = null;
+  let place = $state("affric"), size = $state(100), model = $state("light"), precision = $state("float64"), disturbance = $state("reset"), box = $state.raw<Box>(PLACES[0].box!), menu = $state.raw<Menu | null>(null);
+
+  const spot = $derived(PLACES.find((p) => p.k === place)), island = $derived(place === "island"), own = $derived(!!spot && !spot.pin); // own: a world with its own ground, not one cut for a box
+  const sizes = $derived(spot?.sizes ?? CELLS), wide = $derived((box[2] - box[0]) / 1000), high = $derived((box[3] - box[1]) / 1000);
+  const cells = $derived(island ? size * size : (wide * high * 1e6) / size ** 2);
+  const bad = $derived(island ? "" : cells > MOST ? `That is ${fmt(cells)} cells and the most is ${fmt(MOST)}. Use larger cells or a smaller box.`
+    : (Math.min(wide, high) * 1000) / size < 10 ? `Too small. Each side needs at least ${size / 100} km at this cell size.` : "");
+  const estimate = $derived.by(() => {
+    const v = (120000 / cells) * (model === "full" ? 0.55 : 1);
+    return `${fmt(cells)} cells. Roughly ${v < 10 ? fmt(Math.max(1, v)) : fmt(Math.round(v / 10) * 10)} years a second once it runs. ${own || size === 1000 ? "" : "The first time, the ground takes about 10 to 40 seconds to cut. After that it is kept."}`;
+  });
+
+  onMount(() => {
+    picker = new Picker(canvas);
+    picker.box = [...box]; picker.pin = PLACES[0].pin!;
+    picker.changed = () => { if (island) return; if (spot) set("box"); box = [...picker.box]; };
+  });
+
+  /** Choose a ready-made place, or "box" for wherever the box is. */
+  function set(k: string) {
+    place = k;
+    if (!sizes.some(([v]) => v === size)) size = sizes[0][0];
+    picker.fixed = island;
+    picker.cell = island ? 100 : size;
+  }
+  function ready(p: Place) {
+    set(p.k);
+    if (p.box) { picker.box = [...p.box]; picker.pin = p.pin ?? null; box = p.box; }
+    if (picker.img) picker.look();
+    picker.draw();
+  }
+  function found(r: Found) {
+    if (spot && wide !== 10) picker.box = [0, 0, 1e4, 1e4];
+    picker.fixed = false;
+    picker.pin = r;
+    picker.centre(r.x, r.y);
+    set("box");
+    box = [...picker.box];
+    if (picker.img) picker.look();
+  }
+  function measure(w: number, h: number) { if (w > 0 && h > 0 && w <= 300 && h <= 300) { picker.size(w, h); picker.changed(); picker.draw(); } }
+
+  $effect(() => {
+    if (!app.worlds) return;
+    const failed = (e: Error) => app.say(e.message);
+    ask<Menu>("/menu").then((m) => (menu = m)).catch(failed);
+    loading ??= bin<{ nx: number; ny: number; x0: number; y1: number }>("/britain").then((r) => { const n = r!.h.nx * r!.h.ny; picker.load(r!.h, r!.take16(n), r!.take(n)); }).catch((e) => { loading = null; throw e; });
+    loading.then(tick).then(() => picker.look()).catch(failed);
+  });
+
+  const close = () => (app.worlds = false);
+  function begin(then: "play" | "paint") {
+    close();
+    const b = box, p = picker.pin, o: Wanted = { world: own ? place : "place", size, model, precision, disturbance, seed: dice() };
+    if (!own) { o.box = b; o.name = p && p.x >= b[0] && p.x <= b[2] && p.y >= b[1] && p.y <= b[3] ? p.n : toRef(((b[0] + b[2]) / 2e4) | 0, ((b[1] + b[3]) / 2e4) | 0); }
+    fresh(o, then);
+  }
+  const named = (x: Old, n?: string) => n || x.square || NAMES[x.world] || x.world;
+  const others = $derived(menu?.worlds.filter((x) => x.id !== app.id) ?? []);
+  function play(name: string) { close(); app.serial(async () => app.open((await ask<{ id: string }>("/play", { name })).id, "play")); }
+  function resume(name: string) {
+    close();
+    app.waiting = { title: "Opening the saved world", text: "It carries on from its last year." };
+    app.serial(async () => app.open((await ask<{ id: string }>("/resume", { name })).id));
+  }
+</script>
+
+<svelte:window onresize={() => { if (app.worlds && picker.img) { picker.fit(); picker.draw(); } }} />
+
+<Dialog id="dworld" title="Choose a place" bind:open={app.worlds}>
+  <div id="atlas">
+    <div id="side">
+      <FindPlace {found} />
+      <div id="places">{#each PLACES as p (p.k)}<button class="place" data-k={p.k} aria-pressed={place === p.k} onclick={() => ready(p)}><b>{p.t}</b><small>{p.d}</small></button>{/each}</div>
+      <div class="opts">
+        <label>Cell size<select id="size" bind:value={size} onchange={() => (picker.cell = size)}>{#each sizes as [v, t] (v)}<option value={v}>{t}</option>{/each}</select></label>
+        {#if !island}<label id="widelab">Width and height, km<span class="two"><input class="txt" id="bw" type="number" min="1" aria-label="Width, km" value={wide} oninput={(e) => measure(+e.currentTarget.value, high)}><input class="txt" id="bh" type="number" min="1" aria-label="Height, km" value={high} oninput={(e) => measure(wide, +e.currentTarget.value)}></span></label>{/if}
+        <label>Trees<select id="model" bind:value={model}><option value="light">20 height classes, faster</option><option value="full">40 height classes</option></select></label>
+        <label>Storms and fire<select id="disturbance" bind:value={disturbance}><option value="reset">Random, 1 in 300 years</option><option value="fire">Fire, early model</option><option value="none">None</option></select></label>
+        <label>Numbers<select id="precision" bind:value={precision}><option value="float64">64-bit</option><option value="float32">32-bit, faster, for viewing only</option></select></label>
+      </div>
+      <p id="est" class={{ bad }}>{bad || estimate}</p>
+      <div class="go2"><button class="b go" id="new" disabled={!!bad} onclick={() => begin("play")}>Start from bare ground</button><button class="b" id="newpaint" disabled={!!bad} onclick={() => begin("paint")}>Paint a forest first</button></div>
+      <div id="menu">
+        {#if menu?.starts?.length}<h3>Starting forests</h3>{#each menu.starts as x (x.name)}<button class="run" onclick={() => { close(); fresh({ from: x.name, seed: dice() }, "play"); }}><b>{x.name}</b><small>{x.title}</small></button>{/each}{/if}
+        {#if others.length}<h3>Open now</h3>{#each others as x (x.id)}<button class="run" onclick={() => { close(); app.open(x.id); }}><b>{named(x, x.name)}</b><small>year {fmt(x.years)}</small></button>{/each}{/if}
+        {#if menu?.runs.length}<h3>Saved runs</h3>{#each menu.runs as x (x.name)}<div class="runrow"><button class="run" onclick={() => play(x.name)}><b>{x.name}</b><small>{named(x, x.place)}, {fmt(x.years)} years</small></button><button class="b sm" title="Open it as a live world, from its last year. The saved run stays as it is." onclick={() => resume(x.name)}>Carry on</button></div>{/each}{/if}
+      </div>
+    </div>
+    <div id="gbside"><canvas id="gb" bind:this={canvas} tabindex="0" aria-label="Map of Britain. Drag the box to move it, its corners to resize it, the map to pan."></canvas><small>Drag the box or its corners. Drag the map to move, scroll to zoom, click to put the box there.</small></div>
+  </div>
+</Dialog>

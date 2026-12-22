@@ -1,0 +1,20 @@
+<script lang="ts">
+  import { app } from "./app.svelte";
+  import Icon from "./Icon.svelte";
+  import { fmt } from "./util";
+  let { about, save }: { about: () => void; save: () => void } = $props();
+  const full = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen());
+</script>
+
+<section id="time" class="p" aria-label="Time">
+  <div id="year" aria-live="off"><small>Year</small><span id="y">{fmt(app.year)}</span></div>
+  <button id="play" title="Play or pause (space)" onclick={() => app.togglePlay()}><Icon name={app.playing ? "pause" : "play"} /></button>
+  <div id="rate" role="group" aria-label="Speed, years a second">
+    {#each [[5, "5"], [15, "15"], [60, "60"], [1000, "Max"]] as [v, t] (v)}<button aria-pressed={app.speed === v} title={+v > 60 ? "As fast as the model runs" : `At most ${v} years a second`} onclick={() => (app.speed = +v)}>{t}</button>{/each}
+  </div>
+  <button class="ib" id="bclim" title="Change the climate" disabled={app.recorded} onclick={() => (app.climate = !app.climate)}><Icon name="dial" /></button>
+  <button class="ib" id="bsave" title="Save this run" disabled={app.recorded} onclick={save}><Icon name="save" /></button>
+  <button class="ib" id="babout" title="What this rests on" onclick={about}><Icon name="info" /></button>
+  <button class="ib" id="bfull" title="Full screen" onclick={full}><Icon name="full" /></button>
+  <button class="ib" id="bworld" title="Worlds and saved runs" onclick={() => (app.worlds = true)}><Icon name="globe" /></button>
+</section>

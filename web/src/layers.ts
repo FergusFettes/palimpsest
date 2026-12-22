@@ -1,0 +1,111 @@
+// Turning numbers into the pictures on the map.
+import { app } from "./app.svelte";
+import type { Layer, World } from "./types";
+import { MONTH, rgb } from "./util";
+
+export const RAMPS: Record<string, string[]> = {
+  heat: ["#fbf3c4", "#f5c56b", "#e5823f", "#bd3f35", "#6d1d3a"], rain: ["#f1f3e4", "#b5dbd3", "#62aec2", "#2f72a8", "#1f3a78"], wet: ["#efeeda", "#a9d3c3", "#4f9fb0", "#215f8b", "#14305e"],
+  dry: ["#f6f1d6", "#e3c77c", "#c08f45", "#85572f", "#4b2e23"], sun: ["#f7f2df", "#f7d774", "#ee9c3c", "#b84a2f"], balance: ["#7e421e", "#d9a766", "#ecece6", "#7db4c9", "#1b5686"],
+  height: ["#8aa67c", "#c3c98d", "#dcc48a", "#b48a62", "#8a6a5a", "#f0ece6"], steep: ["#f4f1e6", "#cdbb9a", "#8d7a6e", "#3e3a45"], soil: ["#efe4c8", "#c69c6a", "#7d5233", "#3d2619"],
+  burn: ["#ece8d8", "#e8a15a", "#b8432f", "#5a1a20", "#1d1210"], after: ["#1d1210", "#7d3524", "#d08d4e", "#dcd3a0", "#a9bd93"],
+  lime: ["#a03c5c", "#dfb9ab", "#f2efdf", "#8fb0a0", "#2f6f7c"], green: ["#ece8d0", "#b7cc8a", "#5f9f5a", "#1f6a45", "#0d3b30"],
+};
+export const GROUPS = ["Forest", "Fire", "Water", "Climate", "Ground"];
+export const NONE = 65535;
+
+/** One number a cell, NaN where there is none. */
+export function values(l: Layer): Float32Array {
+  const W = app.W!, { c, land } = W;
+  if (l.live === "basal") {
+    const T = W.detail.labels.length, { E, solo } = app;
+    return Float32Array.from(E!.total, (v, i) => (!land[i] ? NaN : v * l.step * (solo === null ? 1 : E!.share[i * T + solo] / 255)));
+  }
+  if (l.live) return Float32Array.from((app.F as unknown as Record<string, Uint8Array>)[l.live], (v, i) => (land[i] && v !== l.none ? v * l.step : NaN));
+  const month = l.months ? app.month : 0, data = l.data!, memo = (l.memo ??= {});
+  if (memo[month]) return memo[month];
+  const out = new Float32Array(c), get = (m: number, i: number) => { const v = data[m * c + i]; return v === NONE ? NaN : l.lo + v * l.step; };
+  for (let i = 0; i < c; i++)
+    if (month >= 0) out[i] = get(month, i);
+    else { let s = 0; for (let m = 0; m < 12; m++) s += get(m, i); out[i] = l.agg === "mean" ? s / 12 : s; }
+  return (memo[month] = out);
+}
+
+/** Lowest and highest value of the colours, so that every month is drawn on one scale. */
+export function range(l: Layer): [number, number] {
+  if (l.live) return [0, l.live === "basal" && app.solo !== null ? Math.max(5, l.max! / 2) : l.max!];
+  const k = l.months && app.month >= 0 ? "month" : "year", spans = (l.spans ??= {});
+  if (spans[k]) return spans[k];
+  const v = k === "month" ? Float32Array.from(l.data!).filter((x) => x !== NONE).map((x) => l.lo + x * l.step) : values(l).filter(Number.isFinite);
+  v.sort();
+  let a = v[(v.length * 0.01) | 0] ?? 0, b = v[Math.min(v.length - 1, (v.length * 0.99) | 0)] ?? 1;
+  const least = (l.span || 0) * (l.agg === "sum" && k === "year" ? 4 : 1);
+  if (l.ramp === "balance") { b = Math.max(Math.abs(a), Math.abs(b), least); a = -b; }
+  else if (b - a < least) { const lo = (a + b - least) / 2; a = l.lo >= 0 ? Math.max(0, lo) : lo; b = a + least; }
+  return (spans[k] = [a, b]);
+}
+
+/** The mean of each month over the land. */
+export const monthly = (l: Layer, { c, land }: World) =>
+  (l.means ??= MONTH.map((_, m) => {
+    let s = 0, n = 0;
+    for (let i = 0; i < c; i++) { const v = l.data![m * c + i]; if (v !== NONE && land[i]) { s += v; n++; } }
+    return l.lo + (s / Math.max(1, n)) * l.step;
+  }));
+
+const LUT: Record<string, Uint8Array> = {};
+const lut = (n: string) =>
+  (LUT[n] ??= (() => {
+    const c = RAMPS[n].map(rgb), t = new Uint8Array(768);
+    for (let i = 0; i < 256; i++) { const q = (i / 255) * (c.length - 1), a = Math.min(c.length - 2, q | 0); for (let k = 0; k < 3; k++) t[3 * i + k] = c[a][k] + (c[a + 1][k] - c[a][k]) * (q - a); }
+    return t;
+  })());
+
+/** Send the current layer to the map. `fading` when time is running and the last year should fade into this one. */
+export function paint(fading = false) {
+  const { W, F, E, map } = app, l = app.layer;
+  if (!W || !F || !E || !l) return;
+  const { nx, ny, c } = W, smooth = !map.show.cells;
+  if (app.view === "forest") {
+    const cover = new Uint8Array(4 * c); // cover, height, burned
+    for (let i = 0; i < c; i++) { cover[4 * i] = W.land[i] ? F.cover[i] : 0; cover[4 * i + 1] = F.height[i]; cover[4 * i + 2] = F.burned ? F.burned[i] : 0; }
+    if (!E.drawn) { E.drawn = true; map.next("uTree", 4 * nx, 4 * ny, "c", dots(W, E.share), false); }
+    map.next("uCover", nx, ny, "c", cover, smooth);
+    if (!fading) map.fade = { uCover: 1, uTree: 1 };
+    map.mode = 0;
+  } else {
+    const v = values(l), out = new Uint8Array(4 * c), put = (i: number, r: number, g: number, b: number) => { const o = 4 * i; out[o] = r; out[o + 1] = g; out[o + 2] = b; out[o + 3] = 255; };
+    if (l.colours) {
+      const C = l.colours.map(rgb);
+      for (let i = 0; i < c; i++) if (Number.isFinite(v[i])) { const q = C[v[i]] ?? [160, 160, 160]; put(i, q[0], q[1], q[2]); }
+    } else {
+      const [a, b] = range(l), t = lut(l.ramp!);
+      for (let i = 0; i < c; i++) if (Number.isFinite(v[i])) { const q = 3 * Math.max(0, Math.min(255, (((v[i] - a) / (b - a)) * 255) | 0)); put(i, t[q], t[q + 1], t[q + 2]); }
+    }
+    map.put("uCol", nx, ny, "c", out, !l.colours && smooth);
+    map.mode = 1;
+  }
+  map.draw();
+}
+
+const DEAL = [0, 9, 3, 12, 6, 15, 1, 10, 4, 13, 7, 2, 11, 5, 14, 8];
+/** Sixteen dots a cell, dealt out by each species' share of basal area. */
+function dots({ nx, ny, c, rgb: C }: World, share: Uint8Array) {
+  const T = C.length, out = new Uint8Array(64 * c);
+  for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++) {
+    const i = y * nx + x, turn = (x * 7 + y * 11) % 16, m = [0, 0, 0];
+    let t = 0, s = share[i * T], all = 0;
+    for (let k = 0; k < T; k++) { const v = share[i * T + k]; all += v; for (let j = 0; j < 3; j++) m[j] += v * C[k][j]; }
+    for (let k = 0; k < 16; k++) {
+      const want = ((k + 0.5) / 16) * all;
+      while (t < T - 1 && s < want) s += share[i * T + ++t];
+      const d = (DEAL[k] + turn) % 16, o = 4 * ((y * 4 + (d >> 2)) * 4 * nx + x * 4 + (d & 3)), q = C[t];
+      for (let j = 0; j < 3; j++) out[o + j] = all ? 0.5 * q[j] + (0.5 * m[j]) / all : [150, 160, 95][j];
+      out[o + 3] = 255;
+    }
+  }
+  return out;
+}
+
+const bands = (c: string[]) => `linear-gradient(90deg,${c.map((v, i) => `${v} ${20 * i}% ${20 * i + 20}%`)})`;
+export const swatch = (l: Layer, W: World) =>
+  l.colours ? bands(l.colours.slice(1, 6)) : l.ramp ? `linear-gradient(90deg,${RAMPS[l.ramp]})` : bands(["birch", "oak", "elm", "lime", "pine"].map((t) => W.detail.colours[W.detail.labels.indexOf(t)] || "#7fa650"));

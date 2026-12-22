@@ -89,7 +89,7 @@ def _with_place(s):
 
 def handler(hub: Hub, port: int):
     folder = resources.files("palimpsest") / "page"
-    names = {"/": "index.html"} | {f"/{n}": n for n in ("index.html", "style.css", "map.js", "pick.js", "app.js", "paint.js", "seed.js")}
+    names = {"/": "index.html"} | {f"/{n}": n for n in ("index.html", "style.css", "app.js")}
     pages = {k: ((folder / n).read_bytes(), n.rsplit(".", 1)[1]) for k, n in names.items()}  # read once: the page must match the code this process runs
     hosts = {f"127.0.0.1:{port}", f"localhost:{port}"}
 

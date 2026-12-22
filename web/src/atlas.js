@@ -1,6 +1,5 @@
 // The map: terrain and layers on the GPU, rivers, names and markers on a canvas above it.
 // Positions are metres from the simulated square's top left corner, y down.
-"use strict";
 const VERT = `#version 300 es
 in vec2 a;void main(){gl_Position=vec4(a,0,1);}`;
 const FRAG = `#version 300 es
@@ -47,7 +46,7 @@ void main(){
  if(!inn){float y=dot(c,vec3(.3,.6,.1));c=mix(mix(c,vec3(y),.45),vec3(.88,.88,.84),.38);}
  o=vec4(c,1);}`;
 
-class Atlas {
+export class Atlas {
   constructor(gl, top) {
     this.el = gl; this.top = top; this.x = top.getContext("2d");
     const g = this.g = gl.getContext("webgl2", {antialias: false, preserveDrawingBuffer: true});

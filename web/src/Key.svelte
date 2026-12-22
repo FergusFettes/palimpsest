@@ -1,0 +1,49 @@
+<script lang="ts">
+  // What the colours of the current layer mean.
+  import { app } from "./app.svelte";
+  import { inside, mean } from "./cells";
+  import { monthly, NONE, RAMPS, range, values } from "./layers";
+  import { cap, fmt, MONTH } from "./util";
+
+  const W = $derived(app.W!), l = $derived(app.layer!), month = $derived(app.month);
+  const name = $derived((l.key === "basal" && app.solo !== null ? `${cap(W.detail.labels[app.solo])} alone` : l.label) + (l.months ? `, ${month < 0 ? "whole year" : MONTH[month]}` : ""));
+  const ends = $derived(l.ramp ? range(l) : null), digits = $derived(!ends ? 0 : ends[1] - ends[0] < 3 ? 2 : ends[1] - ends[0] < 12 ? 1 : 0);
+
+  const swatches = $derived.by((): [string, string][] => {
+    if (!l.colours) return W.detail.labels.map((t, i) => [t, W.detail.colours[i]]);
+    const here = new Set(l.data!);
+    return l.labels!.map((t, i): [string, string, number] => [t, l.colours![i], i]).filter((q) => here.has(q[2])).map(([t, c]) => [t, c]);
+  });
+  const holes = $derived(!!l.colours && l.data!.some((v, i) => v === NONE && W.land[i]));
+
+  const bars = $derived.by(() => {
+    if (!l.months) return [];
+    const m = monthly(l, W), lo = Math.min(0, ...m), hi = Math.max(...m, 1e-9);
+    return m.map((v, i) => ({ high: 2 + (26 * (v - lo)) / (hi - lo), title: `${MONTH[i]}: ${fmt(v, l.digits || 0)} ${l.unit}` }));
+  });
+
+  /** Where the value under the pointer lies on the bar, in %. */
+  const under = $derived.by(() => {
+    const q = ends && app.hover && !app.dragging && app.F && app.map.cellAt(app.hover.x, app.hover.y);
+    if (!q) return null;
+    const V = values(l), v = mean(inside(q, app.tool === "look" ? app.radius : 0), (i) => V[i]);
+    return Number.isFinite(v) ? 100 * Math.max(0, Math.min(1, (v - ends[0]) / (ends[1] - ends[0]))) : null;
+  });
+</script>
+
+<section id="key" class="p" aria-label="Key">
+  <header><h3 id="kname">{name}</h3><span class="st {l.status}">{cap(l.status)}</span></header>
+  {#if ends}
+    <div id="bar" style:background="linear-gradient(90deg,{RAMPS[l.ramp!]})">{#if under !== null}<u style:left="calc({under}% - 1px)"></u>{/if}</div>
+    <div id="ends"><small>{fmt(ends[0], digits)}</small><small>{l.agg === "sum" && month < 0 ? `${l.unit} a year` : l.unit}</small><small>{fmt(ends[1], digits)}</small></div>
+  {:else}
+    <div id="swatches">{#each swatches as [t, c], i (i)}<span><i style:background={c}></i>{cap(t)}</span>{/each}{#if holes}<span>Hatched: no data</span>{/if}</div>
+  {/if}
+  {#if l.months}
+    <div id="months">
+      {#each bars as b, m (m)}<button title={b.title} aria-pressed={month === m} onclick={() => app.setView(l.key, m)}><b style:height="{b.high}px"></b>{MONTH[m][0]}</button>{/each}
+      <button class="yr" title="The whole year" aria-pressed={month < 0} onclick={() => app.setView(l.key, -1)}>Year</button>
+    </div>
+  {/if}
+  <p id="ktext">{l.text}</p>
+</section>

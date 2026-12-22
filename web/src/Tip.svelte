@@ -1,0 +1,34 @@
+<script lang="ts">
+  import { app } from "./app.svelte";
+  import { inside, mean, species } from "./cells";
+  import { values } from "./layers";
+  import type { Cell } from "./types";
+  import { cap, fmt, sum } from "./util";
+
+  let { cell, at }: { cell: Cell; at: { x: number; y: number } } = $props();
+  let width = $state(0);
+
+  const cells = $derived(inside(cell, app.tool === "look" ? app.radius : 0)), many = $derived(cells.length > 1), first = $derived(cells[0]);
+
+  const text = $derived.by((): [string, string] => {
+    const W = app.W!, F = app.F!, l = app.layer!, names = W.detail.labels, cover = fmt(mean(cells, (i) => F.cover[i] / 2.55)), tall = fmt(mean(cells, (i) => F.height[i] / 5));
+    if (!many && !W.land[first]) return ["Sea", ""];
+    if (l.key === "forest" && many) {
+      const v = species(cells), all = sum(v), top = v.map((b, k): [number, number] => [b, k]).sort((a, b) => b[0] - a[0]).slice(0, 3).filter((a) => a[0] > 0.02 * all && all > 0.05);
+      return [top.map(([b, k]) => `${cap(names[k])} ${fmt((100 * b) / all)}%`).join(", ") || "Open ground", `  ·  ${cover}% cover, tall trees ${tall} m`];
+    }
+    if (l.key === "forest") return F.taxon[first] === 255 ? ["Open ground", ""] : [cap(names[F.taxon[first]]), `, ${cover}% cover, ${tall} m tall`];
+    const V = values(l);
+    if (l.colours) {
+      const n = new Map<number, number>();
+      for (const i of cells) if (Number.isFinite(V[i])) n.set(V[i], (n.get(V[i]) ?? 0) + 1);
+      return [[...n].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k, c]) => cap(l.labels![k]) + (many ? ` ${fmt((100 * c) / cells.length)}%` : "")).join(", ") || "No data", ""];
+    }
+    const v = mean(cells, (i) => V[i]);
+    return Number.isFinite(v) ? [`${fmt(v, l.digits || 0)} ${l.unit === "0 to 1" ? "" : l.unit}`, many ? " on average" : ""] : ["No data", ""];
+  });
+  const more = $derived((app.W!.land[first] ? `  ·  ${fmt(mean(cells, (i) => app.G!.elev[i]))} m up` : "") + (many ? `  ·  ${fmt(cells.length)} cells` : ""));
+  const off = $derived(Math.max(14, Math.min(120, app.radius * app.map.cam.s) + 10));
+</script>
+
+<div id="tip" class="p" bind:offsetWidth={width} style:left="{Math.min(innerWidth - width - 8, at.x + off)}px" style:top="{Math.max(6, at.y - 34)}px"><b>{text[0]}</b>{text[1]}{more}</div>
