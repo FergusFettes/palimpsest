@@ -1,5 +1,5 @@
 export type Edge = "north" | "east" | "south" | "west";
-export type Drift = { edges: Edge[]; amount: Record<string, number>; mix: Record<string, number> };
+export type Drift = { native?: boolean; edges: Edge[]; amount: Record<string, number>; mix: Record<string, number> };
 export type Knob = { part: string; key: string; label: string; min: number; max: number; step: number; value: number; unit: string };
 export type Note = { what: string; status: string; text: string };
 export type Tool = { kind: string; per_ha: number };
@@ -12,7 +12,7 @@ export type Head = {
   detail: { labels: string[]; colours: string[]; per: number };
   layers: { key: string; type: string; label: string; unit: string; per: number; max: number }[];
   tools: Tool[]; choices?: { plant?: string[] }; knobs: Knob[]; notes: Note[]; habitats?: Habitat[]; names?: Record<string, string[]>;
-  work_max?: number; can_paint?: boolean; can_drift?: boolean; drift?: Drift; painted?: number;
+  work_max?: number; can_paint?: boolean; can_drift?: boolean; drift?: Drift; usual_drift?: Drift; native?: Record<string, number> | null; painted?: number;
 };
 export type World = Head & { c: number; land: Uint8Array; elev: Uint16Array; rgb: number[][] };
 

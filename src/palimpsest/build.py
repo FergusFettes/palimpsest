@@ -108,6 +108,7 @@ def title(s: dict) -> str:
 def build(given: dict | None = None) -> World:
     from .models.cuts import ground as cut_ground
     from .models.ground import STORE, Island, WoldGround, land_in
+    from .models.native import share
     from .models.trees import Trees
 
     s = settle(given or {})
@@ -125,7 +126,8 @@ def build(given: dict | None = None) -> World:
         if k not in knobs or not knobs[k]["min"] <= float(v) <= knobs[k]["max"]:
             raise ValueError(f"climate {k}={v} is not allowed here")
         ground.turn(k, float(v))
-    trees = Trees(ground.classes, s["model"], int(s["exchange_years"]), s["precision"], s["drift"])
+    native = None if s["world"] == "island" else lambda taxa: share(*ground.national(), taxa)
+    trees = Trees(ground.classes, s["model"], int(s["exchange_years"]), s["precision"], s["drift"], native)
     w = World(ground.grid, [ground, trees], s["seed"], s["scientific"], s | {"versions": VERSIONS | ({"ground_store": ground.store} if s["world"] != "island" else {})})
     for p in s["start"]:
         w.paint(Paint.from_dict(p), record=False)

@@ -253,6 +253,10 @@ class WoldGround(GroundPart):
         self.latitude = tile.grid.latitudes()
         self.box, self.raw_tile = box, tile
 
+    def national(self):
+        c, (ny, nx) = self.grid.cell_m, self.grid.shape
+        return tuple(np.broadcast_to(v, (ny, nx)) for v in (self.box[0] + (np.arange(nx) + 0.5) * c, self.box[3] - (np.arange(ny)[:, None] + 0.5) * c))
+
     def fields(self):
         f, n = self.f, len(self.classes)
         warmer, wetter = self.values["warmer"], self.values["wetter"]
