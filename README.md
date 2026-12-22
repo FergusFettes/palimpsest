@@ -37,7 +37,11 @@ makes *Inspect* average what is inside it; the wheel zooms, 0 shows the whole sq
 Rivers, names and the land outside the square are pictures: the model never reads them. Rivers and names come from the Ordnance Survey
 files in `wold/data/raw/`, and are left out if those are absent.
 
-**Fire.** Off unless chosen as *Storms and fire* when a world is made (`--disturbance fire`); it then replaces weald's random reset, and storms are missing. A set number
+**Storms.** Off unless chosen when a world is made (`--disturbance storm`, or `storm+fire`); they then replace weald's random reset. wold gives each year's strongest gust,
+one draw for the whole map, scaled by the ground's usual wind. weald fells single tall stems by it; it cannot yet blow a patch flat, and that favours trees that grow in shade.
+`--storm-adapt` says how far trees are used to the wind of their place: 0.5, from five British forests (Quine, by way of wold), not fitted here.
+
+**Fire.** Off unless chosen as *Fire* or *Storms and fire* (`--disturbance fire`, `storm+fire`); it too replaces the reset. A set number
 of fires is started each year (1 per 100 km², assumed; a slider changes it). Most fail to take. The rest spread by fuel, dryness, wind and slope for a few hours. The map shows
 burned ground for that year, with layers for this year's fire and years since. *Light* starts one by hand in weather you choose, as an experiment. `tools/fire_record.py`
 compares it with Britain's fire records: sizes are about right on open ground, the season is too flat.
@@ -61,6 +65,7 @@ up to a hectare with straight sides. The page blends dots across cell edges; *Sh
 | `world.py` | the loop, log, replay, save and load |
 | `commands.py`, `actors.py` | commands, rules and prices; views and the scripted clearer |
 | `models/` | the only code that knows weald and wold |
+| `models/storm.py` | the year's strongest gust from wold; weald says which trees it fells |
 | `models/fire.py` | where fire starts and spreads, and how hard it burns; weald says which trees it kills |
 | `models/layers.py`, `models/scenery.py` | map layers and their status; rivers, names and backdrop |
 | `models/cuts.py`, `models/places.py` | ground cut on demand; finding a place by name |
