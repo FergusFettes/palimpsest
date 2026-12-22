@@ -49,6 +49,11 @@ world has already run up to one exchange past the picture, and a click acts ther
 **Experiments** (`Experiment(time, part, knob, value)`) are a separate type with a separate log. Processes read the change
 from their next whole step. A run with `scientific: true` refuses them.
 
+**Paint** (`Paint(time, area, where, how)`) sets down or takes away trees, free of cost, and is logged with the experiments. The loop works out the share of each
+cell inside `area` and asks every part's `within(where)` which cells to keep; a part with `paints = True` then gets `paint(share, where, how)`. The last paintings can be undone until
+something else happens, and leave no trace in the log. A world's `start` setting is a list of them, done before month 0 and not logged, so a scientific run may
+have a starting forest although it refuses painting.
+
 ## Actors
 
 A policy has `every` (months between turns) and `act(view) -> [Command]`. It must hold no memory of its own, since only

@@ -8,19 +8,27 @@ It holds no biology or hydrology of its own.
 uv run palimpsest serve                                   # http://127.0.0.1:8795, this machine only
 uv run palimpsest record my-run --years 200 --clearer     # run without the page and save
 uv run palimpsest record nevis --world britain --square NN17 --size 40
+uv run palimpsest record affric --world place --size 100 --box 214000 818000 224000 828000
 uv run palimpsest replay my-run                           # rebuild it from its log and compare every bit
 uv run pytest
 ```
 
-**Worlds.** An invented island (32, 64 or 128 cells across 7.7 km), and any 10 or 40 km square of
-Britain in 1 km cells, read from ``. Name a square by its OS grid reference, such as
-SE82, or click the small map. A 40 km square has the named one at its south-west corner. Two 10 km squares, on the
-Humber and in the Lake District, also come in 100 m and 250 m cells from `wold/out/fine/`; their climate has no detail below 1 km. **Models:** `light` has 20 height classes, `full` has 40;
+**Places.** Search for a name or a grid reference, or drag the box on the map of Britain, and choose 100 m, 250 m or 1 km cells, up to
+40,000 of them. 1 km cells are read from ``. Finer ground is cut by wold when it is first asked for, in 10 to 40
+seconds and without the network, from the files in `wold/data/raw/` and `sim/data/raw/`. Cuts and the name index are kept in
+`~/.cache/palimpsest/` (`PALIMPSEST_CACHE`), which may be deleted. They use 50 m terrain, leave out reservoirs, drains and canals, and follow rivers 20 km outside
+the box, so a river that rises further away comes out too small. Climate has no detail below 1 km. The Lake District and Humber squares come from
+`wold/out/fine/` with 10 m terrain. The island is invented. **Models:** `light` has 20 height classes, `full` has 40;
 on the island `light` also drops the mix of dry and wet ground inside a cell.
+
+**Painting trees.** *Paint* sets down a mix of species, each with a share and a range of ages, by crown cover or by trees per hectare, with a brush, inside an
+outline or over the whole area. It can replace what grows there, fill the gaps or only clear, and keep to a range of height, slope or habitat. It is free and
+no actor can do it. weald has no ages: each age becomes the height that species reaches on that ground in full light. A species is left out where it grows too slowly
+to live, and planting stops at 10,000 stems a hectare. What is painted at year 0 can be kept as a starting forest, in `runs/starts/`, and used for new runs. Undo works until time passes.
 
 **Map.** Layers for forest, water, climate and ground, each with its unit and whether it is measured, derived, assumed or
 invented. Climate layers show the year or one month. Missing geology is hatched, although the trees get a neutral value there. Click a
-species to map it alone. Space plays, 1 to 3 choose a tool, `[` and `]` set its radius, the wheel zooms, 0 shows the whole square.
+species to map it alone. Space plays, 1 to 4 choose a tool, `[` and `]` set its radius, the wheel zooms, 0 shows the whole square.
 Rivers, names and the land outside the square are pictures: the model never reads them. Rivers and names come from the Ordnance Survey
 files in `wold/data/raw/`, and are left out if those are absent.
 
@@ -41,6 +49,7 @@ gains 100 a year and can hold 2000.
 | `commands.py`, `actors.py` | commands, rules and prices; views and the scripted clearer |
 | `models/` | the only code that knows weald and wold |
 | `models/layers.py`, `models/scenery.py` | map layers and their status; rivers, names and backdrop |
-| `session.py`, `server.py`, `page/` | packets, local server, page (`map.js` draws, `app.js` runs it) |
+| `models/cuts.py`, `models/places.py` | ground cut on demand; finding a place by name |
+| `session.py`, `server.py`, `page/` | packets, local server, page (`map.js` draws, `pick.js` chooses a place, `paint.js` paints trees, `app.js` runs it) |
 
 [docs/interfaces.md](docs/interfaces.md) says how to plug something in.

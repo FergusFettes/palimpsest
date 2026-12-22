@@ -91,5 +91,5 @@ dialog>header{display:flex;justify-content:space-between;align-items:center;padd
 #wait{position:absolute;inset:0;display:grid;place-items:center;background:#dfdfd7;z-index:4;transition:opacity .4s}#wait div{text-align:center;max-width:320px}#wait b{font-size:18px}#wait i{display:block;height:3px;margin:14px auto 0;width:180px;background:linear-gradient(90deg,var(--hot) 40%,var(--rule) 40%);background-size:200% 100%;animation:w 1.3s linear infinite}@keyframes w{from{background-position:180% 0}to{background-position:-20% 0}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 @media(max-width:1000px){#atlas{grid-template-columns:330px 1fr}}
-@media(max-width:1180px){body.painting #dock{left:calc(50% + 60px)}#key,#stand{width:270px}#dock{width:400px;left:calc(50% + 40px)}#stand .trend{display:none}#scale{display:none}#say{top:68px;max-width:300px}}
+@media(max-width:1180px){.act kbd{display:none}.act{padding:8px;gap:6px;justify-content:center}body.painting #dock{left:calc(50% + 60px)}#key,#stand{width:270px}#dock{width:400px;left:calc(50% + 40px)}#stand .trend{display:none}#scale{display:none}#say{top:68px;max-width:300px}}
 @media(max-height:760px){#past{display:none}}

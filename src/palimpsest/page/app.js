@@ -58,7 +58,7 @@ async function ground(keep) {
 }
 async function pull() {
   const r = await bin(at("packet"), {i: next}); if (!r) { ended = true; return; }
-  next++; const h = r.h, n = h.times.length, fr = h.times.map(t => ({t})); for (const k of h.layers) for (let i = 0; i < n; i++) fr[i][k] = r.take(W.c);
+  next++; const h = r.h; if (h.why !== "paint" && h.why !== "undo") painter.spent(); const n = h.times.length, fr = h.times.map(t => ({t})); for (const k of h.layers) for (let i = 0; i < n; i++) fr[i][k] = r.take(W.c);
   fr[n - 1].end = {h, total: r.take(W.c), share: r.take(W.c * W.detail.labels.length)}; if (h.ms) rate = n * 1000 / h.ms; queue.push(...fr);
 }
 function pump() { if (!playing || busy || ended || queue.length > 6) return; busy = true; const g = gen; serial(async () => { try { if (g === gen) await pull(); } finally { busy = false; } pump(); }); }
@@ -127,7 +127,7 @@ function controls() {
   $("groups").replaceChildren(...groups.map(g => { const d = el("details", {open: true}, el("summary", {}, g)); for (const l of G.layers.filter(l => l.group === g)) { const s = el("i"); s.style.background = swatch(l); const b = el("button", {className: "lay", title: l.text}, s, l.label, el("span", {className: "st " + l.status, textContent: ["assumed", "invented"].includes(l.status) ? cap(l.status) : ""})); b.dataset.k = l.key; b.setAttribute("aria-pressed", l.key === view); b.onclick = () => setView(l.key); d.append(b); } return d; }));
   const O = [["rivers", "Rivers"], ["names", "Names"], ["contours", "Contours"], ["relief", "Relief"], ["cells", "Show cells"]].filter(([k]) => map.around || !["rivers", "names"].includes(k));
   $("over").replaceChildren(...O.map(([k, t]) => { const i = el("input", {type: "checkbox", checked: map.show[k]}); i.onchange = () => { map.show[k] = i.checked; paint(); }; return el("label", {}, i, t); }));
-  $("acts").replaceChildren(...[{kind: "look"}, ...W.tools, ...(W.can_paint ? [{kind: "paint"}] : [])].map((t, i) => { const b = el("button", {className: "act"}, icon(t.kind), {look: "Inspect", paint: "Paint trees"}[t.kind] || cap(t.kind), el("kbd", {textContent: i + 1})); b.dataset.k = t.kind; b.setAttribute("aria-pressed", t.kind === tool); b.onclick = () => setTool(t.kind); return b; }));
+  $("acts").replaceChildren(...[{kind: "look"}, ...W.tools, ...(W.can_paint ? [{kind: "paint"}] : [])].map((t, i) => { const b = el("button", {className: "act"}, icon(t.kind), {look: "Inspect", paint: "Paint"}[t.kind] || cap(t.kind), el("kbd", {textContent: i + 1})); b.dataset.k = t.kind; b.setAttribute("aria-pressed", t.kind === tool); b.onclick = () => setTool(t.kind); return b; }));
   if (W.choices && W.choices.plant) $("what").replaceChildren(...W.choices.plant.map(x => el("option", {value: x, textContent: cap(x), selected: x === "oak"})));
   $("knobs").replaceChildren(...(W.knobs.length ? W.knobs.map(k => { const o = el("output"), i = el("input", {type: "range", min: k.min, max: k.max, step: k.step, value: k.value}), t = () => o.textContent = `${i.value} ${k.unit}`; i.setAttribute("aria-label", k.label); i.oninput = t; t(); i.onchange = () => serial(async () => { const r = await send("experiment", {part: k.part, knob: k.key, value: +i.value}); if (r) { W.notes = r.notes; k.value = +i.value; await ground(true); controls(); key(); paint(); notes(); say(`From year ${fmt(r.year)}: ${k.label.toLowerCase()} ${i.value} ${k.unit}.`); } }); return el("div", {}, el("label", {}, k.label, o), i); }) : [el("p", {textContent: "This run is marked scientific, so nothing can be changed by hand."})]), el("p", {textContent: "This is an experiment on the world, not something a person in it could do. It is written in the run's log."}));
   notes(); key(); painter.world();
@@ -193,7 +193,7 @@ addEventListener("keydown", e => {
 
 // ---- choosing a world -------------------------------------------------------------------------------------
 const LET = "ABCDEFGHJKLMNOPQRSTUVWXYZ", toRef = (e, n) => { const E = e / 10 | 0, N = n / 10 | 0, c = E + 10, r = 19 - N; return LET[(r / 5 | 0) * 5 + (c / 5 | 0) % 5] + LET[r % 5 * 5 + c % 5] + e % 10 + n % 10; };
-const picker = new Picker($("gb")); let loading = null;
+const picker = new Picker($("gb")); picker.box = [...PLACES[0].box]; picker.pin = PLACES[0].pin; let loading = null;
 const relief = () => loading ||= bin("/britain").then(r => { const n = r.h.nx * r.h.ny; picker.load(r.h, r.take16(n), r.take(n)); }).catch(e => { loading = null; throw e; });
 const spot = () => PLACES.find(p => p.k === place), kept = () => spot() && !spot().pin; // a world with its own ground, not one cut for a box
 function choose(k, box, look) {

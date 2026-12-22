@@ -29,7 +29,7 @@ void main(){
   c=mix(c,vec3(.33,.40,.25),.55*texture(uCover,p/uSize).r);
   for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){vec2 u=id+vec2(i,j);float a=h1(u),b=h1(u+71.7),d=h1(u+13.1);vec2 q=(u+.5+.42*(vec2(a,b)*2.-1.))*s;
    if(any(lessThan(q,vec2(0)))||any(greaterThan(q,uSize)))continue;
-   vec2 cv=texture(uCover,q/uSize).rg;if(d>cv.r*1.02)continue;
+   vec2 cv=texture(uCover,q/uSize).rg;if(cv.r<.003||d>cv.r*1.02)continue;
    float r=s*(.40+.30*cv.g+.12*b);vec2 v=(p-q)/r;float l=dot(v,v);if(l>1.||a<best)continue;best=a;
    ivec2 cl=min(ivec2(q/uCell),textureSize(uTree,0)/4-1);vec3 t=texelFetch(uTree,cl*4+ivec2(vec2(h1(u+5.3),h1(u+29.9))*3.999),0).rgb;c=t*(.84+.13*b)*(1.-.17*dot(v,vec2(.62,.68))-.26*l*l);}
  }
