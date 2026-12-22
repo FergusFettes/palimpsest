@@ -20,7 +20,7 @@ class Seeder {
 
   #take(d: Drift) {
     const most = Math.max(...Object.values(d.mix), 0) || 1;
-    this.native = !!d.native;
+    this.native = d.native === "today";
     this.edges = [...d.edges];
     this.amounts[this.unit] = d.amount[this.unit];
     this.mix = Object.fromEntries(Object.entries(d.mix).map(([k, v]) => [k, (v * 100) / most]));
@@ -28,7 +28,7 @@ class Seeder {
 
   world() { if (app.drift) this.#take(app.drift); }
 
-  send(how: Drift = { native: this.native, edges: $state.snapshot(this.edges), amount: { [this.unit]: this.amount }, mix: $state.snapshot(this.mix) }) {
+  send(how: Drift = { native: this.native ? "today" : "", edges: $state.snapshot(this.edges), amount: { [this.unit]: this.amount }, mix: $state.snapshot(this.mix) }) {
     if (!sum(Object.values(how.mix))) return;
     app.serial(async () => {
       const r = await app.send<{ notes: Note[] }>("drift", { how });
@@ -46,7 +46,7 @@ class Seeder {
   slide(v: number) { this.amounts[this.unit] = this.unit === "cover" ? v : v && +(0.01 * 10 ** (v / 25)).toPrecision(2); }
 
   setMix(f: (t: string, i: number) => number) {
-    this.#take({ native: this.native, edges: this.edges, amount: { [this.unit]: this.amount }, mix: Object.fromEntries(app.W!.detail.labels.map((t, i) => [t, f(t, i)])) });
+    this.#take({ native: this.native ? "today" : "", edges: this.edges, amount: { [this.unit]: this.amount }, mix: Object.fromEntries(app.W!.detail.labels.map((t, i) => [t, f(t, i)])) });
     this.send();
   }
 

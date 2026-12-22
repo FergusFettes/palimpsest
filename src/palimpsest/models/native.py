@@ -34,10 +34,12 @@ LIMITS = {
     "lime": ((*ENGLAND, *WALES), ATLAS + "w3q", "T. cordata is native in England and Wales", "Planting has made the exact range impossible to map. Within these regions warmth sets its limit."),
     "pine": (("Highlands and Islands",), ATLAS + "fwn", "occurs as a native in Scotland; the native range is defined by the Caledonian Pinewood Inventory",
              "That the inventory's woods lie north of the Highland fault is general knowledge, not read. Native today: pine once grew further south."),
+    "yew": ((*ENGLAND, *WALES), "Botanical Society of Scotland, 30 November 2020, https://botsoc.scot/2020/11/29/plant-of-the-week-30th-november-yew-taxus-baccata/ (through a search summary)",
+            "it is uncertain whether the species occurs naturally in Scotland",
+            "DISPUTED: left out of Scotland because nobody has shown it is native there. Its native woods are mostly on chalk and limestone, which a range cannot say; the Plant Atlas could not tell native from planted."),
 }
 EVERYWHERE = {  # native throughout as far as the accounts say, with what they leave open
     "ash": (ATLAS + "yxr", "In the north of Scotland the Atlas has it native on limestone only."),
-    "yew": (ATLAS + "9b7", "GAP: native and planted trees could not be told apart, so it has no limit here."),
     "holly": (ATLAS + "yp2", "Planting has hidden its native range."), "oak": (ATLAS + "vse", "Both oaks. The exact range of Quercus robur cannot be drawn."),
     "elm": (ATLAS + "25t", ""), "alder": (ATLAS + "v6v", ""), "hazel": (ATLAS + "r9", ""), "aspen": (ATLAS + "vrf", ""), "juniper": (ATLAS + "8r1", ""),
     "rowan": (ATLAS + "w2c", ""), "birch": (ATLAS + "bmf", ""), "willow": (ATLAS + "1ss", ""),

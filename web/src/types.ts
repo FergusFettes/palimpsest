@@ -1,5 +1,5 @@
 export type Edge = "north" | "east" | "south" | "west";
-export type Drift = { native?: boolean; edges: Edge[]; amount: Record<string, number>; mix: Record<string, number> };
+export type Drift = { native?: "" | "today"; edges: Edge[]; amount: Record<string, number>; mix: Record<string, number> };
 export type Knob = { part: string; key: string; label: string; min: number; max: number; step: number; value: number; unit: string };
 export type Note = { what: string; status: string; text: string };
 export type Tool = { kind: string; per_ha: number };

@@ -12,8 +12,8 @@ from ..commands import Refused
 USUAL = 0.02  # seeds per m² a year of every species, everywhere; assumed
 
 
-def usual(taxa, native: bool = False) -> dict:
-    """native: only what is native there, as far as `native.py` knows. Off where a world is nowhere in Britain."""
+def usual(taxa, native: str = "") -> dict:
+    """native: "today" for only what is native there today, as `native.py` has it; "" for every species. Off where a world is nowhere in Britain."""
     return {"native": native, "edges": [], "amount": {"seeds": round(USUAL * len(taxa), 6)}, "mix": dict.fromkeys(taxa, 1.0)}
 
 
@@ -30,7 +30,7 @@ def arriving(grid, taxa, disp, seed_m2, how, native=None) -> np.ndarray:
     if how.get("native"):
         if native is None:
             raise Refused("this world is nowhere in Britain, so no species is native to it")
-        return arriving(grid, taxa, disp, seed_m2, how | {"native": False}) * native
+        return arriving(grid, taxa, disp, seed_m2, how | {"native": ""}) * native
     if bad := set(how["mix"]) - set(taxa):
         raise Refused(f"no species called {', '.join(sorted(bad))}")
     out = np.zeros((*grid.shape, len(taxa)))

@@ -150,7 +150,7 @@ class Drift:
 
     how: {"edges": [], "amount": {"seeds": per m² a year}, "mix": {species: share}} for the same seed everywhere, or
          {"edges": [names], "amount": {"cover": %}, "mix": {...}} for a wood of that crown cover beyond those edges.
-         "native": true lets in only the species native to each place"""
+         "native": "today" lets in only the species native to each place today; "" lets in all"""
 
     time: int
     how: dict
@@ -160,8 +160,8 @@ class Drift:
         how = q.get("how")
         if not isinstance(how, dict) or set(how) - {"native"} != {"edges", "amount", "mix"} or not all(isinstance(how[k], t) for k, t in (("edges", list), ("amount", dict), ("mix", dict))):
             raise ValueError("seed from outside needs edges, amount and mix")
-        if not isinstance(how.get("native", False), bool):
-            raise ValueError("native must be true or false")
+        if how.get("native", "") not in ("", "today"):
+            raise ValueError("native must be 'today' or empty")
         if not all(e in EDGES for e in how["edges"]):
             raise ValueError(f"an edge is one of {', '.join(EDGES)}")
         k, most = ("cover", 100) if how["edges"] else ("seeds", 1000)
@@ -170,7 +170,7 @@ class Drift:
         mix = {str(t): _number(v, "a share", 0, 1e6) for t, v in how["mix"].items()}
         if len(mix) > 100 or not sum(mix.values()) > 0:
             raise ValueError("the shares of a mix cannot all be 0")
-        return cls(int(q["time"]), {"native": how.get("native", False), "edges": [e for e in EDGES if e in how["edges"]], "amount": {k: _number(how["amount"][k], k, 0, most)}, "mix": mix})
+        return cls(int(q["time"]), {"native": how.get("native", ""), "edges": [e for e in EDGES if e in how["edges"]], "amount": {k: _number(how["amount"][k], k, 0, most)}, "mix": mix})
 
     def as_dict(self) -> dict:
         return asdict(self)

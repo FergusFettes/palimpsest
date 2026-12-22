@@ -27,15 +27,15 @@ def test_towns_lie_in_their_regions_and_the_land_is_covered_once():
 
 
 def test_who_is_native_where_and_the_edge_is_soft():
-    taxa = ["beech", "lime", "pine", "oak"]
+    taxa = ["beech", "lime", "pine", "oak", "yew"]
     at = lambda x, y: share(np.array([x * 1e3]), np.array([y * 1e3]), taxa)[0].tolist()  # noqa: E731
-    assert at(332, 512) == [0, 1, 0, 1] and at(485, 421) == [0, 1, 0, 1] and at(500, 149) == [1, 1, 0, 1] and at(220, 823) == [0, 0, 1, 1]
+    assert at(332, 512) == [0, 1, 0, 1, 1] and at(485, 421) == [0, 1, 0, 1, 1] and at(500, 149) == [1, 1, 0, 1, 1] and at(220, 823) == [0, 0, 1, 1, 0]
     line = share(np.full(40, 500e3), np.linspace(200e3, 330e3, 40), ["beech"])[:, 0]
     assert line[0] == 1 and line[-1] == 0 and (np.diff(line) <= 0).all() and ((line > 0.05) & (line < 0.95)).sum() > 5
 
 
 def test_every_range_names_its_source_and_every_species_has_one():
-    assert all(set(r) <= set(REGIONS) and src.startswith("Plant Atlas") and words for r, src, words, _ in LIMITS.values())
+    assert all(set(r) <= set(REGIONS) and "https://" in src and words for r, src, words, _ in LIMITS.values())
     w = build(dict(world="island", size=32))
     assert set(w.parts[1].taxa) == set(LIMITS) | set(EVERYWHERE)
 
@@ -47,9 +47,9 @@ def test_no_beech_comes_to_the_lakes_unless_asked_and_an_island_is_nowhere():
     got = dict(zip(t.taxa, n(), strict=True))
     assert got["beech"] == got["pine"] == 0 and got["birch"] > 0 and got["ash"] > 0
     assert "not beech, pine" in str(t.notes())
-    assert w.drift(Drift.from_dict({"time": w.t, "how": t.usual | {"native": False}}))["ok"]
+    assert w.drift(Drift.from_dict({"time": w.t, "how": t.usual | {"native": ""}}))["ok"]
     w.advance(30 * YEAR)
     assert dict(zip(t.taxa, n(), strict=True))["pine"] > 0
     island = build(dict(world="island", size=32))
     assert not island.parts[1].usual["native"]
-    assert not island.drift(Drift.from_dict({"time": 0, "how": island.parts[1].usual | {"native": True}}))["ok"]
+    assert not island.drift(Drift.from_dict({"time": 0, "how": island.parts[1].usual | {"native": "today"}}))["ok"]

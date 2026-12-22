@@ -29,8 +29,8 @@ watered by rain alone: rivers and groundwater do not reach roots yet, so alder f
 
 **Seed from outside.** *Seed* sets which species blow in from beyond the map, how much, and from where: the same everywhere, or from a wood along any of the four
 edges. The usual is 0.02 seeds per m² a year, which is assumed, of each species native to the place.
-Beech comes in only in south-east England and south-east Wales, lime in England and Wales, pine in the Highlands, all others everywhere (Plant Atlas 2020, by
-broad region, soft over 25 km each way). Ranges are today's: pine once grew further south. Untick *Only species native here* for every species. Planting is not limited. There is no wind yet, so an edge is only a place, not a direction.
+Beech comes in only in south-east England and south-east Wales, lime and yew in England and Wales, pine in the Highlands, all others everywhere (Plant
+Atlas 2020; yew in Scotland is disputed; by broad region, soft over 25 km each way). Ranges are today's: pine once grew further south. Untick *Only species native here today* for every species. Planting is not limited. There is no wind yet, so an edge is only a place, not a direction.
 
 **Map.** Layers for forest, water, climate and ground, each with its unit and whether it is measured, derived, assumed or
 invented. Climate layers show the year or one month. Missing geology is hatched, although the trees get a neutral value there. Click a

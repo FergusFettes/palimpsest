@@ -81,7 +81,7 @@ class Trees(Process):
         self.taxa = list(self.runner.lib.names)
         drift.attach(self.runner, lambda: self.arriving)
         self.native = self.native and self.native(self.taxa)
-        self.usual = drift.usual(self.taxa, self.native is not None)
+        self.usual = drift.usual(self.taxa, "" if self.native is None else "today")
         self.drift(self.outside or self.usual)
         self.trees = self.runner.init_state(0)
         self.acts = 0
@@ -319,7 +319,7 @@ class Trees(Process):
         how = self.outside
         if how == self.usual:
             return {}
-        return {"drift/native": np.bool_(how.get("native", False)), "drift/mix": np.array([how["mix"].get(t, 0.0) for t in self.taxa]), "drift/amount": np.float64(next(iter(how["amount"].values()))),
+        return {"drift/native": np.bool_(how.get("native") == "today"), "drift/mix": np.array([how["mix"].get(t, 0.0) for t in self.taxa]), "drift/amount": np.float64(next(iter(how["amount"].values()))),
                 "drift/edges": np.array([e in how["edges"] for e in EDGES])}
 
     def load(self, state):
@@ -330,7 +330,7 @@ class Trees(Process):
         self.trees = {k: jnp.asarray(v) for k, v in state.items() if k != "acts" and not k.startswith(("ledger/", "drift/"))}
         if "drift/mix" in state:
             edges = [e for e, on in zip(EDGES, state["drift/edges"], strict=True) if on]
-            self.drift({"native": bool(state.get("drift/native", False)), "edges": edges, "amount": {"cover" if edges else "seeds": float(state["drift/amount"])}, "mix": dict(zip(self.taxa, state["drift/mix"].tolist(), strict=True))})
+            self.drift({"native": "today" if state.get("drift/native", False) else "", "edges": edges, "amount": {"cover" if edges else "seeds": float(state["drift/amount"])}, "mix": dict(zip(self.taxa, state["drift/mix"].tolist(), strict=True))})
         else:
             self.drift(self.usual)
         self.seen = self._see()
@@ -346,7 +346,7 @@ class Trees(Process):
         if how.get("native"):
             kept = {t for i, t in enumerate(self.taxa) if self.native[self.grid.land][..., i].any()}
             out = sorted(sent - kept)
-            only = " Only species native here come in" + (f", so not {', '.join(out)}" if out else "") + "; ranges are from the Plant Atlas 2020, by broad region."
+            only = " Only species native here today come in" + (f", so not {', '.join(out)}" if out else "") + "; ranges are mostly from the Plant Atlas 2020, by broad region."
             sent &= kept
         n = len(sent)
         if not how["edges"]:
