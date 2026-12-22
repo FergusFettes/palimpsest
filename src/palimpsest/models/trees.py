@@ -317,6 +317,8 @@ class Trees(Process):
     def load(self, state):
         self.acts = int(state["acts"])
         self.ledger = {k: np.array(state[f"ledger/{k}"]) for k in self.ledger}
+        if missing := set(self.trees) - set(state):
+            raise ValueError(f"this run was saved under other growth rules of weald's and cannot go on; it can still be watched (it lacks {', '.join(sorted(missing))})")
         self.trees = {k: jnp.asarray(v) for k, v in state.items() if k != "acts" and not k.startswith(("ledger/", "drift/"))}
         if "drift/mix" in state:
             edges = [e for e, on in zip(EDGES, state["drift/edges"], strict=True) if on]
