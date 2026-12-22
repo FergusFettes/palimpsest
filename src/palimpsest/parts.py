@@ -60,11 +60,12 @@ class Grid:
         return np.clip(tall.mean(-1) * w / c**2, 0.0, 1.0)
 
 
-def painted(grid: Grid, area: dict, sub: int = 8) -> np.ndarray:
-    """Share of each cell inside a painted area, from sub × sub points a cell."""
+def painted(grid: Grid, area: dict) -> np.ndarray:
+    """Share of each cell inside a painted area, from 8 × 8 points a cell, or more for a brush that would slip between them."""
     if area["shape"] == "all":
         return np.ones(grid.shape)
     pts, c, r = np.array(area["points"], float), grid.cell_m, area.get("radius", 0.0)
+    sub = int(max(8, min(np.ceil(2 * c / r), 64, (2e7 / (grid.ny * grid.nx)) ** 0.5))) if r else 8
     step = c / sub
     hit = np.zeros((grid.ny * sub, grid.nx * sub), bool)
 

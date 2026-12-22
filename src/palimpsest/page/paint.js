@@ -11,7 +11,7 @@ const painter = (() => {
   const TOP = {cover: [5, 100, 5], stems: [50, 5000, 50]}, seg = (id, f) => { for (const b of $(id).children) b.onclick = () => { for (const o of $(id).children) o.setAttribute("aria-pressed", o === b); f(b.dataset.v); }; };
   let rows = [], mode = "replace", shape = "brush", habitats = null, growth = null, stroke = null, mask = null, undo = 0, seen = null;
   const stored = () => { try { return JSON.parse(localStorage.mixes || "{}"); } catch { return {}; } };
-  const num = (v, d) => v.trim() === "" || !Number.isFinite(+v) ? d : +v, radius = () => Math.round(25 * 120 ** ($("pradius").value / 100) / 5) * 5;
+  const num = (v, d) => v.trim() === "" || !Number.isFinite(+v) ? d : +v, form = () => tool === "paint" ? shape : "brush"; // clearing and planting only have the brush
   const colour = n => W.detail.colours[W.detail.labels.indexOf(n)] || "#888";
 
   function use(m) { rows = m.rows.filter(r => W.detail.labels.includes(r[0])).map(([what, share, a, b]) => ({what, share, a, b})); $("unit").value = m.unit; unit(m.amount); draw(); }
@@ -51,8 +51,8 @@ const painter = (() => {
     } if (W) map.draw(); ready();
   }
   function ready() {
-    const ok = mode === "clear" || rows.some(r => r.share > 0); $("pmix").hidden = mode === "clear"; $("pbrush").hidden = shape !== "brush"; $("pall").hidden = shape !== "all"; $("pall").disabled = !ok; $("pall").textContent = {replace: "Replace the whole area with this mix", fill: "Fill gaps over the whole area", clear: "Clear the whole area"}[mode];
-    $("phow").textContent = shape === "brush" ? "Drag on the map to paint. Hold Shift to move the map. [ and ] change the brush." : shape === "outline" ? "Drag a line around the ground you want. Hold Shift to move the map." : "Everything inside the frame, within the limits above."; $("pro").textContent = `${fmt(radius())} m radius`; cv.style.cursor = "";
+    const ok = mode === "clear" || rows.some(r => r.share > 0); $("pmix").hidden = mode === "clear"; if (tool === "paint") $("brush").hidden = shape !== "brush"; $("pall").hidden = shape !== "all"; $("pall").disabled = !ok; $("pall").textContent = {replace: "Replace the whole area with this mix", fill: "Fill gaps over the whole area", clear: "Clear the whole area"}[mode];
+    $("phow").textContent = shape === "brush" ? "Drag on the map to paint. The brush size is at the bottom of the screen, or [ and ]. Hold Shift to move the map." : shape === "outline" ? "Drag a line around the ground you want. Hold Shift to move the map." : "Everything inside the frame, within the limits above."; cv.style.cursor = "";
   }
   function state(r) { if (r.undo !== undefined) undo = r.undo; if (r.painted !== undefined) W.painted = r.painted; $("pundo").disabled = !undo; $("pstart").disabled = !W.painted; $("pstart").title = W.painted ? "Keep this place and what was painted at year 0, to start other runs from" : "Paint at year 0 first. What is painted later is not a starting forest."; }
   const big = n => n >= 1e6 ? `${fmt(n / 1e6, 1)} million` : fmt(n);
@@ -70,25 +70,25 @@ const painter = (() => {
   $("preset").onchange = () => { const v = $("preset").value, m = v && (v[0] === "E" ? EX : stored())[v.slice(1)]; if (m) use(m); presets(v); };
   $("keepmix").onclick = () => { const v = $("preset").value, S = stored(); if (v[0] === "S") { delete S[v.slice(1)]; localStorage.mixes = JSON.stringify(S); presets(); return; } if (!rows.length) return; const n = (prompt("Name this mix") || "").trim().slice(0, 40); if (!n) return; S[n] = {unit: $("unit").value, amount: +$("amountn").value, rows: rows.map(r => [r.what, r.share, r.a, r.b])}; localStorage.mixes = JSON.stringify(S); presets("S" + n); };
   $("unit").onchange = () => { own(); unit($("unit").value === "cover" ? 40 : 1600); }; $("amount").oninput = () => { $("amountn").value = $("amount").value; own(); }; $("amountn").oninput = () => { $("amount").value = $("amountn").value; own(); };
-  $("pradius").oninput = () => { ready(); map.draw(); }; for (const i of ["h0i", "h1i", "s0i", "s1i"]) $(i).oninput = limited; seg("pmode", v => { mode = v; ready(); map.draw(); }); seg("pshape", v => { shape = v; ready(); map.draw(); });
+  for (const i of ["h0i", "h1i", "s0i", "s1i"]) $(i).oninput = limited; seg("pmode", v => { mode = v; ready(); map.draw(); }); seg("pshape", v => { shape = v; ready(); map.draw(); });
   $("pstart").onclick = () => $("dstart").showModal(); $("fstart").onsubmit = e => { e.preventDefault(); const name = $("stname").value; $("dstart").close(); serial(async () => { await ask(at("keep-start"), {name}); say(`Kept as ${name}. Start new runs from it in the list of worlds.`); }); };
 
-  const ink = () => mode === "clear" ? ["#b0134f", "#b0134f4d"] : ["#1f6a45", "#1f6a4559"];
+  const ink = () => (tool === "paint" ? mode : tool) === "clear" ? ["#b0134f", "#b0134f4d"] : ["#1f6a45", "#1f6a4559"];
   return {
     world() { // another world is open, or its climate has changed
       growth = null; if (seen !== id) { seen = id; undo = 0; habitats = null; for (const i of ["h0i", "h1i", "s0i", "s1i"]) $(i).value = ""; }
       const H = W.habitats || []; $("habs").hidden = H.length < 2; $("habs").replaceChildren(...H.map(h => { const b = el("button", {textContent: `${cap(h.label)} ${fmt(100 * h.share, h.share < .01 ? 1 : 0)}%`, title: "Share of the land"}); b.setAttribute("aria-pressed", !habitats || habitats.has(h.name)); b.onclick = () => { habitats ||= new Set(H.map(q => q.name)); habitats.has(h.name) ? habitats.delete(h.name) : habitats.add(h.name); if (!habitats.size || habitats.size === H.length) habitats = null; [...$("habs").children].forEach((c, i) => c.setAttribute("aria-pressed", !habitats || habitats.has(H[i].name))); limited(); }; return b; }));
       if (!rows.length && W.can_paint) { presets(); $("preset").value = "EOld pinewood"; use(EX["Old pinewood"]); } limited(); if (tool === "paint") this.open(); },
     open() { setPlay(false); if (view !== "forest") setView("forest"); state({}); draw(); limited(); if (!growth) { const k = id; ask(at("growth")).then(g => { if (k === id) { growth = g; draw(); } }).catch(() => {}); } },
-    busy: () => !!stroke, spent() { undo = 0; $("pundo").disabled = true; }, grow(f) { const r = radius() * f; $("pradius").value = 100 * Math.log(Math.max(25, r) / 25) / Math.log(120); ready(); map.draw(); },
-    down(e) { if (shape === "all" || !W || !E) return shape !== "all"; if (mode !== "clear" && !rows.some(r => r.share > 0)) { say("Add a species to the mix first."); return true; } stroke = [map.toMap(e.clientX, e.clientY)]; try { cv.setPointerCapture(e.pointerId); } catch {} map.draw(); return true; },
-    move(e) { const p = map.toMap(e.clientX, e.clientY), q = stroke.at(-1), least = Math.max(3 / map.cam.s, shape === "brush" ? radius() / 4 : 0); if (Math.hypot(p[0] - q[0], p[1] - q[1]) >= least) stroke.push(p); if (stroke.length > 590) stroke = stroke.filter((_, i) => i % 2 === 0); map.draw(); },
-    up() { const p = stroke.map(([x, y]) => [Math.round(x * 10) / 10, Math.round(y * 10) / 10]); stroke = null; map.draw(); if (shape === "brush") apply({shape, points: p, radius: radius()}); else if (p.length > 2) apply({shape, points: p}); else say("Drag a line around the ground you want."); },
+    busy: () => !!stroke, spent() { undo = 0; $("pundo").disabled = true; }, drop() { stroke = null; }, ready,
+    down(e) { if (form() === "all" || !W || !E) return true; if (tool === "paint" && mode !== "clear" && !rows.some(r => r.share > 0)) { say("Add a species to the mix first."); return true; } stroke = [map.toMap(e.clientX, e.clientY)]; try { cv.setPointerCapture(e.pointerId); } catch {} map.draw(); return true; },
+    move(e) { const p = map.toMap(e.clientX, e.clientY), q = stroke.at(-1), least = Math.max(3 / map.cam.s, form() === "brush" ? radius() / 4 : 0); if (Math.hypot(p[0] - q[0], p[1] - q[1]) >= least) stroke.push(p); if (stroke.length > 590) stroke = stroke.filter((_, i) => i % 2 === 0); map.draw(); },
+    up() { const p = stroke.map(([x, y]) => [Math.round(x * 10) / 10, Math.round(y * 10) / 10]); stroke = null; map.draw(); if (tool !== "paint") work(p); else if (shape === "brush") apply({shape, points: p, radius: radius()}); else if (p.length > 2) apply({shape, points: p}); else say("Drag a line around the ground you want."); },
     dim(x) { if (!mask) return; const [a, b] = map.toPx(0, 0); x.imageSmoothingEnabled = false; x.drawImage(mask, a, b, map.W * map.cam.s, map.H * map.cam.s); },
     marks(x) {
       const [line, fill] = ink(), s = map.cam.s, path = stroke && new Path2D(); if (stroke) stroke.forEach(([u, v], i) => { const [a, b] = map.toPx(u, v); i ? path.lineTo(a, b) : path.moveTo(a, b); });
-      x.lineJoin = x.lineCap = "round"; if (stroke && shape === "brush") { x.strokeStyle = fill; x.lineWidth = 2 * radius() * s; if (stroke.length < 2) { const [a, b] = map.toPx(...stroke[0]); path.lineTo(a + .01, b); } x.stroke(path); }
-      if (stroke && shape === "outline") { path.closePath(); x.fillStyle = fill; x.fill(path); x.lineWidth = 3.5; x.strokeStyle = "#f7f6f0"; x.stroke(path); x.lineWidth = 1.75; x.strokeStyle = line; x.stroke(path); }
-      if (hover && shape === "brush") { x.beginPath(); x.arc(hover.x, hover.y, Math.max(3, radius() * s), 0, 7); if (!stroke) { x.fillStyle = fill; x.fill(); } x.lineWidth = 3.5; x.strokeStyle = "#f7f6f0"; x.stroke(); x.lineWidth = 1.75; x.strokeStyle = line; x.stroke(); }
+      x.lineJoin = x.lineCap = "round"; if (stroke && form() === "brush") { x.strokeStyle = fill; x.lineWidth = 2 * radius() * s; if (stroke.length < 2) { const [a, b] = map.toPx(...stroke[0]); path.lineTo(a + .01, b); } x.stroke(path); }
+      if (stroke && form() === "outline") { path.closePath(); x.fillStyle = fill; x.fill(path); x.lineWidth = 3.5; x.strokeStyle = "#f7f6f0"; x.stroke(path); x.lineWidth = 1.75; x.strokeStyle = line; x.stroke(path); }
+      if (hover && form() === "brush") { x.beginPath(); x.arc(hover.x, hover.y, Math.max(3, radius() * s), 0, 7); if (!stroke) { x.fillStyle = fill; x.fill(); } x.lineWidth = 3.5; x.strokeStyle = "#f7f6f0"; x.stroke(); x.lineWidth = 1.75; x.strokeStyle = line; x.stroke(); }
     }};
 })();

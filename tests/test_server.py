@@ -91,6 +91,22 @@ def test_paint_undo_and_a_kept_starting_forest(ask):
     assert ask(f"/w/{a}/paint", q | {"area": {"shape": "blob"}})[0] == 400
 
 
+def test_a_saved_run_can_be_carried_on(ask):
+    a = ask("/new", dict(size=32))[1]["id"]
+    me = ask(f"/w/{a}/join")[1]["name"]
+    assert ask(f"/w/{a}/packet", {"i": 1})[1]["actors"][0]["free"]
+    ask(f"/w/{a}/packet", {"i": 2})
+    r = ask(f"/w/{a}/command", dict(actor=me, kind="clear", place=[3840, 3840], size=9000, path=[[3000, 3000], [4000, 4000]]))[1]
+    assert r["ok"]
+    ask(f"/w/{a}/free", dict(actor=me, free=False))
+    assert not ask(f"/w/{a}/command", dict(actor=me, kind="clear", place=[3840, 3840], size=9000))[1]["ok"]
+    ask(f"/w/{a}/save", {"name": "carry"})
+    b = ask("/resume", {"name": "carry"})[1]["id"]
+    n = ask(f"/w/{b}/head")[1]
+    assert n["kind"] == "live" and n["packets"] == ask(f"/w/{a}/head")[1]["packets"] + 1
+    assert ask(f"/w/{b}/packet", {"i": n["packets"]})[1]["mean"] == ask(f"/w/{a}/packet", {"i": n["packets"] - 1})[1]["mean"]
+
+
 def test_other_sites_and_bad_requests_are_turned_away(ask):
     assert ask("/menu", **{"X-Viewer": "0"})[0] == 403
     assert ask("/menu", Host="evil.example")[0] == 403

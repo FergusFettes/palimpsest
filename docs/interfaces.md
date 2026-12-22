@@ -31,7 +31,7 @@ process itself reads. All parts share one grid.
 
 `Command(actor, time, kind, place, size, what)`, the same for a player and a policy. `place` is (x, y) in metres from the
 north-west corner and `size` is a radius in metres. A circle acts on the share of each cell it covers, so it means the
-same area at every cell size; the answer gives that area. `judge` in `commands.py` checks and prices every command
+same area at every cell size; the answer gives that area. With `path`, a list of points, it is one brush stroke of that radius, and ground it crosses twice counts once. `judge` in `commands.py` checks and prices every command
 and does not know who sent it.
 
 | Kind | Does |

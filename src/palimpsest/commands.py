@@ -6,7 +6,7 @@ from __future__ import annotations
 import math
 from dataclasses import asdict, dataclass
 
-from .parts import YEAR
+from .parts import YEAR, painted
 
 
 @dataclass(frozen=True)
@@ -14,7 +14,8 @@ class Command:
     """One request, whoever sends it.
 
     time: month it is meant for. place: (x, y) metres from the north-west corner. size: radius in metres.
-    what: the variant, for kinds that need one (which taxon to plant)."""
+    what: the variant, for kinds that need one (which taxon to plant). path: a brush stroke of that radius through
+    these points, instead of one circle at place."""
 
     actor: str
     time: int
@@ -22,6 +23,7 @@ class Command:
     place: tuple[float, float]
     size: float = 0.0
     what: str = ""
+    path: tuple = ()
 
     def __post_init__(self):
         for k, t in dict(actor=str, kind=str, what=str).items():
@@ -37,9 +39,13 @@ class Command:
             raise ValueError("place must be two numbers and size one") from e
         if not all(map(math.isfinite, (*self.place, self.size))):
             raise ValueError("place and size must be finite")
+        if not isinstance(self.path, (list, tuple)) or len(self.path) > Paint.MOST_POINTS:
+            raise ValueError(f"a stroke has at most {Paint.MOST_POINTS} points")
+        object.__setattr__(self, "path", tuple(tuple(_number(v, "a point", -1e7, 1e7) for v in _two(p)) for p in self.path))
 
     def as_dict(self) -> dict:
-        return asdict(self) | {"place": list(self.place)}
+        d = asdict(self) | {"place": list(self.place), "path": [list(p) for p in self.path]}
+        return d if self.path else {k: v for k, v in d.items() if k != "path"}
 
 
 @dataclass(frozen=True)
@@ -153,8 +159,8 @@ class Kind:
 
 
 RULES = {
-    "clear": Kind(min_size=10.0, max_size=2000.0, per_ha=1.0),
-    "plant": Kind(min_size=10.0, max_size=2000.0, per_ha=2.0),
+    "clear": Kind(min_size=10.0, max_size=10_000.0, per_ha=1.0),
+    "plant": Kind(min_size=10.0, max_size=10_000.0, per_ha=2.0),
     "move": Kind(max_size=0.0, per_km=1.0),
 }
 WORK_START, WORK_PER_YEAR, WORK_MAX = 1000.0, 100.0, 2000.0
@@ -171,11 +177,14 @@ class Account:
     policy: str | None = None
     settings: dict | None = None
     sight: float | None = None  # metres; None: the whole map
+    free: bool = False  # its work has no limit and is not counted down
 
     def balance(self, t: int) -> float:
         return min(WORK_MAX, self.work + WORK_PER_YEAR * (t - self.paid_to) / YEAR)
 
     def pay(self, t: int, cost: float) -> None:
+        if self.free:
+            return
         self.work, self.paid_to = self.balance(t) - cost, t
 
 
@@ -200,12 +209,13 @@ def judge(cmd: Command, account: Account | None, grid, now: int, handled: set[st
         raise Refused(f"size must be between {rule.min_size:g} and {rule.max_size:g} m")
     if cmd.kind == "move" and not grid.disc(cmd.place, 0.0)[grid.land].any():
         raise Refused("there is no land there")
-    share = grid.share(cmd.place, cmd.size) * grid.land
+    share = painted(grid, {"shape": "brush", "points": cmd.path, "radius": cmd.size}) if cmd.path else grid.share(cmd.place, cmd.size)
+    share = share * grid.land
     ha = float(share.sum()) * grid.cell_ha
     if cmd.kind != "move" and ha <= 0:
         raise Refused("there is no land there")
     km = math.hypot(x - account.place[0], y - account.place[1]) / 1000
     cost = rule.per_ha * ha + rule.per_km * km
-    if cost > account.balance(now):
+    if not account.free and cost > account.balance(now):
         raise Refused(f"needs {cost:.0f} work and {account.name} has {account.balance(now):.0f}")
     return share, ha, cost

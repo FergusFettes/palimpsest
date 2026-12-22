@@ -11,7 +11,7 @@ import time
 import zlib
 from pathlib import Path
 
-from .build import build, settle, title
+from .build import build, load, settle, title
 from .commands import RULES, WORK_MAX, Command, Experiment, Paint
 from .parts import YEAR
 
@@ -33,14 +33,20 @@ def _named(name: str):
 class Live:
     kind = "live"
 
-    def __init__(self, settings: dict):
+    def __init__(self, settings: dict, world=None, packets=()):
         self.settings = settle(settings)
-        self.world = build(self.settings)
+        self.world = world or build(self.settings)
         self.trees = next(p for p in self.world.parts if hasattr(p, "pixels"))
         self.trees.filming = True
         self.lock = threading.Lock()
-        self.packets, self.used = [], time.monotonic()
+        self.packets, self.used = list(packets), time.monotonic()
         self._still("start")
+
+    @classmethod
+    def resume(cls, path: Path) -> Live:
+        """Carry on from a saved run. The saved one stays as it is."""
+        w, old = load(path), Recorded(path)
+        return cls({k: v for k, v in w.settings.items() if k != "versions"}, w, [old.packet(i) for i in range(len(old.spans) - 1)])
 
     def head(self) -> tuple[dict, list]:
         w, g = self.world, self.world.grid
@@ -65,7 +71,7 @@ class Live:
         w, d = self.world, self.trees.detail()
         layers = list(frames[0][1])
         head = dict(times=[t for t, _ in frames], layers=layers, why=why, mean=d["mean"], stats=d["stats"], ms=round(ms),
-                    actors=[dict(name=a.name, place=a.place, work=round(a.balance(w.t)), policy=a.policy) for a in w.accounts.values()])
+                    actors=[dict(name=a.name, place=a.place, work=round(a.balance(w.t)), policy=a.policy, free=a.free) for a in w.accounts.values()])
         self.packets.append(pack(head, [f[k] for k in layers for _, f in frames] + [d["total"], d["share"]]))
 
     def _still(self, why: str):
@@ -92,6 +98,7 @@ class Live:
             if what == "join":
                 name = next(n for i in range(1, 10**6) if (n := f"player {i}") not in w.accounts)
                 w.join(name)
+                w.set_free(name, True)
                 self._still(what)
                 return {"name": name, "packet": len(self.packets) - 1}
             if what == "policy":
@@ -99,7 +106,9 @@ class Live:
                 w.join(name, policy="clearer", sight=1500.0 if w.grid.cell_m < 500 else 3000.0)
                 r = {"ok": True, "name": name}
             elif what == "command":
-                r = w.submit(Command(q["actor"], w.t, q["kind"], q["place"], q.get("size", 0.0), q.get("what", "")))
+                r = w.submit(Command(q["actor"], w.t, q["kind"], q["place"], q.get("size", 0.0), q.get("what", ""), q.get("path", ())))
+            elif what == "free":
+                r = w.set_free(q["actor"], bool(q["free"])) | {"ok": True}
             elif what == "experiment":
                 r = w.experiment(Experiment(w.t, q["part"], q["knob"], float(q["value"])))
                 r = r | {"notes": [n for p in w.parts for n in p.notes()]}

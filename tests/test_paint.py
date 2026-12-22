@@ -119,3 +119,22 @@ def test_what_cannot_be_painted_is_refused():
     for q in bad:
         with pytest.raises(ValueError):
             stroke(**q)
+
+
+def test_a_stroke_clears_once_and_free_work_is_in_the_log(tmp_path):
+    w = build(ISLAND)
+    w.join("ann")
+    w.paint(stroke())
+    path = [[2000.0, 3840.0], [5600.0, 3840.0]]
+    e = w.submit(Command("ann", w.t, "clear", (2000.0, 3840.0), 1000.0, path=path))
+    assert not e["ok"] and "needs" in e["reason"]
+    w.set_free("ann", True)
+    e = w.submit(Command("ann", w.t, "clear", (2000.0, 3840.0), 1000.0, path=path))
+    assert e["ok"] and e["area_ha"] == pytest.approx((3600 * 2000 + np.pi * 1000**2) / 1e4, rel=0.02) and w.accounts["ann"].balance(w.t) == 1000
+    assert w.board.now("cover")[16, 10:22].max() == 0 and w.board.now("cover")[8, 16] > 0.2
+    w.advance(5 * YEAR)
+    w.set_free("ann", False)
+    assert w.accounts["ann"].balance(w.t) == 1000 and not w.submit(Command("ann", w.t, "clear", (3840.0, 3840.0), 3000.0))["ok"]
+    w.save(tmp_path / "f")
+    assert replay(tmp_path / "f")[1] and load(tmp_path / "f").digest() == w.digest()
+    assert "path" not in w.submit(Command("ann", w.t, "clear", (3840.0, 3840.0), 100.0))

@@ -54,10 +54,10 @@ class Hub:
             q = kept | {k: v for k, v in q.items() if k in may}
         if path == "/new":
             return js({"id": self.add(Live(q))})
-        if path == "/play":
+        if path in ("/play", "/resume"):
             if q.get("name") not in [r["name"] for r in runs(self.root)]:
                 raise ValueError("no such run")
-            return js({"id": self.add(Recorded(self.root / q["name"]))})
+            return js({"id": self.add((Recorded if path == "/play" else Live.resume)(self.root / q["name"]))})
         _, w, key, what = path.split("/")
         if w != "w" or key not in self.open:
             raise LookupError("this world is closed; start a new one")

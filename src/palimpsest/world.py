@@ -134,6 +134,16 @@ class World:
         self._record(self.log, {"type": "join", "name": name, "place": list(acc.place), "policy": policy, "sight": sight, "settings": settings})
         return acc
 
+    def set_free(self, name: str, free: bool) -> dict:
+        """Lift or bring back the limit on an actor's work."""
+        acc = self.accounts[name]
+        if not free:
+            acc.paid_to = self.t if acc.free else acc.paid_to
+        elif not acc.free:
+            acc.work, acc.paid_to = acc.balance(self.t), self.t
+        acc.free = bool(free)
+        return self._record(self.log, {"type": "free", "name": name, "free": acc.free})
+
     def submit(self, cmd: Command) -> dict:
         """Send a command. One for a later month waits, and is judged when that month comes."""
         if cmd.time > self.t:
@@ -237,7 +247,7 @@ class World:
     def digest(self) -> str:
         """One hash over everything that decides the future."""
         h = hashlib.sha256()
-        h.update(json.dumps([self.t, self.covered, [asdict(a) for a in self.accounts.values()],
+        h.update(json.dumps([self.t, self.covered, [{k: v for k, v in asdict(a).items() if k != "free" or v} for a in self.accounts.values()],
                              [c.as_dict() for c in self.waiting]], sort_keys=True).encode())
         for p in self.parts:
             for k, v in sorted(p.state().items()):
@@ -295,12 +305,14 @@ class World:
                 self.accounts[e["name"]].policy = e["policy"]
                 self.log[-1]["policy"] = e["policy"]
                 continue
-            if e["type"] == "paint":
+            if e["type"] == "free":
+                new = self.set_free(e["name"], e["free"])
+            elif e["type"] == "paint":
                 new = self.paint(Paint.from_dict(e))
             elif e["type"] == "experiment":
                 new = self.experiment(Experiment(e["time"], e["part"], e["knob"], e["value"]))
             else:
-                new = self._carry_out(Command(*(e[k] for k in ("actor", "time", "kind", "place", "size", "what"))))
+                new = self._carry_out(Command(*(e[k] for k in ("actor", "time", "kind", "place", "size", "what")), e.get("path", ())))
             if new != e:
                 raise ValueError(f"replay parted from the record at entry {e['seq']}: {new} against {e}")
         self.advance(until)

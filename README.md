@@ -28,19 +28,23 @@ to live, and planting stops at 10,000 stems a hectare. What is painted at year 0
 
 **Map.** Layers for forest, water, climate and ground, each with its unit and whether it is measured, derived, assumed or
 invented. Climate layers show the year or one month. Missing geology is hatched, although the trees get a neutral value there. Click a
-species to map it alone. Space plays, 1 to 4 choose a tool, `[` and `]` set its radius, the wheel zooms, 0 shows the whole square.
+species to map it alone. Space plays, 1 to 4 choose a tool, `[` and `]` or the slider set the brush. Dragging moves the map when inspecting and works the brush otherwise (Shift moves the map). A brush larger than a cell
+makes *Inspect* average what is inside it; the wheel zooms, 0 shows the whole square.
 Rivers, names and the land outside the square are pictures: the model never reads them. Rivers and names come from the Ordnance Survey
 files in `wold/data/raw/`, and are left out if those are absent.
 
 **Precision.** 64-bit by default. 32-bit is up to 1.9 times faster and for viewing only: it is written in the run's settings
 and a scientific run refuses it.
 
-**Tabs.** Each tab starts its own world. To share one, open its link or join it from the list. The server keeps the
+**Tabs.** A saved run can be played back or carried on. Each tab starts its own world. To share one, open its link or join it from the list. The server keeps the
 eight worlds used last. *Save run* writes to `runs/<name>/`: settings, versions, log, final state, and the pictures.
 
 **What is not real.** The page lists it under "What this rests on", behind the ⓘ button. Work costs are
 invented numbers for play: clearing costs 1 a hectare, planting 2, walking 1 a kilometre. An actor starts with 1000,
-gains 100 a year and can hold 2000.
+gains 100 a year and can hold 2000. A player on the page has no limit until they tick *Limit my work*; scripted actors always do.
+
+**Bare squares.** weald clears each stand once in 300 years on average, all at once, for storms and fire. A stand here is one habitat in one cell, so at 100 m a hole is
+up to a hectare with straight sides. The page blends dots across cell edges; *Show cells* turns that off.
 
 | File | Holds |
 |---|---|

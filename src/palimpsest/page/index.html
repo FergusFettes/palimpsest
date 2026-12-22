@@ -8,7 +8,7 @@
 <button class="tab" data-tab="trees" aria-pressed="true" title="Trees"><svg class="i"><use href="#s-tree"/></svg></button><button class="tab" data-tab="folk" aria-pressed="false" title="People"><svg class="i"><use href="#s-folk"/></svg></button></header>
 <div id="trees"><div id="facts"></div><table><thead><tr><th>Species</th><th class="trend">Trend</th><th>m²/ha</th><th>Share</th></tr></thead><tbody id="rows"></tbody></table><div class="none" id="bare" hidden>No trees yet.</div>
 <div id="past"><canvas id="hist" aria-label="Share of each species over time"></canvas><div id="histcap"><small id="h0"></small><small id="h1"></small></div></div></div>
-<div id="folk" hidden><div id="people"></div><p id="price"></p><div style="padding:0 10px 10px"><button class="b sm" id="bot">Add a scripted clearer</button></div></div>
+<div id="folk" hidden><div id="people"></div><p id="price"></p><label id="limit"><input type="checkbox" id="capped">Limit my work</label><div style="padding:0 10px 10px"><button class="b sm" id="bot">Add a scripted clearer</button></div></div>
 </section>
 
 <section id="paint" class="p" aria-label="Paint trees" hidden>
@@ -26,7 +26,6 @@
 <details id="plim"><summary>Only on some ground<small id="limsum"></small></summary><div class="lim"><span>Height, m</span><input class="txt" id="h0i" type="number" aria-label="Lowest height"><span>to</span><input class="txt" id="h1i" type="number" aria-label="Highest height"><span>Slope, °</span><input class="txt" id="s0i" type="number" min="0" max="90" aria-label="Least slope"><span>to</span><input class="txt" id="s1i" type="number" min="0" max="90" aria-label="Greatest slope"></div><div id="habs"></div></details>
 <div class="ph"><b>Where</b></div>
 <div class="seg" id="pshape" role="group" aria-label="Shape"><button data-v="brush" aria-pressed="true">Brush</button><button data-v="outline" aria-pressed="false">Outline</button><button data-v="all" aria-pressed="false">Whole area</button></div>
-<div class="sl" id="pbrush"><input type="range" id="pradius" min="0" max="100" value="45" aria-label="Brush radius"><output id="pro"></output></div>
 <small id="phow"></small><button class="b go" id="pall" hidden>Plant the whole area</button>
 </div>
 <footer><button class="b sm" id="pundo" disabled title="Take back the last painting (Z)">Undo</button><button class="b sm" id="pstart" disabled>Keep as a starting forest</button></footer>
@@ -40,7 +39,7 @@
 <section id="clim" class="p pop" hidden><h3>Change the climate</h3><div id="knobs"></div></section>
 <section id="key" class="p" aria-label="Key"><header><h3 id="kname"></h3><span class="st" id="kst"></span></header><div id="bar"><u hidden></u></div><div id="ends"><small></small><small></small><small></small></div><div id="swatches"></div><div id="months"></div><p id="ktext"></p></section>
 <section id="dock" class="p" aria-label="Act on the land">
-<div id="play-live"><div id="work"><b>Work</b><div id="purse"><i></i><u></u></div><span class="num" id="left"></span></div><div id="acts"></div><div id="brush" hidden><select id="what" aria-label="Species to plant"></select><input id="radius" type="range" min="10" max="2000" step="10" value="300" aria-label="Radius"><output id="ro"></output></div></div>
+<div id="play-live"><div id="work"><b>Work</b><div id="purse"><i></i><u></u></div><span class="num" id="left"></span></div><div id="acts"></div><div id="brush"><select id="what" aria-label="Species to plant"></select><b>Brush</b><input id="radius" type="range" min="0" max="100" step="0.5" aria-label="Brush radius"><output id="ro"></output></div></div>
 <div id="tape" hidden><b>Recorded</b><input id="seek" type="range" min="0" value="0" aria-label="Position in the run"><span class="num" id="recat"></span></div></section>
 <div id="scale" class="p"><span class="num" id="where"></span><div><small id="sl"></small><i id="sb"></i></div></div>
 <div id="say" class="p" role="status" hidden></div><div id="tip" class="p" hidden></div>

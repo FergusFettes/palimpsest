@@ -6,9 +6,10 @@ in vec2 a;void main(){gl_Position=vec4(a,0,1);}`;
 const FRAG = `#version 300 es
 precision highp float;precision highp int;
 out vec4 o;
-uniform vec2 uC,uRes,uSize,uCtx;uniform float uS,uCell,uEx,uStep,uRelief;uniform int uMode,uSmooth,uHas;
-uniform sampler2D uElev,uLand,uCE,uCL,uCol,uTree,uCover;
+uniform vec2 uC,uRes,uSize,uCtx;uniform float uFc,uFt,uS,uCell,uEx,uStep,uRelief;uniform int uMode,uSmooth,uHas;
+uniform sampler2D uElev,uLand,uCE,uCL,uCol,uTree,uCover,uTree0,uCover0;
 const vec3 L=normalize(vec3(-.55,-.6,.62));
+vec2 cov(vec2 q){return mix(texture(uCover0,q).rg,texture(uCover,q).rg,uFc);}
 float h1(vec2 p){p=fract(p*vec2(.1031,.1137));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x*7.13);}
 vec4 w(float t){float a=1.-t;return vec4(a*a*a,3.*t*t*t-6.*t*t+4.,3.*a*a*a-6.*a*a+4.,t*t*t)/6.;}
 vec4 dw(float t){float a=1.-t;return vec4(-a*a,3.*t*t-4.*t,-3.*a*a+4.*a,t*t)/2.;}
@@ -26,12 +27,12 @@ void main(){
  vec3 c=ground(E.x);bool data=inn&&uMode==1;
  if(inn&&uMode==0){
   float s=max(8.,exp2(floor(log2(10./uS*(uRes.x>2200.?1.6:1.)))));vec2 id=floor(p/s);float best=-1.;
-  c=mix(c,vec3(.33,.40,.25),.55*texture(uCover,p/uSize).r);
+  c=mix(c,vec3(.33,.40,.25),.55*cov(p/uSize).r);
   for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){vec2 u=id+vec2(i,j);float a=h1(u),b=h1(u+71.7),d=h1(u+13.1);vec2 q=(u+.5+.42*(vec2(a,b)*2.-1.))*s;
    if(any(lessThan(q,vec2(0)))||any(greaterThan(q,uSize)))continue;
-   vec2 cv=texture(uCover,q/uSize).rg;if(cv.r<.003||d>cv.r*1.02)continue;
+   vec2 cv=cov(q/uSize);if(cv.r<.003||d>cv.r*1.02)continue;
    float r=s*(.40+.30*cv.g+.12*b);vec2 v=(p-q)/r;float l=dot(v,v);if(l>1.||a<best)continue;best=a;
-   ivec2 cl=min(ivec2(q/uCell),textureSize(uTree,0)/4-1);vec3 t=texelFetch(uTree,cl*4+ivec2(vec2(h1(u+5.3),h1(u+29.9))*3.999),0).rgb;c=t*(.84+.13*b)*(1.-.17*dot(v,vec2(.62,.68))-.26*l*l);}
+   vec2 J=uSmooth==1?vec2(h1(u+3.7)+h1(u+41.3),h1(u+17.9)+h1(u+53.1))-1.:vec2(0);ivec2 cl=clamp(ivec2(floor(q/uCell+.8*J)),ivec2(0),textureSize(uTree,0)/4-1),tx=cl*4+ivec2(vec2(h1(u+5.3),h1(u+29.9))*3.999);vec3 t=mix(texelFetch(uTree0,tx,0).rgb,texelFetch(uTree,tx,0).rgb,uFt);c=t*(.84+.13*b)*(1.-.17*dot(v,vec2(.62,.68))-.26*l*l);}
  }
  if(data){vec4 v=texture(uCol,p/uSize);
   if(v.a<.5){float t=mod(f.x+f.y,9.);c=mix(vec3(.86,.86,.83),vec3(.62,.62,.60),step(t,1.6));}else c=v.rgb/v.a;}
@@ -59,10 +60,10 @@ class Atlas {
     g.bindBuffer(g.ARRAY_BUFFER, g.createBuffer()); g.bufferData(g.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), g.STATIC_DRAW);
     const a = g.getAttribLocation(pr, "a"); g.enableVertexAttribArray(a); g.vertexAttribPointer(a, 2, g.FLOAT, false, 0, 0);
     g.pixelStorei(g.UNPACK_ALIGNMENT, 1);
-    this.tex = {}; ["uElev", "uLand", "uCE", "uCL", "uCol", "uTree", "uCover"].forEach((n, i) => { this.tex[n] = [i, g.createTexture()]; g.uniform1i(g.getUniformLocation(pr, n), i); });
+    this.tex = {}; ["uElev", "uLand", "uCE", "uCL", "uCol", "uTree", "uCover", "uTree0", "uCover0"].forEach((n, i) => { this.tex[n] = [i, g.createTexture()]; g.uniform1i(g.getUniformLocation(pr, n), i); });
     this.u = n => g.getUniformLocation(pr, n);
     this.cam = {x: 0, y: 0, s: 1}; this.show = {rivers: true, names: true, contours: true, relief: true, cells: false};
-    this.mode = 0; this.marks = () => {};
+    this.mode = 0; this.fade = {uCover: 1, uTree: 1}; this.marks = () => {};
   }
   put(n, w, h, kind, data, smooth) {
     const g = this.g, [i, t] = this.tex[n], F = {f: [g.R32F, g.RED, g.FLOAT], r: [g.R8, g.RED, g.UNSIGNED_BYTE], rg: [g.RG8, g.RG, g.UNSIGNED_BYTE], c: [g.RGBA8, g.RGBA, g.UNSIGNED_BYTE]}[kind];
@@ -70,6 +71,9 @@ class Atlas {
     g.texImage2D(g.TEXTURE_2D, 0, F[0], w, h, 0, F[1], F[2], data);
     const q = smooth ? g.LINEAR : g.NEAREST;
     for (const [k, v] of [[g.TEXTURE_MIN_FILTER, q], [g.TEXTURE_MAG_FILTER, q], [g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE], [g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE]]) g.texParameteri(g.TEXTURE_2D, k, v);
+  }
+  next(n, ...a) { // a new picture that the old one fades into: move `fade[n]` from 0 to 1
+    const g = this.g, now = this.tex[n], old = this.tex[n + "0"]; [now[1], old[1]] = [old[1], now[1]]; g.activeTexture(g.TEXTURE0 + old[0]); g.bindTexture(g.TEXTURE_2D, old[1]); this.put(n, ...a); this.fade[n] = 0;
   }
   world({nx, ny, cell, elev, land, around, rivers, names, origin}) {
     Object.assign(this, {nx, ny, cell, W: nx * cell, H: ny * cell, elev, around, origin, names: names || []});
@@ -101,7 +105,7 @@ class Atlas {
     const {r, w, h} = this.size(), g = this.g, u = this.u, c = this.cam;
     g.viewport(0, 0, this.el.width, this.el.height);
     g.uniform2f(u("uC"), c.x, c.y); g.uniform2f(u("uRes"), this.el.width, this.el.height); g.uniform2f(u("uSize"), this.W, this.H); g.uniform1f(u("uS"), c.s * r); g.uniform1f(u("uCell"), this.cell);
-    g.uniform1f(u("uEx"), this.ex); g.uniform1f(u("uRelief"), this.show.relief ? 1 : 0); g.uniform1i(u("uMode"), this.mode); g.uniform1i(u("uSmooth"), this.show.cells ? 0 : 1); g.uniform1i(u("uHas"), this.around ? 1 : 0);
+    g.uniform1f(u("uFc"), this.fade.uCover); g.uniform1f(u("uFt"), this.fade.uTree); g.uniform1f(u("uEx"), this.ex); g.uniform1f(u("uRelief"), this.show.relief ? 1 : 0); g.uniform1i(u("uMode"), this.mode); g.uniform1i(u("uSmooth"), this.show.cells ? 0 : 1); g.uniform1i(u("uHas"), this.around ? 1 : 0);
     g.uniform2f(u("uCtx"), this.around ? this.around.x : 0, this.around ? this.around.y : 0);
     const st = [5, 10, 25, 50, 100, 250].find(v => v * this.ex * c.s > 1.3 * Math.sqrt(this.ex)) || 250; this.step = st; g.uniform1f(u("uStep"), this.show.contours ? st : 0);
     g.drawArrays(g.TRIANGLES, 0, 3);
