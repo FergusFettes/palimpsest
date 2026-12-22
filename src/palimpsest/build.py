@@ -10,12 +10,16 @@ import subprocess
 from importlib.metadata import distribution, version
 from pathlib import Path
 
+from .commands import Paint
 from .world import World, read_run
 
 SIZES = {"island": {32: "32 × 32, 240 m", 64: "64 × 64, 120 m", 128: "128 × 128, 60 m"},
          "britain": {10: "10 km, 10 × 10 cells", 40: "40 km, 40 × 40 cells"},
          **{k: {c: f"{name}, 10 km, {c} m cells" for c in (250, 100)} for k, name in (("humber_fine", "Humber"), ("lakes_fine", "Lake District"))}}
-DEFAULTS = {"world": "island", "size": 64, "square": "", "model": "light", "precision": "float64", "seed": 1, "scientific": False, "exchange_years": 5, "climate": {}}
+CELLS = (100, 250, 1000)  # metres, for a place anyone picks
+MOST_CELLS, LEAST_SIDE = 40_000, 10
+SIZES["place"] = {c: f"{c} m cells" for c in CELLS}
+DEFAULTS = {"world": "island", "size": 64, "square": "", "box": [], "name": "", "start": [], "model": "light", "precision": "float64", "seed": 1, "scientific": False, "exchange_years": 5, "climate": {}}
 
 
 def _git(*args) -> str | None:
@@ -63,8 +67,14 @@ def settle(given: dict) -> dict:
         s["square"] = str(s["square"] or "SE82").replace(" ", "").upper()
     elif s["square"]:
         raise ValueError("only britain has grid squares")
+    s["name"] = " ".join(str(s["name"]).split())[:60]
+    if (s["world"] == "place") != bool(s["box"]):
+        raise ValueError("a place needs a box, and only a place has one")
     if s["world"] not in SIZES or s["size"] not in SIZES[s["world"]] or s["model"] not in ("light", "full"):
         raise ValueError("unknown world, size or model")
+    if s["world"] == "place":
+        s["box"] = _box(s["box"], s["size"])
+    s["start"] = [Paint.from_dict(p | {"time": 0}).as_dict() for p in s["start"]]
     if s["precision"] not in ("float64", "float32"):
         raise ValueError("precision must be float64 or float32")
     if s["scientific"] and s["precision"] != "float64":
@@ -74,13 +84,38 @@ def settle(given: dict) -> dict:
     return s
 
 
+def _box(box, cell) -> list[int]:
+    if not isinstance(box, (list, tuple)) or len(box) != 4 or any(isinstance(v, bool) or not isinstance(v, (int, float)) or v % cell for v in box):
+        raise ValueError(f"a box is west, south, east, north in metres on the British grid, in steps of {cell}")
+    x0, y0, x1, y1 = box = [int(v) for v in box]
+    ny, nx = (y1 - y0) // cell, (x1 - x0) // cell
+    if min(nx, ny) < LEAST_SIDE:
+        raise ValueError(f"that box is too small: each side needs {LEAST_SIDE} cells, {LEAST_SIDE * cell / 1000:g} km")
+    if nx * ny > MOST_CELLS:
+        raise ValueError(f"that box has {nx * ny:,} cells and the most is {MOST_CELLS:,}; make it smaller or use larger cells")
+    return box
+
+
+def title(s: dict) -> str:
+    if s["world"] != "place":
+        return f'{s.get("square", "")} {SIZES[s["world"]][s["size"]]}'.strip()
+    w, h = ((s["box"][i + 2] - s["box"][i]) / 1000 for i in (0, 1))
+    return f'{s["name"] or "Somewhere in Britain"}, {w:g} × {h:g} km, {s["size"]} m cells'
+
+
 def build(given: dict | None = None) -> World:
-    from .models.ground import Island, WoldGround
+    from .models.cuts import ground as cut_ground
+    from .models.ground import STORE, Island, WoldGround, land_in
     from .models.trees import Trees
 
     s = settle(given or {})
     if s["world"] == "island":
         ground = Island(s["size"], s["seed"], mosaic=s["model"] == "full")
+    elif s["world"] == "place":
+        if not land_in(s["box"]):
+            raise ValueError("there is no land there that the Ordnance Survey maps")
+        root = STORE if s["size"] == 1000 else cut_ground(s["box"], s["size"], VERSIONS["wold"])
+        ground = WoldGround(root, tuple(s["box"]), title(s))
     else:
         ground = WoldGround.square(s["square"], s["size"]) if s["world"] == "britain" else WoldGround.fine(s["world"], s["size"])
     knobs = {k["key"]: k for k in ground.knobs}
@@ -89,7 +124,10 @@ def build(given: dict | None = None) -> World:
             raise ValueError(f"climate {k}={v} is not allowed here")
         ground.turn(k, float(v))
     trees = Trees(ground.classes, s["model"], int(s["exchange_years"]), s["precision"])
-    return World(ground.grid, [ground, trees], s["seed"], s["scientific"], s | {"versions": VERSIONS | ({"ground_store": ground.store} if s["world"] != "island" else {})})
+    w = World(ground.grid, [ground, trees], s["seed"], s["scientific"], s | {"versions": VERSIONS | ({"ground_store": ground.store} if s["world"] != "island" else {})})
+    for p in s["start"]:
+        w.paint(Paint.from_dict(p), record=False)
+    return w
 
 
 def load(path) -> World:

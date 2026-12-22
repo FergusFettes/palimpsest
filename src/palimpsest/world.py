@@ -20,8 +20,8 @@ from pathlib import Path
 import numpy as np
 
 from .actors import POLICIES, view_of
-from .commands import Account, Command, Experiment, Refused, judge
-from .parts import Board, Fields, Grid, Process
+from .commands import Account, Command, Experiment, Paint, Refused, judge
+from .parts import Board, Fields, Grid, Process, painted
 
 
 class World:
@@ -36,6 +36,7 @@ class World:
         self.waiting: list[Command] = []
         self.log: list[dict] = []
         self.experiments: list[dict] = []
+        self._undo: list[tuple] = []
         self._check()
         self.covered = {p.name: 0 for p in self.parts}
         for p in self.parts:
@@ -177,6 +178,60 @@ class World:
         self._post(part, part.publish())
         return self._record(self.experiments, out | {"ok": True})
 
+    MOST_UNDO = 10
+
+    def paint(self, p: Paint, record: bool = True) -> dict:
+        """Set down or take away trees by hand, now. Not a command: it is free and belongs to nobody.
+        `record` is False only for a starting forest, which the settings already hold."""
+        out = {"type": "paint"} | p.as_dict() | {"time": self.t}
+        try:
+            if self.scientific and record:
+                raise Refused("this run is marked scientific")
+            parts = [q for q in self.parts if q.paints]
+            if not parts:
+                raise Refused("nothing here can be painted")
+            share = painted(self.grid, p.area) * self.grid.land
+            for q in self.parts:
+                if (mask := q.within(p.where)) is not None:
+                    share = share * mask
+            if not share.any():
+                raise Refused("no ground fits that area and those limits")
+            covered = dict(self.covered)
+            self._catch_up()
+            before = [(q, _squeeze(q.state())) for q in parts] if record and covered == self.covered else None
+            did = {}
+            for q in parts:
+                did |= q.paint(share, p.where, p.how)
+                self._post(q, q.publish())
+        except Refused as e:
+            return self._record(self.experiments, out | {"ok": False, "reason": str(e)}) if record else _fail(e)
+        if not record:
+            return out | {"ok": True}
+        e = self._record(self.experiments, out | {"ok": True, "did": did})
+        self._undo = [*(u for u in self._undo if u[0] == self.t), (self.t, e["seq"], before)][-self.MOST_UNDO:] if before else []
+        return e
+
+    def can_undo(self) -> int:
+        """How many of the last things done were paintings that can still be taken back."""
+        n = 0
+        for t, seq, _ in reversed(self._undo):
+            if t != self.t or seq != self.seq - 1 - n:
+                break
+            n += 1
+        return n
+
+    def undo(self) -> dict:
+        """Take back the last painting, if nothing has happened since. It leaves no trace in the log."""
+        if not self.can_undo():
+            raise ValueError("there is nothing to undo: time has passed or something else was done since")
+        _, seq, before = self._undo.pop()
+        for q, state in before:
+            q.load(_unsqueeze(state))
+            self._post(q, q.publish())
+        self.experiments.pop()
+        self.seq = seq
+        return {"ok": True, "left": self.can_undo()}
+
     # ---- keeping ---------------------------------------------------------------------------------
 
     def digest(self) -> str:
@@ -240,7 +295,9 @@ class World:
                 self.accounts[e["name"]].policy = e["policy"]
                 self.log[-1]["policy"] = e["policy"]
                 continue
-            if e["type"] == "experiment":
+            if e["type"] == "paint":
+                new = self.paint(Paint.from_dict(e))
+            elif e["type"] == "experiment":
                 new = self.experiment(Experiment(e["time"], e["part"], e["knob"], e["value"]))
             else:
                 new = self._carry_out(Command(*(e[k] for k in ("actor", "time", "kind", "place", "size", "what"))))
@@ -248,6 +305,31 @@ class World:
                 raise ValueError(f"replay parted from the record at entry {e['seq']}: {new} against {e}")
         self.advance(until)
         return self
+
+
+def _fail(e):
+    raise ValueError(f"the starting forest does not fit this world: {e}") from e
+
+
+def _squeeze(state: Fields) -> dict:
+    """A copy that is small when most numbers are 0, as stems by height class are."""
+    out = {}
+    for k, v in state.items():
+        v = np.asarray(v)
+        at = np.flatnonzero(v) if v.size > 1000 else None
+        out[k] = (v.dtype, v.shape, at, v.ravel()[at]) if at is not None and at.size < v.size / 3 else v.copy()
+    return out
+
+
+def _unsqueeze(small: dict) -> Fields:
+    out = {}
+    for k, v in small.items():
+        if isinstance(v, tuple):
+            full = np.zeros(int(np.prod(v[1])), v[0])
+            full[v[2]] = v[3]
+            v = full.reshape(v[1])
+        out[k] = v
+    return out
 
 
 def _feed(h, name, v):

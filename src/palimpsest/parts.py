@@ -60,6 +60,35 @@ class Grid:
         return np.clip(tall.mean(-1) * w / c**2, 0.0, 1.0)
 
 
+def painted(grid: Grid, area: dict, sub: int = 8) -> np.ndarray:
+    """Share of each cell inside a painted area, from sub × sub points a cell."""
+    if area["shape"] == "all":
+        return np.ones(grid.shape)
+    pts, c, r = np.array(area["points"], float), grid.cell_m, area.get("radius", 0.0)
+    step = c / sub
+    hit = np.zeros((grid.ny * sub, grid.nx * sub), bool)
+
+    def window(lo, hi):
+        """Sample rows and columns that a box in metres can touch, with their positions."""
+        (i0, j0), (i1, j1) = (np.clip(np.floor(v / step).astype(int) + k, 0, [grid.nx * sub, grid.ny * sub]) for v, k in ((lo, 0), (hi, 1)))
+        return (slice(j0, j1), slice(i0, i1)), (np.arange(i0, i1) + 0.5) * step, (np.arange(j0, j1)[:, None] + 0.5) * step
+
+    if area["shape"] == "brush":
+        for a, b in zip(pts, pts[1:] if len(pts) > 1 else pts, strict=False):
+            at, x, y = window(np.minimum(a, b) - r, np.maximum(a, b) + r)
+            d = b - a
+            t = np.clip(((x - a[0]) * d[0] + (y - a[1]) * d[1]) / max(d @ d, 1e-9), 0, 1)
+            hit[at] |= (x - a[0] - t * d[0]) ** 2 + (y - a[1] - t * d[1]) ** 2 <= r * r
+    else:
+        at, x, y = window(pts.min(0), pts.max(0))
+        inside = np.zeros((y.shape[0], x.shape[0]), bool)
+        for (ax, ay), (bx, by) in zip(pts, np.roll(pts, -1, 0), strict=True):
+            if ay != by:
+                inside ^= ((ay > y) != (by > y)) & (x < (bx - ax) * (y - ay) / (by - ay) + ax)
+        hit[at] = inside
+    return hit.reshape(grid.ny, sub, grid.nx, sub).mean((1, 3))
+
+
 class Process:
     """Acts everywhere at each of its steps, and meets the other parts only through fields.
 
@@ -94,6 +123,16 @@ class Process:
     def effect(self, kind: str, share: np.ndarray, what: str) -> tuple[float, dict]:
         """Carry out an accepted command on a share (0 to 1) of each cell. Returns how much of it was done (0 to 1,
         which scales the price) and what it did, as plain numbers."""
+        raise NotImplementedError
+
+    def within(self, where: dict) -> np.ndarray | None:
+        """Which cells a painted area is kept to, if this part knows the ground."""
+        return None
+
+    paints = False  # True if `paint` changes this part
+
+    def paint(self, share: np.ndarray, where: dict, how: dict) -> dict:
+        """Set down what `how` says on a share (0 to 1) of each cell. Returns what it did, as plain numbers."""
         raise NotImplementedError
 
     def turn(self, knob: str, value: float) -> None:

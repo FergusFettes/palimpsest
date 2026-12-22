@@ -23,6 +23,7 @@ def main():
             p.add_argument("--world", default="island")
             p.add_argument("--size", type=int, default=64)
             p.add_argument("--square", default="", help="grid square for britain, like SE82")
+            p.add_argument("--box", type=int, nargs=4, default=[], metavar=("WEST", "SOUTH", "EAST", "NORTH"), help="metres on the British grid, for --world place; --size is then the cell, 100, 250 or 1000")
             p.add_argument("--model", default="light")
             p.add_argument("--seed", type=int, default=1)
             p.add_argument("--years", type=int, default=200)
@@ -44,7 +45,7 @@ def main():
     elif a.do == "record":
         from .session import Live
 
-        s = Live(dict(world=a.world, size=a.size, square=a.square, model=a.model, seed=a.seed, scientific=a.scientific, precision="float32" if a.float32 else "float64"))
+        s = Live(dict(world=a.world, size=a.size, square=a.square, box=a.box, model=a.model, seed=a.seed, scientific=a.scientific, precision="float32" if a.float32 else "float64"))
         if a.clearer:
             s.act("policy", {})
         t = time.perf_counter()

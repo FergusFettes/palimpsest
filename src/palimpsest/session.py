@@ -11,18 +11,23 @@ import time
 import zlib
 from pathlib import Path
 
-from .build import SIZES, build, settle
-from .commands import RULES, WORK_MAX, Command, Experiment
+from .build import build, settle, title
+from .commands import RULES, WORK_MAX, Command, Experiment, Paint
 from .parts import YEAR
 
 
-GROUND = "ground.bin"
+GROUND, STARTS = "ground.bin", "starts"
 
 
 def pack(head: dict, arrays: list) -> bytes:
     h = json.dumps(head).encode()
     h += b" " * (-(len(h) + 4) % 4)
     return zlib.compress(len(h).to_bytes(4, "little") + h + b"".join(a.tobytes() for a in arrays), 1)
+
+
+def _named(name: str):
+    if not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,60}", name):
+        raise ValueError("a name is small letters, digits and dashes")
 
 
 class Live:
@@ -42,9 +47,9 @@ class Live:
         elev = w.board.now("elevation")
         kinds = {k for p in w.parts for k in p.handles}
         knobs = [k | {"part": p.name, "value": p.values[k["key"]]} for p in w.parts for k in p.knobs]
-        return dict(kind=self.kind, settings=w.settings, ny=g.ny, nx=g.nx, cell_m=g.cell_m, elev_max=float(elev.max()),
-                    size=f'{self.settings["square"]} {SIZES[self.settings["world"]][self.settings["size"]]}'.strip(), notes=[n for p in w.parts for n in p.notes()],
-                    knobs=[] if w.scientific else knobs, work_max=WORK_MAX,
+        return dict(kind=self.kind, settings={k: v for k, v in w.settings.items() if k != "start"}, ny=g.ny, nx=g.nx, cell_m=g.cell_m, elev_max=float(elev.max()),
+                    size=title(self.settings), painted=len(self.start()), notes=[n for p in w.parts for n in p.notes()],
+                    can_paint=not w.scientific and any(p.paints for p in w.parts), knobs=[] if w.scientific else knobs, work_max=WORK_MAX,
                     tools=[dict(kind=k, min=r.min_size, max=r.max_size, per_ha=r.per_ha) for k, r in RULES.items() if k in kinds],
                     **self.trees.look()), [g.land.astype("u1"), elev.clip(0, 65535).astype("<u2")]
 
@@ -98,15 +103,39 @@ class Live:
             elif what == "experiment":
                 r = w.experiment(Experiment(w.t, q["part"], q["knob"], float(q["value"])))
                 r = r | {"notes": [n for p in w.parts for n in p.notes()]}
+            elif what == "paint":
+                r = w.paint(Paint.from_dict(q | {"time": w.t}))
+                r = {k: r.get(k) for k in ("ok", "did", "reason")} | {"undo": w.can_undo(), "painted": len(self.start())}
+            elif what == "undo":
+                r = w.undo()
+                r = {"ok": True, "undo": r["left"], "painted": len(self.start())}
+            elif what == "growth":
+                return self.trees.growth()
             else:
                 raise KeyError(what)
             if r["ok"]:
                 self._still(what)
             return r | {"packet": len(self.packets) - 1, "year": w.t // YEAR}
 
+    def start(self) -> list[dict]:
+        """The forest this world began with, and what was painted before time began."""
+        return self.settings["start"] + [{k: e[k] for k in ("area", "where", "how")} for e in self.world.experiments if e["type"] == "paint" and e["ok"] and e["at"] == 0]
+
+    def save_start(self, root: Path, name: str) -> dict:
+        """Keep the starting forest: this place, and everything painted on it at year 0."""
+        _named(name)
+        with self.lock:
+            made, path = self.start(), root / STARTS / f"{name}.json"
+            if not made:
+                raise ValueError("nothing was painted at year 0")
+            if path.exists():
+                raise ValueError(f"there is already a starting forest called {name}")
+            path.parent.mkdir(exist_ok=True)
+            path.write_text(json.dumps(self.settings | {"start": made}))
+        return {"name": name}
+
     def save(self, root: Path, name: str) -> dict:
-        if not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,60}", name):
-            raise ValueError("a run's name is small letters, digits and dashes")
+        _named(name)
         if (root / name).exists():
             raise ValueError(f"there is already a run called {name}")
         ground = self.ground()
@@ -157,13 +186,27 @@ class Recorded:
     def act(self, what, q):
         raise ValueError("a recorded run cannot be changed")
 
-    save = act
+    save = save_start = act
 
 
 def runs(root: Path) -> list[dict]:
     out = []
     for p in sorted(root.glob("[a-z0-9]*/frames.bin")):
         m = json.loads((p.parent / "run.json").read_text())
-        out.append(dict(name=p.parent.name, years=m["t"] // YEAR, world=m["settings"]["world"], square=m["settings"].get("square", ""), model=m["settings"]["model"], precision=m["settings"].get("precision", "float64"),
+        out.append(dict(name=p.parent.name, years=m["t"] // YEAR, world=m["settings"]["world"], square=m["settings"].get("square", ""), place=m["settings"].get("name", ""), model=m["settings"]["model"], precision=m["settings"].get("precision", "float64"),
                         weald=m["settings"]["versions"]["weald"][:7]))
     return out
+
+
+def starts(root: Path) -> list[dict]:
+    out = []
+    for p in sorted((root / STARTS).glob("*.json")):
+        s = json.loads(p.read_text())
+        out.append(dict(name=p.stem, title=title(s), strokes=len(s["start"])))
+    return out
+
+
+def start_settings(root: Path, name: str) -> dict:
+    if name not in [s["name"] for s in starts(root)]:
+        raise ValueError("no such starting forest")
+    return json.loads((root / STARTS / f"{name}.json").read_text())

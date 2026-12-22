@@ -10,7 +10,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib import resources
 from pathlib import Path
 
-from .session import Live, Recorded, runs
+from .session import Live, Recorded, runs, start_settings, starts
 
 MAX_WORLDS = 8
 TYPES = {"bin": "application/octet-stream", "json": "application/json", "html": "text/html; charset=utf-8", "css": "text/css; charset=utf-8", "js": "text/javascript; charset=utf-8", "txt": "text/plain; charset=utf-8"}
@@ -35,16 +35,23 @@ class Hub:
 
         if path == "/menu":
             with self.lock:
-                live = [dict(id=k, years=s.world.t // 12, players=len(s.world.accounts), **s.settings) for k, s in self.open.items() if s.kind == "live"]
-            return js({"worlds": live, "runs": runs(self.root)})
+                live = [dict(id=k, years=s.world.t // 12, players=len(s.world.accounts), **{a: v for a, v in s.settings.items() if a != "start"}) for k, s in self.open.items() if s.kind == "live"]
+            return js({"worlds": live, "runs": runs(self.root), "starts": starts(self.root)})
         if path == "/britain":
             from .models.ground import overview
             from .session import pack
 
             if self.britain is None:
-                land = overview()
-                self.britain = pack({"ny": land.shape[0], "nx": land.shape[1]}, [(255 * land).round().astype("u1")])
+                self.britain = pack(*overview())
             return self.britain, "bin"
+        if path == "/find":
+            from .models.places import find
+
+            return js({"places": find(str(q.get("text", ""))[:80])})
+        if path == "/new" and "from" in q:
+            kept = start_settings(self.root, q["from"])
+            may = ("model", "precision") if kept["world"] == "island" else ("model", "precision", "seed")  # an island's seed is its shape
+            q = kept | {k: v for k, v in q.items() if k in may}
         if path == "/new":
             return js({"id": self.add(Live(q))})
         if path == "/play":
@@ -70,6 +77,8 @@ class Hub:
             return (b, "bin") if b is not None else js({"end": True})
         if what == "save":
             return js(s.save(self.root, str(q.get("name", ""))))
+        if what == "keep-start":
+            return js(s.save_start(self.root, str(q.get("name", ""))))
         return js(s.act(what, q))
 
 
@@ -80,7 +89,7 @@ def _with_place(s):
 
 def handler(hub: Hub, port: int):
     folder = resources.files("palimpsest") / "page"
-    pages = {"/": "index.html"} | {f"/{n}": n for n in ("index.html", "style.css", "map.js", "app.js")}
+    pages = {"/": "index.html"} | {f"/{n}": n for n in ("index.html", "style.css", "map.js", "pick.js", "app.js", "paint.js")}
     hosts = {f"127.0.0.1:{port}", f"localhost:{port}"}
 
     class H(BaseHTTPRequestHandler):
@@ -105,7 +114,7 @@ def handler(hub: Hub, port: int):
 
         def do_POST(self):
             n = int(self.headers.get("Content-Length") or 0)
-            if n > 20_000:
+            if n > 100_000:
                 self.close_connection = True
                 return self.reply(413, b"too long", "txt")
             raw = self.rfile.read(n)

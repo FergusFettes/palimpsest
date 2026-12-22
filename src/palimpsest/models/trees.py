@@ -7,6 +7,8 @@ import jax.numpy as jnp
 import numpy as np
 from weald.core.model import RAW
 from weald.ground.contract import Grid as WealdGrid
+from weald.processes import rates
+from weald.processes.registry import get
 from weald.run import recipe
 from weald.run.runner import make
 
@@ -20,6 +22,8 @@ COLOURS = {"birch": "#b9c56a", "pine": "#1f5a4c", "hazel": "#b08a45", "oak": "#6
 SPARE = ["#b48ead", "#a3be8c", "#d08770", "#88c0d0", "#ebcb8b"]
 MODELS = {"light": dict(n_bins=20), "full": dict(n_bins=40)}
 PLANTED_PER_HA = 2500.0
+MOST_STEMS_HA = 10_000.0  # young trees have small crowns: without a limit, 80% cover of seedlings is a million stems
+AGES = 8  # ages drawn from a range
 I = {k: i for i, k in enumerate(RAW)}
 
 
@@ -134,6 +138,123 @@ class Trees(Process):
             did["m² of basal area felled"] = round(float(basal - self.seen["ba"].sum()) * self.grid.cell_ha, 1)
         return done, did
 
+    # ---- painting ------------------------------------------------------------------------------------
+
+    paints = True
+
+    def vigour(self) -> np.ndarray:
+        """Growth in full light as a share of the species' best, (ny, nx, class, taxon): weald's own warmth,
+        drought and wetness factors. weald's height curve is one curve per species, run faster or slower by this."""
+        m, key = self.runner.model, tuple(id(v) for v in self.ground.now.values())
+        if getattr(self, "_vigour", (None,))[0] != key:
+            with jax.enable_x64(self.precision == "float64"):
+                f = {k: v[0] for k, v in self.runner.forcing(range(0, 1)).items()}
+                d = get("drivers", m.cfg.drivers).fn(m._env(f, self.trees, 0.0, self.runner.params), self.runner.params, m.cfg.off)
+                v = rates.combine([d["f_gdd"], d["f_drought"], d["f_wet"]], m.cfg.combine)
+                self._vigour = key, np.asarray(jnp.broadcast_to(v, (*self.trees["frac"].shape, m.T)), float)
+        return self._vigour[1]
+
+    def _curve(self):
+        """h_max and rate of each species, as plain numbers."""
+        p = self.runner.model.params0
+        return np.asarray(p["h_max"], float), np.asarray(p["r"], float)
+
+    def growth(self) -> dict:
+        """What the page needs to say how tall a species of some age would be here."""
+        w = (np.asarray(self.trees["frac"]) * [not c.treeless for c in self.classes] * self.grid.land[..., None]).ravel()
+        v = self.vigour().reshape(-1, len(self.taxa))[w > 0]
+        w, (h_max, r) = w[w > 0], self._curve()
+        q = []
+        for t in range(len(self.taxa)):
+            o = np.argsort(v[:, t])
+            c = np.cumsum(w[o])
+            q.append([round(float(v[o[np.searchsorted(c, k * c[-1])], t]), 4) for k in (0.1, 0.5, 0.9)] if len(w) else [0, 0, 0])
+        poor = (w[:, None] * (v < rates.STRESS_R)).sum(0) / max(w.sum(), 1e-9)
+        oldest = self.runner.lib.arrays(("max_age",))["max_age"]
+        return dict(h0=rates.H0, taxa=[dict(name=n, h_max=float(h_max[t]), r=float(r[t]), vigour=q[t], dies=round(float(poor[t]), 3), oldest=float(oldest[t]))
+                                       for t, n in enumerate(self.taxa)])
+
+    def paint(self, share, where, how):
+        for m in how.get("mix", []):
+            if m["what"] not in self.taxa:
+                raise Refused(f"cannot plant {m['what']!r}; choose from {', '.join(self.taxa)}")
+        names = [c.name for c in self.classes]
+        if bad := set(where.get("habitats", names)) - set(names):
+            raise Refused(f"no habitat called {', '.join(sorted(bad))} here")
+        frac = np.asarray(self.trees["frac"], float)
+        keep = np.array([not c.treeless and c.name in where.get("habitats", names) for c in self.classes])
+        share = share[..., None] * keep * (frac > 0)
+        area = frac * self.grid.cell_m**2
+        if not share.any():
+            raise Refused("no ground there can hold trees within those limits")
+        rng = np.random.default_rng([20261222, self.acts])  # not the world's seed: a kept starting forest is the same in every run
+        did = {"ha": round(float((share * area).sum() / 1e4), 2)}
+        if how["mode"] != "fill":
+            self.trees, moved = self.runner.clear(self.trees, share, seed=rng.integers(2**31), year=0)
+            self.ledger["felled"] += moved.sum((0, 1, 2), dtype=float)
+            did["stems felled"] = int(moved.sum(dtype=float))
+        if how["mode"] != "clear":
+            planted = np.zeros(len(self.taxa))
+            wanted, poor = self._wanted(share, area, how)
+            for t, stems in wanted.items():
+                stems = np.floor(stems + rng.random(stems.shape))  # whole stems, right on average
+                for k in np.flatnonzero(stems.any((0, 1, 2))):
+                    self.trees, moved = self.runner.plant(self.trees, self.taxa[t], stems[..., k], float(self.runner.model.h_bins[k]))
+                    planted[t] += moved.sum(dtype=float)
+            self.ledger["planted"] += planted
+            did["cannot live on %"] = poor
+            did["planted"] = {self.taxa[t]: int(planted[t]) for t in np.flatnonzero(planted)}
+        self.acts += 1
+        self.seen = self._see()
+        crown = self._raw_now()[..., I["ca"]].sum(-1)
+        did["cover"] = round(100 * float((np.minimum(1, crown / np.maximum(area, 1e-9)) * share * area).sum() / (share * area).sum()), 1)
+        return did
+
+    def _raw_now(self):
+        with jax.enable_x64(self.precision == "float64"):
+            return np.asarray(self._look(self.trees)[0], float)
+
+    def _wanted(self, share, area, how) -> tuple[dict, dict]:
+        """Stems to set down per cell, class and height class, by species number, and the % of the ground each species
+        is left out of because it would grow too slowly to live. A tree's height is that of its age in
+        full light on that ground; it is split between the two nearest height classes so the mean height holds."""
+        m = self.runner.model
+        bins, K, (h_max, r) = np.asarray(m.h_bins, float), m.cfg.n_bins, self._curve()
+        par = {k: np.asarray(m.params0[k], float) for k in ("ca_coef", "h_max")}
+        (unit, amount), = how["amount"].items()
+        lack = 1.0
+        if how["mode"] == "fill":
+            raw = self._raw_now()
+            have = 100 * raw[..., I["ca"]].sum(-1) if unit == "cover" else 1e4 * raw[..., I["stems"]].sum(-1)
+            lack = np.clip(1 - have / np.maximum(area, 1e-9) / amount, 0, 1)
+        total, flat = sum(x["share"] for x in how["mix"]), np.arange(area.size)
+        out: dict[int, np.ndarray] = {}
+        poor: dict[str, float] = {}
+        for row in how["mix"]:
+            if not row["share"]:
+                continue
+            t, part, (a, b) = self.taxa.index(row["what"]), row["share"] / total, row["ages"]
+            v = self.vigour()[..., t].ravel()
+            crowns = np.asarray(rates.crown_area(jnp.asarray(bins), {k: x[t] for k, x in par.items()}), float)
+            ages = [a] if a == b else a + (b - a) * (np.arange(AGES) + 0.5) / AGES
+            spread = np.zeros((area.size, K))  # share of this row's stems in each height class
+            for age in ages:
+                at = np.clip((rates.logistic_height(v * age, h_max[t], r[t]) - rates.H0) / m.dh - 0.5, 0, K - 1)
+                k = np.minimum(at.astype(int), K - 2)
+                spread[flat, k] += (k + 1 - at) / len(ages)
+                spread[flat, k + 1] += (at - k) / len(ages)
+            if unit == "cover":
+                each = np.maximum(spread @ crowns, 1e-9)  # m² of crown a stem
+                n = np.minimum(amount / 100 * part / each, MOST_STEMS_HA / 1e4 * part)
+            else:
+                n = np.full(area.size, amount / 1e4 * part)
+            lives = (v >= rates.STRESS_R).reshape(area.shape)
+            if (lost := 100 * float((share * area * ~lives).sum() / (share * area).sum())) >= 0.5:
+                poor[row["what"]] = round(lost)
+            n = (n.reshape(area.shape) * share * area * lack * lives)[..., None] * spread.reshape(*area.shape, K)
+            out[t] = out.get(t, 0.0) + n
+        return out, poor
+
     def state(self):
         return ({k: np.asarray(v) for k, v in self.trees.items()} | {f"ledger/{k}": v for k, v in self.ledger.items()}
                 | {"acts": np.int64(self.acts)})
@@ -164,7 +285,13 @@ class Trees(Process):
             ],
             "detail": dict(label="Basal area", unit="m²/ha", labels=self.taxa, colours=cols, per=0.5),
             "choices": {"plant": self.taxa},
+            "habitats": self._habitats(),
         }
+
+    def _habitats(self) -> list:
+        """Kinds of ground trees can stand on, with their share of the land."""
+        a = np.asarray(self.trees["frac"])[self.grid.land].mean(0)
+        return [dict(name=c.name, label=c.name.replace("_", " "), share=round(float(a[i]), 4)) for i, c in enumerate(self.classes) if not c.treeless and a[i] > 0]
 
     def pixels(self) -> dict:
         s, land = self.seen, self.grid.land

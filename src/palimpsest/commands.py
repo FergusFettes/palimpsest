@@ -55,6 +55,92 @@ class Experiment:
         return asdict(self)
 
 
+def _pair(v, what, lo, hi):
+    try:
+        a, b = (float(x) for x in v)
+    except (TypeError, ValueError) as e:
+        raise ValueError(f"{what} must be two numbers") from e
+    if not lo <= a <= b <= hi:
+        raise ValueError(f"{what} must run from low to high, between {lo:g} and {hi:g}")
+    return [a, b]
+
+
+def _number(v, what, lo, hi):
+    if isinstance(v, bool) or not isinstance(v, (int, float)) or not lo <= v <= hi:
+        raise ValueError(f"{what} must be between {lo:g} and {hi:g}")
+    return float(v)
+
+
+@dataclass(frozen=True)
+class Paint:
+    """Trees set down or taken away by whoever runs the world, free of cost and of the rules.
+
+    area:  {"shape": "all"} | {"shape": "brush", "points": [[x, y], ...], "radius": m} | {"shape": "outline", "points": [...]}
+    where: ground it is kept to: {"height": [m, m], "slope": [deg, deg], "habitats": [names]}, each optional
+    how:   {"mode": "replace" | "fill" | "clear", "amount": {"cover": %} | {"stems": per ha},
+            "mix": [{"what": species, "share": number, "ages": [years, years]}, ...]}"""
+
+    time: int
+    area: dict
+    where: dict
+    how: dict
+
+    MOST_POINTS = 600
+
+    @classmethod
+    def from_dict(cls, q: dict) -> Paint:
+        """Checked and in one written form, so what is logged is what was done."""
+        area, where, how = (q.get(k) or {} for k in ("area", "where", "how"))
+        if not all(isinstance(x, dict) for x in (area, where, how)):
+            raise ValueError("area, where and how must be objects")
+        shape = area.get("shape")
+        if shape not in ("all", "brush", "outline"):
+            raise ValueError("area must be all, a brush stroke or an outline")
+        a = {"shape": shape}
+        if shape != "all":
+            pts = area.get("points")
+            if not isinstance(pts, list) or not (1 if shape == "brush" else 3) <= len(pts) <= cls.MOST_POINTS:
+                raise ValueError(f"a {shape} needs {'1' if shape == 'brush' else '3'} to {cls.MOST_POINTS} points")
+            a["points"] = [[_number(v, "a point", -1e7, 1e7) for v in _two(p)] for p in pts]
+            if shape == "brush":
+                a["radius"] = _number(area.get("radius"), "the brush radius", 10, 20_000)
+        w = {}
+        if where.get("height") is not None:
+            w["height"] = _pair(where["height"], "height", -500, 5000)
+        if where.get("slope") is not None:
+            w["slope"] = _pair(where["slope"], "slope", 0, 90)
+        if where.get("habitats") is not None:
+            if not isinstance(where["habitats"], list) or not where["habitats"] or not all(isinstance(x, str) for x in where["habitats"]):
+                raise ValueError("choose at least one habitat")
+            w["habitats"] = sorted(set(where["habitats"]))
+        mode = how.get("mode", "replace")
+        if mode not in ("replace", "fill", "clear"):
+            raise ValueError("mode must be replace, fill or clear")
+        h = {"mode": mode}
+        if mode != "clear":
+            amount = how.get("amount")
+            if not isinstance(amount, dict) or len(amount) != 1 or next(iter(amount)) not in ("cover", "stems"):
+                raise ValueError("amount must be a cover in % or a number of stems per hectare")
+            k, v = next(iter(amount.items()))
+            h["amount"] = {k: _number(v, k, 1, 100 if k == "cover" else 20_000)}
+            mix = how.get("mix")
+            if not isinstance(mix, list) or not 1 <= len(mix) <= 20 or not all(isinstance(m, dict) and isinstance(m.get("what"), str) for m in mix):
+                raise ValueError("a mix needs 1 to 20 species")
+            h["mix"] = [{"what": m["what"], "share": _number(m.get("share"), "a share", 0, 1e6), "ages": _pair(m.get("ages"), "ages", 0, 1000)} for m in mix]
+            if not sum(m["share"] for m in h["mix"]) > 0:
+                raise ValueError("the shares of a mix cannot all be 0")
+        return cls(int(q["time"]), a, w, h)
+
+    def as_dict(self) -> dict:
+        return asdict(self)
+
+
+def _two(p):
+    if not isinstance(p, (list, tuple)) or len(p) != 2:
+        raise ValueError("a point is two numbers")
+    return p
+
+
 @dataclass(frozen=True)
 class Kind:
     """The rule for one kind of command. Costs are in work units; one unit clears a hectare. The numbers are

@@ -35,6 +35,17 @@ class GroundPart(Process):
         """Map layers of the ground as it stands: (what it is, numbers)."""
         raise NotImplementedError
 
+    def steepness(self) -> np.ndarray:
+        """Slope of each cell, degrees."""
+        raise NotImplementedError
+
+    def within(self, where):
+        out = np.ones(self.grid.shape, bool)
+        for k, a in (("height", self.publish()["elevation"]), ("slope", self.steepness())):
+            if k in where:
+                out &= (a >= where[k][0]) & (a <= where[k][1])
+        return out
+
     def scenery(self) -> tuple[dict, list]:
         """What to draw around and over the model's own fields. Pictures only."""
         return {}, []
@@ -119,6 +130,9 @@ class Island(GroundPart):
         f = g.forcing(range(0, 1))
         return {k: f[k][0] for k in TREE_FIELDS} | {"elevation": elev, "cell_soil_depth": depth}
 
+    def steepness(self):
+        return slope_deg(self.elev, self.grid.cell_m)
+
     def layers(self):
         f = self.publish() | {"treeless": [c.treeless for c in self.classes]}
         names = [c.name for c in self.classes]
@@ -126,7 +140,7 @@ class Island(GroundPart):
         table = {k: HABITAT.get(k) or next(spare) for k in names}
         return shared(f, self.land, "invented", "invented") + [
             layer("elevation", "Ground", "Height", "m", "invented", "height", self.elev, land=self.land, span=60, text="Height above the sea, from random noise."),
-            layer("slope", "Ground", "Slope", "°", "invented", "steep", slope_deg(self.elev, self.grid.cell_m), land=self.land, span=10, digits=1, text="Steepness between cells."),
+            layer("slope", "Ground", "Slope", "°", "invented", "steep", self.steepness(), land=self.land, span=10, digits=1, text="Steepness between cells."),
             classes("habitat", "Ground", "Habitat", "invented", table, f["site_fraction"].argmax(-1), land=self.land, text="The habitat that covers most of the cell."),
         ]
 
@@ -154,14 +168,24 @@ def corner(ref: str) -> tuple[int, int]:
     return e * 100_000 + int(r[2]) * 10_000, n * 100_000 + int(r[3]) * 10_000
 
 
-def overview(root=STORE) -> np.ndarray:
-    """Share of land in each 10 km square of the store, north first."""
+def overview(root=STORE) -> tuple[dict, list]:
+    """Britain at 1 km, for choosing a place: height in m above -100, and land that is not water."""
     import wold
 
     m = json.loads((Path(root) / "open/manifest.json").read_text())
-    land = np.nan_to_num(wold.fetch(m["bounds"], "open", root, groups=("static",)).fields["land_fraction"])
-    ny, nx = land.shape[0] // 10, land.shape[1] // 10
-    return land.reshape(ny, 10, nx, 10).mean((1, 3))
+    f = wold.fetch(m["bounds"], "open", root, groups=("static",)).fields
+    z = np.nan_to_num(f["elevation"])
+    return dict(ny=z.shape[0], nx=z.shape[1], x0=m["bounds"][0], y1=m["bounds"][3]), [
+        np.round(z + 100).clip(0, 65535).astype("<u2"),
+        np.round(255 * np.nan_to_num(f["land_fraction"]) * (1 - np.nan_to_num(f["open_water_fraction"]))).astype("u1")]
+
+
+def land_in(box, root=STORE) -> bool:
+    import wold
+
+    x0, y0, x1, y1 = json.loads((Path(root) / "open/manifest.json").read_text())["bounds"]
+    b = [max(x0, box[0] // 1000 * 1000), max(y0, box[1] // 1000 * 1000), min(x1, -(-box[2] // 1000) * 1000), min(y1, -(-box[3] // 1000) * 1000)]
+    return b[0] < b[2] and b[1] < b[3] and bool((wold.fetch(b, "open", root, groups=("static",)).fields["land_fraction"] > 0.05).any())
 
 
 SOIL_MATURITY = 1000.0
@@ -249,6 +273,9 @@ class WoldGround(GroundPart):
             "elevation": f["elevation"], "cell_soil_depth": f["soil_depth"],
         }
 
+    def steepness(self):
+        return np.nan_to_num(self.raw_tile.fields["slope"])
+
     def layers(self):
         t, m, land, v = self.raw_tile.fields, self.manifest, self.grid.land, self.values
         touched = v != {"warmer": 0.0, "wetter": 1.0}
@@ -314,7 +341,8 @@ class WoldGround(GroundPart):
         priors = [k for k, v in m["fields"].items() if v.get("confidence") == "prior" and k != "wetness[class]"]
         credit = sorted({s["licence"]["attribution"] for s in m["sources"].values() if s["licence"].get("attribution")})
         return [
-            dict(what="Terrain and rivers", status="measured", text=f"wold {m['wold']}, {m['water']} water: today's terrain with canals, drains and reservoirs left out."),
+            dict(what="Terrain and rivers", status="measured", text=f"wold {m['wold']}, {m['water']} water: today's terrain with canals, drains and reservoirs left out."
+                 + (" Cut for this box from 50 m terrain. Rivers are followed 20 km outside it, so one that rises further away comes out too small." if "os_terrain50" in m["fields"]["elevation"]["sources"] and self.grid.cell_m < 1000 else "")),
             self._climate_note(),
             dict(what="Soils and habitats", status="prior", text="From rules, not surveys: " + ", ".join(priors) + "."),
             dict(what="Values filled in", status="prior", text="; ".join(f"{k}: {v}" for k, v in self.FILLED.items()) + "." + self._gap_note()),

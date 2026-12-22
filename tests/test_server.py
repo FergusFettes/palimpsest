@@ -58,7 +58,7 @@ def test_two_tabs_two_worlds_commands_save_and_play(ask):
 
 
 def test_the_page_its_files_and_the_ground_layers(ask):
-    for path, want in (("/", "text/html"), ("/style.css", "text/css"), ("/map.js", "text/javascript"), ("/app.js", "text/javascript")):
+    for path, want in (("/", "text/html"), ("/style.css", "text/css"), ("/map.js", "text/javascript"), ("/pick.js", "text/javascript"), ("/app.js", "text/javascript"), ("/paint.js", "text/javascript")):
         assert ask(path, method="GET")[0] == 200, want
     assert ask("/session.py", method="GET")[0] == 404 and ask("/../server.py", method="GET")[0] == 404
     a = ask("/new", dict(size=32))[1]["id"]
@@ -69,6 +69,26 @@ def test_the_page_its_files_and_the_ground_layers(ask):
     assert ask(f"/w/{play}/ground")[1] == h
     next(ask.root.glob("runs*/with-ground/ground.bin")).unlink()
     assert ask(f"/w/{play}/ground")[1] == {"none": True}
+
+
+def test_paint_undo_and_a_kept_starting_forest(ask):
+    a = ask("/new", dict(size=32))[1]["id"]
+    how = dict(mode="replace", amount={"cover": 50}, mix=[dict(what="pine", share=1, ages=[50, 100])])
+    q = dict(area={"shape": "brush", "points": [[3840, 3840]], "radius": 900}, where={}, how=how)
+    assert ask(f"/w/{a}/head")[1]["can_paint"] and {t["name"] for t in ask(f"/w/{a}/growth")[1]["taxa"]} >= {"pine", "oak"}
+    assert ask(f"/w/{a}/keep-start", {"name": "none"})[0] == 400
+    r = ask(f"/w/{a}/paint", q)[1]
+    assert r["ok"] and r["did"]["planted"]["pine"] > 0 and (r["undo"], r["painted"], r["packet"]) == (1, 1, 1)
+    assert ask(f"/w/{a}/undo")[1]["painted"] == 0 and ask(f"/w/{a}/undo")[0] == 400
+    ask(f"/w/{a}/paint", q)
+    assert ask(f"/w/{a}/keep-start", {"name": "pines"})[0] == 200 and ask(f"/w/{a}/keep-start", {"name": "pines"})[0] == 400
+    assert ask(f"/w/{a}/keep-start", {"name": "../x"})[0] == 400 and ask("/new", {"from": "nowhere"})[0] == 400
+    assert [(s["name"], s["strokes"]) for s in ask("/menu")[1]["starts"]] == [("pines", 1)]
+    b = ask("/new", {"from": "pines", "seed": 7})[1]["id"]
+    h = ask(f"/w/{b}/head")[1]
+    assert h["settings"]["seed"] == 1 and h["painted"] == 1 and "start" not in h["settings"]
+    assert ask(f"/w/{b}/packet", {"i": 0})[1]["stats"] == ask(f"/w/{a}/packet", {"i": 3})[1]["stats"]
+    assert ask(f"/w/{a}/paint", q | {"area": {"shape": "blob"}})[0] == 400
 
 
 def test_other_sites_and_bad_requests_are_turned_away(ask):

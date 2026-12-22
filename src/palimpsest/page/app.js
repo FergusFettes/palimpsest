@@ -9,13 +9,14 @@ const RAMPS = {
   lime: ["#a03c5c", "#dfb9ab", "#f2efdf", "#8fb0a0", "#2f6f7c"], green: ["#ece8d0", "#b7cc8a", "#5f9f5a", "#1f6a45", "#0d3b30"]};
 const MONTH = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"], NONE = 65535;
 const PLACES = [
-  {k: "lakes_fine", t: "Lake District", d: "Fells, tarns and very heavy rain. 10 km of real ground south of Helvellyn.", s: [[100, "100 m"], [250, "250 m, faster"]]},
-  {k: "humber_fine", t: "Humber", d: "Low and flat. 10 km where the Ouse and the Trent meet.", s: [[100, "100 m"], [250, "250 m, faster"]]},
-  {k: "britain", t: "Anywhere in Britain", d: "Pick a square on the map. 1 km cells, so it runs fast.", s: [[10, "1 km, 10 km across"], [40, "1 km, 40 km across"]]},
+  {k: "affric", t: "Glen Affric", d: "Native pinewood, lochs and high hills. 10 km, 100 m cells.", box: [214000, 818000, 224000, 828000], pin: {n: "Glen Affric", x: 222722, y: 824319}},
+  {k: "lakes_fine", t: "Lake District", d: "South of Helvellyn, from finer 10 m terrain.", box: [327000, 507000, 337000, 517000], s: [[100, "100 m"], [250, "250 m, faster"]]},
+  {k: "humber_fine", t: "Humber", d: "Where the Ouse and the Trent meet, from finer 10 m terrain.", box: [480000, 418000, 490000, 428000], s: [[100, "100 m"], [250, "250 m, faster"]]},
   {k: "island", t: "Invented island", d: "Made from random noise. Every number in it is invented.", s: [[64, "120 m"], [32, "240 m, faster"], [128, "60 m, slower"]]}];
+const CELLS = [[100, "100 m"], [250, "250 m"], [1000, "1 km, coarse"]];
 
 let id = null, W = null, F = null, E = null, me = null, next = 0, ended = false, playing = false, busy = false, queue = [], hist = [], tool = "look", pick = null, hover = null, gen = 0, rate = 0, speed = 15;
-let G = null, view = "forest", month = -1, solo = null, place = "lakes_fine";
+let G = null, view = "forest", month = -1, solo = null, place = "affric";
 let map; try { map = new Atlas($("gl"), $("top")); } catch (e) { $("wt").textContent = "The map cannot be drawn"; $("ws").textContent = e.message; throw e; }
 
 // ---- talking to the server --------------------------------------------------------------------------------
@@ -31,13 +32,13 @@ let chain = Promise.resolve();
 const serial = f => chain = chain.then(f).catch(e => { $("wait").hidden = !!W; $("wt").textContent = "That did not work"; $("ws").textContent = e.message; say(e.message === "Failed to fetch" ? "The server has stopped. Start it again, then reload." : e.message); setPlay(false); });
 function setPlay(v) { playing = v; $("play").firstChild.firstChild.setAttribute("href", v ? "#s-pause" : "#s-play"); if (v) pump(); }
 
-function open_(k, auto) {
+function open_(k, auto, paintFirst) {
   const g = ++gen; id = k; F = E = me = pick = solo = null; queue = []; hist = []; next = 0; ended = false; rate = 0; setPlay(false); location.hash = k; wait("Opening the world", "Reading the ground, rivers and names.");
   serial(async () => {
     if (g !== gen) return; const r = await bin(at("head")), h = r.h, c = h.ny * h.nx; W = {...h, c}; W.land = r.take(c); W.elev = r.take16(c); W.rgb = W.detail.colours.map(rgb);
     await ground(); const rec = W.kind === "recorded"; next = rec ? 0 : W.packets - 1; $("seek").max = W.packets - 1; $("play-live").hidden = rec; $("tape").hidden = !rec; $("bsave").disabled = rec; $("bclim").disabled = rec; $("bot").disabled = rec;
     if (!rec) { me = sessionStorage["me" + k]; if (!me) { const j = await ask(at("join")); me = sessionStorage["me" + k] = j.name; next = j.packet; } }
-    setTool("look"); controls(); view = "forest"; month = -1; await pull(); flush(); say(""); $("wait").hidden = true; if (auto) setPlay(true);
+    setTool("look"); controls(); view = "forest"; month = -1; await pull(); flush(); say(""); $("wait").hidden = true; if (paintFirst && W.can_paint) setTool("paint"); else if (auto) setPlay(true);
   });
 }
 const wait = (a, b) => { $("wt").textContent = a; $("ws").textContent = b; $("wait").hidden = false; };
@@ -126,10 +127,10 @@ function controls() {
   $("groups").replaceChildren(...groups.map(g => { const d = el("details", {open: true}, el("summary", {}, g)); for (const l of G.layers.filter(l => l.group === g)) { const s = el("i"); s.style.background = swatch(l); const b = el("button", {className: "lay", title: l.text}, s, l.label, el("span", {className: "st " + l.status, textContent: ["assumed", "invented"].includes(l.status) ? cap(l.status) : ""})); b.dataset.k = l.key; b.setAttribute("aria-pressed", l.key === view); b.onclick = () => setView(l.key); d.append(b); } return d; }));
   const O = [["rivers", "Rivers"], ["names", "Names"], ["contours", "Contours"], ["relief", "Relief"], ["cells", "Show cells"]].filter(([k]) => map.around || !["rivers", "names"].includes(k));
   $("over").replaceChildren(...O.map(([k, t]) => { const i = el("input", {type: "checkbox", checked: map.show[k]}); i.onchange = () => { map.show[k] = i.checked; paint(); }; return el("label", {}, i, t); }));
-  $("acts").replaceChildren(...[{kind: "look"}, ...W.tools].map((t, i) => { const b = el("button", {className: "act"}, icon(t.kind), t.kind === "look" ? "Inspect" : cap(t.kind), el("kbd", {textContent: i + 1})); b.dataset.k = t.kind; b.setAttribute("aria-pressed", t.kind === tool); b.onclick = () => setTool(t.kind); return b; }));
+  $("acts").replaceChildren(...[{kind: "look"}, ...W.tools, ...(W.can_paint ? [{kind: "paint"}] : [])].map((t, i) => { const b = el("button", {className: "act"}, icon(t.kind), {look: "Inspect", paint: "Paint trees"}[t.kind] || cap(t.kind), el("kbd", {textContent: i + 1})); b.dataset.k = t.kind; b.setAttribute("aria-pressed", t.kind === tool); b.onclick = () => setTool(t.kind); return b; }));
   if (W.choices && W.choices.plant) $("what").replaceChildren(...W.choices.plant.map(x => el("option", {value: x, textContent: cap(x), selected: x === "oak"})));
   $("knobs").replaceChildren(...(W.knobs.length ? W.knobs.map(k => { const o = el("output"), i = el("input", {type: "range", min: k.min, max: k.max, step: k.step, value: k.value}), t = () => o.textContent = `${i.value} ${k.unit}`; i.setAttribute("aria-label", k.label); i.oninput = t; t(); i.onchange = () => serial(async () => { const r = await send("experiment", {part: k.part, knob: k.key, value: +i.value}); if (r) { W.notes = r.notes; k.value = +i.value; await ground(true); controls(); key(); paint(); notes(); say(`From year ${fmt(r.year)}: ${k.label.toLowerCase()} ${i.value} ${k.unit}.`); } }); return el("div", {}, el("label", {}, k.label, o), i); }) : [el("p", {textContent: "This run is marked scientific, so nothing can be changed by hand."})]), el("p", {textContent: "This is an experiment on the world, not something a person in it could do. It is written in the run's log."}));
-  notes(); key();
+  notes(); key(); painter.world();
 }
 function notes() { $("about").replaceChildren(...W.notes.map(n => el("div", {}, el("h3", {}, n.what + " ", el("span", {className: "st " + n.status.replace("prior", "assumed"), textContent: cap(n.status.replace("prior", "assumed"))})), el("p", {textContent: n.text}))), ...(map.around ? [el("div", {}, el("h3", {}, "Backdrop"), el("p", {textContent: "Rivers and names are today's, from Ordnance Survey open data, without channels people dug. River width is drawn from the length of river upstream. The faded land outside the frame is 1 km terrain and is not simulated. The model reads none of these."}))] : []), el("div", {}, el("h3", {}, "Made with"), el("p", {textContent: `weald ${W.settings.versions.weald.slice(0, 7)}, wold ${W.settings.versions.wold.slice(0, 7)}, seed ${W.settings.seed}${W.settings.precision === "float32" ? ", 32-bit numbers, for viewing only" : ""}.`}))); }
 
@@ -137,7 +138,7 @@ function notes() { $("about").replaceChildren(...W.notes.map(n => el("div", {}, 
 const cellRef = q => { if (!map.origin) return `${fmt(q.x * W.cell_m)} m east, ${fmt(q.y * W.cell_m)} m south`; const e = map.origin[0] + (q.x + .5) * W.cell_m, n = map.origin[1] - (q.y + .5) * W.cell_m, r = toRef(e / 1e4 | 0, n / 1e4 | 0), d = W.cell_m < 1000 ? 100 : 1000, k = W.cell_m < 1000 ? 3 : 2; return `${r.slice(0, 2)} ${String(e % 1e5 / d | 0).padStart(k, "0")} ${String(n % 1e5 / d | 0).padStart(k, "0")}`; };
 function table() {
   const T = W.detail.labels.length; let v = E.h.mean; const i = pick && pick.y * W.nx + pick.x; if (pick) { const b = E.total[i] * W.detail.per; v = Array.from(E.share.subarray(i * T, i * T + T), s => s / 255 * b); }
-  $("who").textContent = pick ? (W.land[i] ? "Cell " : "Sea, ") + cellRef(pick) : W.settings.world === "island" ? "Invented island" : W.size; $("unpick").hidden = !pick; const tot = v.reduce((a, b) => a + b, 0);
+  $("who").textContent = pick ? (W.land[i] ? "Cell " : "Sea, ") + cellRef(pick) : W.settings.world === "island" ? "Invented island" : W.settings.name || W.size; $("unpick").hidden = !pick; const tot = v.reduce((a, b) => a + b, 0);
   const S = pick ? [[fmt(G.elev[i]), "m high"], [fmt(F.height[i] / 5), "m, tallest"], [fmt(F.cover[i] / 2.55) + "%", "cover"], [fmt(tot, 1), "m²/ha"]] : [...E.h.stats.map(s => { const m = /^([\d.]+%?) (.*)$/.exec(s); return m ? [fmt(+m[1].replace("%", "")) + (m[1].endsWith("%") ? "%" : ""), m[2]] : [s, ""]; }), [fmt(tot, 1), "m²/ha"], [rate ? fmt(rate, rate < 10 ? 1 : 0) : "–", "years/s"]];
   $("facts").replaceChildren(...S.map(([a, b]) => el("div", {}, el("b", {textContent: a}), el("small", {textContent: b}))));
   const L = v.map((x, i) => [x, i]).filter(a => a[0] >= .05).sort((a, b) => b[0] - a[0]).slice(0, 8); $("bare").hidden = L.length > 0;
@@ -156,65 +157,83 @@ function status() {
 }
 const cost = () => { const t = W && W.tools.find(t => t.kind === tool); return t ? Math.PI * $("radius").value ** 2 / 1e4 * t.per_ha : 0; };
 function purse() { if (!W || W.work === undefined) return; const m = W.work_max || 2000, c = Math.min(cost(), W.work), q = $("purse").children; q[0].style.width = 100 * W.work / m + "%"; q[1].style.left = 100 * (W.work - c) / m + "%"; q[1].style.width = 100 * c / m + "%"; $("left").textContent = `${fmt(W.work)} of ${fmt(m)}`; const h = Math.PI * $("radius").value ** 2 / 1e4; $("ro").textContent = `${fmt(h, h < 10 ? 1 : 0)} ha for ${fmt(cost(), cost() < 10 ? 1 : 0)} work`; $("ro").style.color = cost() > W.work ? "var(--hot)" : ""; }
-function setTool(k) { tool = k; for (const b of $("acts").children) b.setAttribute("aria-pressed", b.dataset.k === k); $("brush").hidden = k === "look"; $("what").hidden = k !== "plant"; const t = W.tools.find(t => t.kind === k); if (t) { $("radius").min = t.min; $("radius").max = t.max; } purse(); map.draw(); tip(); }
+function setTool(k) { tool = k; document.body.classList.toggle("painting", k === "paint"); $("paint").hidden = k !== "paint"; if (k === "paint") painter.open(); for (const b of $("acts").children) b.setAttribute("aria-pressed", b.dataset.k === k); $("brush").hidden = k === "look" || k === "paint"; $("what").hidden = k !== "plant"; const t = W.tools.find(t => t.kind === k); if (t) { $("radius").min = t.min; $("radius").max = t.max; } purse(); map.draw(); tip(); }
 
 // ---- the pointer ------------------------------------------------------------------------------------------
 map.marks = x => {
-  if (!W || !E) return; const c = map.cam;
+  if (!W || !E) return; const c = map.cam; if (tool === "paint") painter.dim(x);
   if (pick) { const [a, b] = map.toPx(pick.x * W.cell_m, pick.y * W.cell_m), s = W.cell_m * c.s; x.lineWidth = 4; x.strokeStyle = "#f7f6f0"; x.strokeRect(a, b, s, s); x.lineWidth = 2; x.strokeStyle = "#b0134f"; x.strokeRect(a, b, s, s); }
   for (const a of E.h.actors) if (a.policy) { const [q, r] = map.toPx(...a.place); x.beginPath(); x.moveTo(q, r); x.lineTo(q - 6, r - 11); x.arc(q, r - 14, 7, Math.PI * .85, Math.PI * .15); x.closePath(); x.fillStyle = "#b0134f"; x.strokeStyle = "#f7f6f0"; x.lineWidth = 2; x.stroke(); x.fill(); x.font = "600 12px 'Avenir Next',sans-serif"; x.lineWidth = 3; x.strokeText(a.name, q + 11, r - 10); x.fillStyle = "#1c2733"; x.fillText(a.name, q + 11, r - 10); }
-  if (hover && tool !== "look") { const r = Math.max(3, $("radius").value * c.s); x.beginPath(); x.arc(hover.x, hover.y, r, 0, 7); x.fillStyle = tool === "clear" ? "#b0134f2e" : "#1f6a4538"; x.fill(); x.lineWidth = 3.5; x.strokeStyle = "#f7f6f0"; x.stroke(); x.lineWidth = 1.75; x.strokeStyle = tool === "clear" ? "#b0134f" : "#1f6a45"; x.stroke(); }
+  if (tool === "paint") painter.marks(x); else if (hover && tool !== "look") { const r = Math.max(3, $("radius").value * c.s); x.beginPath(); x.arc(hover.x, hover.y, r, 0, 7); x.fillStyle = tool === "clear" ? "#b0134f2e" : "#1f6a4538"; x.fill(); x.lineWidth = 3.5; x.strokeStyle = "#f7f6f0"; x.stroke(); x.lineWidth = 1.75; x.strokeStyle = tool === "clear" ? "#b0134f" : "#1f6a45"; x.stroke(); }
   const k = [50, 100, 200, 500, 1000, 2000, 5000, 10000].findLast(k => k * c.s < 130) || 50; $("sb").style.width = k * c.s + "px"; $("sl").textContent = k < 1000 ? k + " m" : k / 1000 + " km";
 };
 function tip() {
   const q = hover && W && F && E && map.cellAt(hover.x, hover.y), u = $("bar").firstChild; $("tip").hidden = !q || !!drag; u.hidden = true; $("where").textContent = q ? cellRef(q) : ""; if (!q) return; const i = q.y * W.nx + q.x, l = cur(), lead = F.taxon[i];
   let t; if (!W.land[i]) t = [el("b", {textContent: "Sea"})]; else if (view === "forest") t = [el("b", {textContent: lead === 255 ? "Open ground" : cap(W.detail.labels[lead])}), lead === 255 ? "" : `, ${fmt(F.cover[i] / 2.55)}% cover, ${fmt(F.height[i] / 5)} m tall`];
   else { const v = values(l)[i]; if (!Number.isFinite(v)) t = [el("b", {textContent: "No data"})]; else if (l.colours) t = [el("b", {textContent: cap(l.labels[v])})]; else { const [a, b] = range(l); u.hidden = false; u.style.left = `calc(${100 * Math.max(0, Math.min(1, (v - a) / (b - a)))}% - 1px)`; t = [el("b", {textContent: `${fmt(v, l.digits || 0)} ${l.unit === "0 to 1" ? "" : l.unit}`})]; } }
-  if (W.land[i]) t.push(`  ·  ${fmt(G.elev[i])} m up`); $("tip").replaceChildren(...t); const w = $("tip").offsetWidth, off = tool === "look" ? 14 : Math.min(120, $("radius").value * map.cam.s) + 10; $("tip").style.left = Math.min(innerWidth - w - 8, hover.x + off) + "px"; $("tip").style.top = Math.max(6, hover.y - 34) + "px";
+  if (W.land[i]) t.push(`  ·  ${fmt(G.elev[i])} m up`); $("tip").replaceChildren(...t); const w = $("tip").offsetWidth, off = tool === "look" || tool === "paint" ? 14 : Math.min(120, $("radius").value * map.cam.s) + 10; $("tip").style.left = Math.min(innerWidth - w - 8, hover.x + off) + "px"; $("tip").style.top = Math.max(6, hover.y - 34) + "px";
 }
 let drag = null; const cv = $("top");
-cv.onpointerdown = e => { cv.focus({preventScroll: true}); drag = {x: e.clientX, y: e.clientY, cx: map.cam.x, cy: map.cam.y, m: false}; try { cv.setPointerCapture(e.pointerId); } catch {} };
-cv.onpointermove = e => { if (!W) return; hover = {x: e.clientX, y: e.clientY}; if (drag) { const dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (Math.hypot(dx, dy) > 5) { drag.m = true; cv.classList.add("drag"); } if (drag.m) { map.cam.x = drag.cx - dx / map.cam.s; map.cam.y = drag.cy - dy / map.cam.s; map.clamp(); map.draw(); } } else if (tool !== "look") map.draw(); tip(); };
+cv.oncontextmenu = e => e.preventDefault();
+cv.onpointerdown = e => { cv.focus({preventScroll: true}); if (tool === "paint" && e.button === 0 && !e.shiftKey && painter.down(e)) return; drag = {x: e.clientX, y: e.clientY, cx: map.cam.x, cy: map.cam.y, m: false}; try { cv.setPointerCapture(e.pointerId); } catch {} };
+cv.onpointermove = e => { if (!W) return; hover = {x: e.clientX, y: e.clientY}; if (painter.busy()) painter.move(e); else if (drag) { const dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (Math.hypot(dx, dy) > 5) { drag.m = true; cv.classList.add("drag"); } if (drag.m) { map.cam.x = drag.cx - dx / map.cam.s; map.cam.y = drag.cy - dy / map.cam.s; map.clamp(); map.draw(); } } else if (tool !== "look") map.draw(); tip(); };
 cv.onpointerleave = () => { hover = null; map.draw(); tip(); };
 cv.onpointerup = e => {
-  const d = drag; drag = null; cv.classList.remove("drag"); $("clim").hidden = true; if (!d || d.m || !W || !E) return; const q = map.cellAt(e.clientX, e.clientY); if (!q) return;
+  if (painter.busy()) return painter.up();
+  const d = drag; drag = null; cv.classList.remove("drag"); $("clim").hidden = true; if (!d || d.m || !W || !E) return; const q = map.cellAt(e.clientX, e.clientY); if (!q || tool === "paint") return;
   if (tool === "look") { pick = pick && pick.x === q.x && pick.y === q.y ? null : {x: q.x, y: q.y}; table(); map.draw(); return; }
   const kind = tool, size = +$("radius").value, what = kind === "plant" ? $("what").value : ""; serial(async () => { const r = await send("command", {actor: me, kind, place: [q.mx, q.my], size, what}); if (r) say(`Year ${fmt(r.year)}: ${kind === "clear" ? "cleared" : "planted " + what + " on"} ${fmt(r.area_ha, 1)} ha for ${fmt(r.cost)} work. ${Object.entries(r.did).map(([k, v]) => `${v.toLocaleString("en-GB")} ${k}`).join(", ")}.`); });
 };
 cv.addEventListener("wheel", e => { e.preventDefault(); if (W) map.zoom(Math.exp(-e.deltaY * (e.ctrlKey ? .01 : .0018)), e.clientX, e.clientY); }, {passive: false}); cv.ondblclick = () => {};
 addEventListener("keydown", e => {
   if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName) && e.target.type !== "range" && e.target.type !== "checkbox" || document.querySelector("dialog[open]") || e.metaKey || e.ctrlKey || !W) return; const r = $("radius");
-  if (e.key === " " && e.target.tagName !== "BUTTON") { e.preventDefault(); $("play").click(); } else if ("123".includes(e.key)) { const b = $("acts").children[e.key - 1]; if (b) b.click(); } else if (e.key === "[" || e.key === "]") { r.value = r.value * (e.key === "]" ? 1.25 : .8); purse(); map.draw(); }
+  if (e.key === " " && e.target.tagName !== "BUTTON") { e.preventDefault(); $("play").click(); } else if ("1234".includes(e.key)) { const b = $("acts").children[e.key - 1]; if (b) b.click(); } else if ((e.key === "[" || e.key === "]") && tool === "paint") painter.grow(e.key === "]" ? 1.25 : .8); else if (e.key === "z" && tool === "paint") $("pundo").click(); else if (e.key === "[" || e.key === "]") { r.value = r.value * (e.key === "]" ? 1.25 : .8); purse(); map.draw(); }
   else if (e.key === "+" || e.key === "=") map.zoom(1.3, innerWidth / 2, innerHeight / 2); else if (e.key === "-") map.zoom(1 / 1.3, innerWidth / 2, innerHeight / 2); else if (e.key === "0") map.fit(); else if (e.key === "Escape") { if (tool !== "look") setTool("look"); else { pick = null; if (E) table(); map.draw(); } }
 });
 
 // ---- choosing a world -------------------------------------------------------------------------------------
 const LET = "ABCDEFGHJKLMNOPQRSTUVWXYZ", toRef = (e, n) => { const E = e / 10 | 0, N = n / 10 | 0, c = E + 10, r = 19 - N; return LET[(r / 5 | 0) * 5 + (c / 5 | 0) % 5] + LET[r % 5 * 5 + c % 5] + e % 10 + n % 10; };
-const fromRef = s => { const m = /^([A-HJ-Z])([A-HJ-Z])(\d)(\d)$/.exec(s.replace(/ /g, "").toUpperCase()); if (!m) return null; const i = LET.indexOf(m[1]), j = LET.indexOf(m[2]); return [((i + 3) % 5 * 5 + j % 5) * 10 + +m[3], (19 - (i / 5 | 0) * 5 - (j / 5 | 0)) * 10 + +m[4]]; };
-const britain = () => drawGB().catch(e => say(e.message));
-let GB = null; async function drawGB() {
-  if (!GB) { const r = await bin("/britain"); GB = {...r.h, land: r.take(r.h.nx * r.h.ny)}; } const c = $("gb").getContext("2d"), m = c.createImageData(GB.nx, GB.ny); GB.land.forEach((v, i) => { const f = v / 255; [150 + 40 * f, 188 + 8 * f, 204 - 60 * f, 255].forEach((x, k) => m.data[4 * i + k] = x); }); c.putImageData(m, 0, 0);
-  const p = place === "lakes_fine" ? [32.7, 50.7] : place === "humber_fine" ? [48, 41.8] : fromRef($("ref").value), k = place === "britain" ? $("size").value / 10 : 1; if (p && place !== "island") { c.fillStyle = "#b0134f"; c.fillRect(p[0], GB.ny - p[1] - k, k, k); }
+const picker = new Picker($("gb")); let loading = null;
+const relief = () => loading ||= bin("/britain").then(r => { const n = r.h.nx * r.h.ny; picker.load(r.h, r.take16(n), r.take(n)); }).catch(e => { loading = null; throw e; });
+const spot = () => PLACES.find(p => p.k === place), kept = () => spot() && !spot().pin; // a world with its own ground, not one cut for a box
+function choose(k, box, look) {
+  place = k; const p = spot(), was = +$("size").value; for (const b of $("places").children) b.setAttribute("aria-pressed", b.dataset.k === k);
+  const S = p && p.s || CELLS; $("size").replaceChildren(...S.map(([v, t]) => el("option", {value: v, textContent: t}))); if (S.some(([v]) => v === was)) $("size").value = was;
+  picker.fixed = k === "island"; $("widelab").hidden = k === "island"; if (p && p.box && !box) { picker.box = [...p.box]; picker.pin = p.pin || null; look = true; } picker.cell = k === "island" ? 100 : +$("size").value; if (picker.img && look) picker.look(); sized(); picker.draw();
 }
-$("gb").onclick = e => { const R = $("gb").getBoundingClientRect(), x = (e.clientX - R.left) / R.width * GB.nx | 0, y = (e.clientY - R.top) / R.height * GB.ny | 0; if (place !== "britain") choose("britain"); $("ref").value = toRef(x, GB.ny - 1 - y); britain(); };
-function choose(k) { place = k; for (const b of $("places").children) b.setAttribute("aria-pressed", b.dataset.k === k); $("size").replaceChildren(...PLACES.find(p => p.k === k).s.map(([v, t]) => el("option", {value: v, textContent: t}))); $("reflab").hidden = k !== "britain"; britain(); }
-$("places").replaceChildren(...PLACES.map(p => { const b = el("button", {className: "place"}, el("b", {textContent: p.t}), el("small", {textContent: p.d})); b.dataset.k = p.k; b.onclick = () => choose(p.k); return b; })); $("size").onchange = $("ref").oninput = britain;
-const named = x => x.square || {lakes_fine: "Lake District", humber_fine: "Humber", humber: "Humber", island: "Island", britain: "Britain"}[x.world] || x.world;
+picker.changed = () => { if (place === "island") return; if (spot()) choose("box", true); else sized(); };
+function sized() { // what the chosen box costs, and whether it may be built
+  const b = picker.box, w = (b[2] - b[0]) / 1000, h = (b[3] - b[1]) / 1000, c = +$("size").value, isle = place === "island"; if (document.activeElement !== $("bw")) $("bw").value = w; if (document.activeElement !== $("bh")) $("bh").value = h;
+  const nx = isle ? c : w * 1000 / c, n = isle ? c * c : nx * h * 1000 / c, bad = isle ? "" : n > 40000 ? `That is ${fmt(n)} cells and the most is 40,000. Use larger cells or a smaller box.` : Math.min(nx, h * 1000 / c) < 10 ? `Too small. Each side needs at least ${c / 100} km at this cell size.` : ""; const v = 120000 / n * ($("model").value === "full" ? .55 : 1);
+  $("est").textContent = bad || `${fmt(n)} cells. Roughly ${v < 10 ? fmt(v, 0) || "1" : fmt(Math.round(v / 10) * 10)} years a second once it runs. ${isle || kept() || c === 1000 ? "" : "The first time, the ground takes about 10 to 40 seconds to cut. After that it is kept."}`; $("est").className = bad ? "bad" : ""; $("new").disabled = $("newpaint").disabled = !!bad;
+}
+$("places").replaceChildren(...PLACES.map(p => { const b = el("button", {className: "place"}, el("b", {textContent: p.t}), el("small", {textContent: p.d})); b.dataset.k = p.k; b.onclick = () => choose(p.k); return b; }));
+$("size").onchange = () => { picker.cell = +$("size").value; sized(); }; $("model").onchange = sized; for (const i of ["bw", "bh"]) $(i).oninput = () => { const w = +$("bw").value, h = +$("bh").value; if (w > 0 && h > 0 && w <= 300 && h <= 300) { picker.size(w, h); picker.changed(); } };
+let asked = 0, typed = null; const hits = []; let hit = 0;
+const go = r => { $("found").hidden = true; $("q").value = r.n; const b = picker.box; if (spot() && !(b[2] - b[0] === 1e4)) picker.box = [0, 0, 1e4, 1e4]; if (place === "island") $("size").replaceChildren(); picker.fixed = false; picker.pin = {n: r.n, x: r.x, y: r.y}; picker.centre(r.x, r.y); choose("box", true, true); };
+const list = () => $("found").replaceChildren(...(hits.length ? hits.map((r, i) => { const b = el("button", {type: "button", className: i === hit ? "on" : ""}, el("span", {}, el("b", {textContent: r.n}), r.alt ? ` (${r.alt})` : ""), el("small", {textContent: [r.kind, r.area].filter(Boolean).join(", ")})); b.onclick = () => go(r); return b; }) : [el("p", {textContent: "Nothing by that name in Britain."})]));
+$("q").oninput = () => { clearTimeout(typed); const t = $("q").value.trim(); if (t.length < 2) { $("found").hidden = true; return; } typed = setTimeout(async () => { const k = ++asked; const slow = setTimeout(() => { if (k === asked) { $("found").hidden = false; $("found").replaceChildren(el("p", {textContent: "Reading the names of Britain. The first search takes about 15 seconds."})); } }, 700); try { const r = await ask("/find", {text: t}); if (k === asked) { hits.splice(0, 99, ...r.places); hit = 0; $("found").hidden = false; list(); } } catch (e) { say(e.message); } finally { clearTimeout(slow); } }, 160); };
+$("q").onkeydown = e => { if (e.key === "Escape" && !$("found").hidden) { e.preventDefault(); $("found").hidden = true; } else if (e.key === "Enter") { e.preventDefault(); if (!$("found").hidden && hits[hit]) go(hits[hit]); } else if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); if (hits.length) { hit = (hit + (e.key === "ArrowDown" ? 1 : hits.length - 1)) % hits.length; list(); } } };
+const called = {lakes_fine: "Lake District", humber_fine: "Humber", humber: "Humber", island: "Island", britain: "Britain", place: "Place"}, named = (x, n) => n || x.square || called[x.world] || x.world;
 async function menu() { const m = await ask("/menu"), b = (t, s, f) => { const x = el("button", {className: "run"}, el("b", {textContent: t}), el("small", {textContent: s})); x.onclick = () => { $("dworld").close(); f(); }; return x; }, L = m.worlds.filter(x => x.id !== id), R = m.runs;
-  $("menu").replaceChildren(...(L.length ? [el("h3", {textContent: "Open now", style: "margin-top:18px"}), ...L.map(x => b(named(x), `year ${fmt(x.years)}`, () => open_(x.id)))] : []), ...(R.length ? [el("h3", {textContent: "Saved runs", style: "margin-top:18px"}), ...R.map(x => b(x.name, `${named(x)}, ${fmt(x.years)} years`, () => serial(async () => open_((await ask("/play", {name: x.name})).id, true))))] : [])); }
-const fresh = o => { wait("Building the world", "The first years take a few seconds."); setPlay(false); serial(async () => { try { open_((await ask("/new", o)).id, true); } catch (e) { if (W) $("wait").hidden = true; throw e; } }); };
-$("new").onclick = () => { $("dworld").close(); fresh({world: place, size: +$("size").value, square: place === "britain" ? $("ref").value : "", model: $("model").value, precision: $("precision").value, seed: 1 + Math.random() * 99999 | 0}); };
+  const S = m.starts || [];
+  $("menu").replaceChildren(...(S.length ? [el("h3", {textContent: "Starting forests", style: "margin-top:18px"}), ...S.map(x => b(x.name, x.title, () => fresh({from: x.name, seed: dice()})))] : []), ...(L.length ? [el("h3", {textContent: "Open now", style: "margin-top:18px"}), ...L.map(x => b(named(x, x.name), `year ${fmt(x.years)}`, () => open_(x.id)))] : []), ...(R.length ? [el("h3", {textContent: "Saved runs", style: "margin-top:18px"}), ...R.map(x => b(x.name, `${named(x, x.place)}, ${fmt(x.years)} years`, () => serial(async () => open_((await ask("/play", {name: x.name})).id, true))))] : [])); }
+const dice = () => 1 + Math.random() * 99999 | 0;
+const fresh = (o, paintFirst) => { const cut = o.world === "place" && o.size < 1000; wait(cut ? `Cutting the ground of ${o.name}` : "Building the world", cut ? "Terrain, rivers, rock and climate, from files on this machine. 10 to 40 seconds the first time, quick after that." : "The first years take a few seconds."); setPlay(false); serial(async () => { try { open_((await ask("/new", o)).id, !paintFirst, paintFirst); } catch (e) { if (W) $("wait").hidden = true; throw e; } }); };
+const begin = paintFirst => { $("dworld").close(); const own = kept(), b = picker.box, p = picker.pin, o = {world: own ? place : "place", size: +$("size").value, model: $("model").value, precision: $("precision").value, seed: dice()};
+  if (!own) { o.box = b; o.name = p && p.x >= b[0] && p.x <= b[2] && p.y >= b[1] && p.y <= b[3] ? p.n : toRef((b[0] + b[2]) / 2e4 | 0, (b[1] + b[3]) / 2e4 | 0); } fresh(o, paintFirst); };
+$("new").onclick = () => begin(false); $("newpaint").onclick = () => begin(true);
 
 $("play").onclick = () => { if (ended && !playing) { next = 0; ended = false; hist = []; } setPlay(!playing); };
 $("rate").replaceChildren(...[[5, "5"], [15, "15"], [60, "60"], [1000, "Max"]].map(([v, t]) => { const b = el("button", {textContent: t, title: v > 60 ? "As fast as the model runs" : `At most ${v} years a second`}); b.setAttribute("aria-pressed", v === speed); b.onclick = () => press(b, () => speed = v); return b; }));
 for (const b of document.querySelectorAll("[data-tab]")) b.onclick = () => { for (const o of document.querySelectorAll("[data-tab]")) o.setAttribute("aria-pressed", o === b); $("trees").hidden = b.dataset.tab !== "trees"; $("folk").hidden = b.dataset.tab !== "folk"; if (hist.length) past(); };
-$("unpick").onclick = () => { pick = null; table(); map.draw(); }; $("bclim").onclick = () => $("clim").hidden = !$("clim").hidden; $("babout").onclick = () => $("dabout").showModal(); $("bworld").onclick = () => { $("dworld").showModal(); choose(place); menu().catch(e => say(e.message)); }; $("bsave").onclick = () => $("dsave").showModal();
+$("unpick").onclick = () => { pick = null; table(); map.draw(); }; $("bclim").onclick = () => $("clim").hidden = !$("clim").hidden; $("babout").onclick = () => $("dabout").showModal(); $("bworld").onclick = () => { $("dworld").showModal(); choose(place, true); $("q").focus(); menu().catch(e => say(e.message)); relief().then(() => { picker.look(); }).catch(e => say(e.message)); }; $("bsave").onclick = () => $("dsave").showModal();
 $("bfull").onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); for (const b of document.querySelectorAll("[data-close]")) b.onclick = () => b.closest("dialog").close();
 $("fsave").onsubmit = e => { e.preventDefault(); const name = $("sname").value; $("dsave").close(); serial(async () => { await ask(at("save"), {name}); say(`Saved as ${name}.`); }); };
 $("radius").oninput = () => { purse(); map.draw(); }; $("bot").onclick = () => serial(async () => { const r = await send("policy"); if (r) say(`${cap(r.name)} starts in the middle of the map. It obeys the same rules as you.`); });
 $("seek").onchange = () => { const v = +$("seek").value; serial(async () => { queue = []; hist = []; next = v; ended = false; await pull(); flush(); if (playing) pump(); }); };
-addEventListener("resize", () => { map.draw(); if (hist.length) past(); }); addEventListener("hashchange", () => { const k = location.hash.slice(1); if (k && k !== id) open_(k); }); requestAnimationFrame(tick);
-location.hash.length > 1 ? open_(location.hash.slice(1)) : fresh({world: "lakes_fine", size: 100, model: "light", precision: "float64", seed: 1 + Math.random() * 99999 | 0});
+addEventListener("resize", () => { map.draw(); if ($("dworld").open) { picker.fit(); picker.draw(); } if (hist.length) past(); }); addEventListener("hashchange", () => { const k = location.hash.slice(1); if (k && k !== id) open_(k); }); requestAnimationFrame(tick);
+addEventListener("load", () => location.hash.length > 1 ? open_(location.hash.slice(1)) : fresh({world: "lakes_fine", size: 100, model: "light", precision: "float64", seed: dice()}));
 // After a mouse click the keys go back to the map, so space plays rather than pressing the last button again.
 addEventListener("click", e => { const b = e.target.closest && e.target.closest("button"); if (b && e.detail && !b.closest("dialog")) b.blur(); });
 for (const d of document.querySelectorAll("dialog")) d.addEventListener("close", () => $("top").focus({preventScroll: true}));
