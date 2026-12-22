@@ -158,7 +158,7 @@ const mean = (I, f) => { let s = 0, n = 0; for (const i of I) { const v = f(i); 
 const species = I => { const T = W.detail.labels.length, v = new Array(T).fill(0); for (const i of I) { const b = E.total[i] * W.detail.per / 255 / I.length; if (b) for (let t = 0; t < T; t++) v[t] += E.share[i * T + t] * b; } return v; };
 function table() {
   const I = pick && inside(pick, pick.r), v = pick ? species(I) : E.h.mean;
-  $("who").textContent = pick ? pick.r ? `${fmt(I.length)} cells around ${cellRef(pick)}` : (W.land[I[0]] ? "Cell " : "Sea, ") + cellRef(pick) : W.settings.world === "island" ? "Invented island" : W.settings.name || W.size; $("unpick").hidden = !pick; const tot = v.reduce((a, b) => a + b, 0);
+  $("who").textContent = pick ? pick.r ? `${fmt(I.length)} cell${I.length === 1 ? "" : "s"} around ${cellRef(pick)}` : (W.land[I[0]] ? "Cell " : "Sea, ") + cellRef(pick) : W.settings.world === "island" ? "Invented island" : W.settings.name || W.size; $("unpick").hidden = !pick; const tot = v.reduce((a, b) => a + b, 0);
   const S = pick ? [[fmt(mean(I, i => G.elev[i])), "m high"], [fmt(mean(I, i => F.height[i] / 5)), pick.r ? "m, tall trees" : "m, tallest"], [fmt(mean(I, i => F.cover[i] / 2.55)) + "%", "cover"], [fmt(tot, 1), "m²/ha"]] : [...E.h.stats.map(s => { const m = /^([\d.]+%?) (.*)$/.exec(s); return m ? [fmt(+m[1].replace("%", "")) + (m[1].endsWith("%") ? "%" : ""), m[2]] : [s, ""]; }), [fmt(tot, 1), "m²/ha"], [rate ? fmt(rate, rate < 10 ? 1 : 0) : "–", "years/s"]];
   $("facts").replaceChildren(...S.map(([a, b]) => el("div", {}, el("b", {textContent: a}), el("small", {textContent: b}))));
   const L = v.map((x, i) => [x, i]).filter(a => a[0] >= .05).sort((a, b) => b[0] - a[0]).slice(0, 8); $("bare").hidden = L.length > 0;
@@ -177,8 +177,9 @@ function status() {
 }
 const cost = () => { const t = W && W.tools.find(t => t.kind === tool); return t ? Math.PI * radius() ** 2 / 1e4 * t.per_ha : 0; };
 const radius = () => brush[tool === "look" ? "look" : "act"]; // metres; 0 when inspecting is one cell
-function resize(r) { const look = tool === "look"; r = Math.min(10000, r); if (look && r <= W.cell_m * .55) r = 0; else r = Math.max(10, r); brush[look ? "look" : "act"] = r && +r.toPrecision(2); slide(); purse(); map.draw(); tip(); }
-const slide = () => $("radius").value = radius() ? 100 * Math.log10(radius() / 10) / 3 : 0;
+const least = () => tool === "look" && W ? .6 * W.cell_m : 10; // the smallest brush the slider gives above none
+function resize(r, sliding) { const look = tool === "look"; r = Math.min(10000, r); if (look && r <= W.cell_m * .55) r = 0; else r = Math.max(10, r); brush[look ? "look" : "act"] = r && +r.toPrecision(2); if (!sliding) slide(); purse(); map.draw(); tip(); }
+const slide = () => $("radius").value = radius() ? Math.max(tool === "look" ? .5 : 0, 100 * Math.log(radius() / least()) / Math.log(10000 / least())) : 0;
 function purse() {
   if (!W || W.work === undefined) return; $("work").hidden = W.free; const m = W.work_max || 2000, c = Math.min(cost(), W.work), q = $("purse").children, r = radius(), h = Math.PI * r ** 2 / 1e4; q[0].style.width = 100 * W.work / m + "%"; q[1].style.left = 100 * (W.work - c) / m + "%"; q[1].style.width = 100 * c / m + "%"; $("left").textContent = `${fmt(W.work)} of ${fmt(m)}`;
   const size = !r ? "One cell" : `${r < 1000 ? fmt(r) + " m" : fmt(r / 1000, 1) + " km"} radius`; $("ro").textContent = !r || tool === "look" || tool === "paint" || W.free ? size + (r ? `, ${fmt(h, h < 10 ? 1 : 0)} ha` : "") : `${fmt(h, h < 10 ? 1 : 0)} ha for ${fmt(cost(), cost() < 10 ? 1 : 0)} work`; $("ro").style.color = !W.free && tool !== "look" && tool !== "paint" && cost() > W.work ? "var(--hot)" : "";
@@ -216,6 +217,7 @@ cv.oncontextmenu = e => e.preventDefault();
 cv.onpointerdown = e => { cv.focus({preventScroll: true}); if (tool === "fire" && e.button === 0 && !e.shiftKey) { if (W && E) light(map.toMap(e.clientX, e.clientY)); return; } if (tool !== "look" && e.button === 0 && !e.shiftKey) { painter.down(e); return; } drag = {x: e.clientX, y: e.clientY, cx: map.cam.x, cy: map.cam.y, m: false}; try { cv.setPointerCapture(e.pointerId); } catch {} };
 cv.onpointermove = e => { if (!W) return; hover = {x: e.clientX, y: e.clientY}; if (painter.busy()) painter.move(e); else if (drag) { const dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (Math.hypot(dx, dy) > 5) { drag.m = true; cv.classList.add("drag"); } if (drag.m) { map.cam.x = drag.cx - dx / map.cam.s; map.cam.y = drag.cy - dy / map.cam.s; map.clamp(); map.draw(); } } else if (tool !== "look") map.draw(); tip(); };
 cv.onpointerleave = () => { hover = null; map.draw(); tip(); };
+cv.onpointercancel = () => { drag = null; painter.drop(); cv.classList.remove("drag"); map.draw(); };
 cv.onpointerup = e => {
   if (painter.busy()) return painter.up();
   const d = drag; drag = null; cv.classList.remove("drag"); $("clim").hidden = true; if (!d || d.m || !W || !E) return; const q = map.cellAt(e.clientX, e.clientY); if (!q || tool !== "look") return;
@@ -272,7 +274,7 @@ for (const b of document.querySelectorAll("[data-tab]")) b.onclick = () => { for
 $("unpick").onclick = () => { pick = null; table(); map.draw(); }; $("bclim").onclick = () => $("clim").hidden = !$("clim").hidden; $("babout").onclick = () => $("dabout").showModal(); $("bworld").onclick = () => { $("dworld").showModal(); choose(place, true); $("q").focus(); menu().catch(e => say(e.message)); relief().then(() => { picker.look(); }).catch(e => say(e.message)); }; $("bsave").onclick = () => $("dsave").showModal();
 $("bfull").onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); for (const b of document.querySelectorAll("[data-close]")) b.onclick = () => b.closest("dialog").close();
 $("fsave").onsubmit = e => { e.preventDefault(); const name = $("sname").value; $("dsave").close(); serial(async () => { await ask(at("save"), {name}); say(`Saved as ${name}.`); }); };
-$("radius").oninput = () => { const v = +$("radius").value; resize(v ? 10 * 1000 ** (v / 100) : 0); }; $("capped").onchange = () => { const free = !$("capped").checked; serial(async () => { await send("free", {actor: me, free}); }); }; $("bot").onclick = () => serial(async () => { const r = await send("policy"); if (r) say(`${cap(r.name)} starts in the middle of the map. It obeys the same rules as you.`); });
+$("radius").oninput = () => { const v = +$("radius").value; resize(v || tool !== "look" ? least() * (10000 / least()) ** (v / 100) : 0, true); }; $("capped").onchange = () => { const free = !$("capped").checked; serial(async () => { await send("free", {actor: me, free}); }); }; $("bot").onclick = () => serial(async () => { const r = await send("policy"); if (r) say(`${cap(r.name)} starts in the middle of the map. It obeys the same rules as you.`); });
 $("seek").onchange = () => { const v = +$("seek").value; serial(async () => { queue = []; hist = []; next = v; ended = false; await pull(); flush(); if (playing) pump(); }); };
 addEventListener("resize", () => { map.draw(); if ($("dworld").open) { picker.fit(); picker.draw(); } if (hist.length) past(); }); addEventListener("hashchange", () => { const k = location.hash.slice(1); if (k && k !== id) open_(k); }); requestAnimationFrame(tick);
 addEventListener("load", () => location.hash.length > 1 ? open_(location.hash.slice(1)) : fresh({world: "lakes_fine", size: 100, model: "light", precision: "float64", seed: dice()}));
