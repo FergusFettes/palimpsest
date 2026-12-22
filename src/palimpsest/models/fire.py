@@ -410,6 +410,11 @@ class Fire(Process):
 
     # ---- pictures ----------------------------------------------------------------------------------
 
+    def look(self) -> list:
+        """What the page needs to draw `pixels`."""
+        return [dict(key="burned", group="Fire", label="Burned this year", type="ramp", ramp="burn", status="modelled", unit="%", per=100 / 255, max=100, text="Share of the ground burned in the year shown. Most years nothing burns."),
+                dict(key="since", group="Fire", label="Years since fire", type="ramp", ramp="after", status="modelled", unit="years", per=1, max=100, none=255, text="Average over the cell. The far end is 100 years or more, or never since this world began. Hatched: too wet to burn.")]
+
     def pixels(self) -> dict:
         frac = np.asarray(self.fields["site_fraction"])
         dry = np.maximum(frac * (1 - self.wet), 0)

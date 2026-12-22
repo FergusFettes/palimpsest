@@ -29,6 +29,8 @@ def main():
             p.add_argument("--years", type=int, default=200)
             p.add_argument("--float32", action="store_true", help="faster 32-bit numbers, for viewing only")
             p.add_argument("--clearer", action="store_true", help="add the scripted clearer")
+            p.add_argument("--disturbance", default="reset", help="what kills whole stands: reset (weald's random one), none, or fire")
+            p.add_argument("--starts", type=float, default=1.0, help="fires started per 100 km2 a year, with --disturbance fire")
             p.add_argument("--scientific", action="store_true", help="refuse experiments")
     a = ap.parse_args()
     os.environ.setdefault("JAX_COMPILATION_CACHE_DIR", str(a.runs.resolve() / ".jaxcache"))
@@ -45,7 +47,7 @@ def main():
     elif a.do == "record":
         from .session import Live
 
-        s = Live(dict(world=a.world, size=a.size, square=a.square, box=a.box, model=a.model, seed=a.seed, scientific=a.scientific, precision="float32" if a.float32 else "float64"))
+        s = Live(dict(world=a.world, size=a.size, square=a.square, box=a.box, model=a.model, seed=a.seed, scientific=a.scientific, disturbance=a.disturbance, starts=a.starts, precision="float32" if a.float32 else "float64"))
         if a.clearer:
             s.act("policy", {})
         t = time.perf_counter()

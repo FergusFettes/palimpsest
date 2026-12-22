@@ -1,6 +1,8 @@
 """Fire. What each test expects was written down before it was first run."""
 
+import json
 import math
+import zlib
 
 import numpy as np
 import pytest
@@ -162,3 +164,29 @@ def test_off_means_off():
     w = build(dict(world="island", size=32))
     assert [p.name for p in w.parts] == ["ground", "trees"] and not {"burned", "dtr", "cover_needle"} & set(w.board.past)
     assert "burned" not in w.parts[1].ledger and "no fire" in spring_fire(w)["reason"]
+
+
+def test_the_page_gets_fire_and_can_light_one(tmp_path):
+    from palimpsest.session import Live, Recorded, runs
+
+    def head(b):
+        b = zlib.decompress(b)
+        n = int.from_bytes(b[:4], "little")
+        return json.loads(b[4 : 4 + n]), b[4 + n :]
+
+    s = Live(ISLAND | {"starts": 100.0})
+    h, _ = s.head()
+    assert h["can_light"] and [m["key"] for m in h["layers"]][-2:] == ["burned", "since"]
+    for i in range(1, 9):
+        p, data = head(s.packet(i))
+    n, T = 32 * 32, len(h["detail"]["labels"])
+    assert p["layers"][-2:] == ["burned", "since"] and len(data) == n * (5 * len(p["layers"]) + 1 + T)
+    r = s.act("light", {"place": [32 * s.world.grid.cell_m / 2] * 2, "how": SPRING})
+    p, data = head(s.packet(r["packet"]))
+    k = p["layers"].index("burned")
+    assert r["ok"] and p["why"] == "light" and any(data[k * n : (k + 1) * n])
+    s.save(tmp_path, "burnt")
+    assert runs(tmp_path) and head(Recorded(tmp_path / "burnt").packet(r["packet"]))[0]["why"] == "light"
+    with pytest.raises(ValueError, match="wind"):
+        s.act("light", {"place": [100, 100], "how": SPRING | {"wind": 99}})
+    assert not Live(dict(world="island", size=32)).head()[0]["can_light"]

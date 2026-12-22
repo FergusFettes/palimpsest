@@ -6,6 +6,7 @@ const RAMPS = {
   heat: ["#fbf3c4", "#f5c56b", "#e5823f", "#bd3f35", "#6d1d3a"], rain: ["#f1f3e4", "#b5dbd3", "#62aec2", "#2f72a8", "#1f3a78"], wet: ["#efeeda", "#a9d3c3", "#4f9fb0", "#215f8b", "#14305e"],
   dry: ["#f6f1d6", "#e3c77c", "#c08f45", "#85572f", "#4b2e23"], sun: ["#f7f2df", "#f7d774", "#ee9c3c", "#b84a2f"], balance: ["#7e421e", "#d9a766", "#ecece6", "#7db4c9", "#1b5686"],
   height: ["#8aa67c", "#c3c98d", "#dcc48a", "#b48a62", "#8a6a5a", "#f0ece6"], steep: ["#f4f1e6", "#cdbb9a", "#8d7a6e", "#3e3a45"], soil: ["#efe4c8", "#c69c6a", "#7d5233", "#3d2619"],
+  burn: ["#ece8d8", "#e8a15a", "#b8432f", "#5a1a20", "#1d1210"], after: ["#1d1210", "#7d3524", "#d08d4e", "#dcd3a0", "#a9bd93"],
   lime: ["#a03c5c", "#dfb9ab", "#f2efdf", "#8fb0a0", "#2f6f7c"], green: ["#ece8d0", "#b7cc8a", "#5f9f5a", "#1f6a45", "#0d3b30"]};
 const MONTH = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"], NONE = 65535;
 const PLACES = [
@@ -53,7 +54,7 @@ async function ground(keep) {
   G.elev = elev; if (!keep) map.world({nx, ny, cell: W.cell_m, elev, land, ...more});
   const pc = {height: "Tree height", cover: "Canopy cover"};
   G.layers.unshift({key: "forest", group: "Forest", label: "Forest", status: "modelled", text: "Dots are a drawing, not single trees. How many shows the cover, and their colours, blended with the cell's average, follow each species' share."},
-    ...W.layers.filter(l => l.type === "ramp").map(l => ({key: l.key, group: "Forest", label: pc[l.key] || l.label, unit: l.unit, status: "modelled", ramp: "green", live: l.key, lo: 0, step: l.per, max: l.max, digits: 0, text: l.key === "height" ? "Tallest tree in the cell." : "Share of the ground under crowns."})),
+    ...W.layers.filter(l => l.type === "ramp").map(l => ({key: l.key, group: l.group || "Forest", label: pc[l.key] || l.label, unit: l.unit, status: "modelled", ramp: l.ramp || "green", live: l.key, lo: 0, step: l.per, max: l.max, none: l.none, digits: 0, text: l.text || (l.key === "height" ? "Tallest tree in the cell." : "Share of the ground under crowns.")})),
     {key: "basal", group: "Forest", label: "Basal area", unit: "m²/ha", status: "modelled", ramp: "green", live: "basal", lo: 0, step: W.detail.per, max: 60, digits: 1, text: "Trunk area at chest height. Click a species in the table to see it alone."});
 }
 let since = 0, flow = 0; // years a second that really reach this page
@@ -84,7 +85,7 @@ async function send(u, b) { const r = await ask(at(u), b); if (r.ok === false) {
 const cur = () => G.layers.find(l => l.key === view) || G.layers[0];
 function values(l) {
   if (l.live === "basal") { const T = W.detail.labels.length, s = solo; return Float32Array.from(E.total, (v, i) => !W.land[i] ? NaN : v * l.step * (s === null ? 1 : E.share[i * T + s] / 255)); }
-  if (l.live) return F && Float32Array.from(F[l.live], (v, i) => W.land[i] ? v * l.step : NaN);
+  if (l.live) return F && Float32Array.from(F[l.live], (v, i) => W.land[i] && v !== l.none ? v * l.step : NaN);
   const k = l.months ? month : 0; l.memo ||= {}; if (l.memo[k]) return l.memo[k];
   const c = W.c, out = new Float32Array(c), get = (m, i) => { const v = l.data[m * c + i]; return v === NONE ? NaN : l.lo + v * l.step; };
   if (l.months && k < 0) for (let i = 0; i < c; i++) { let s = 0; for (let m = 0; m < 12; m++) s += get(m, i); out[i] = l.agg === "mean" ? s / 12 : s; } else for (let i = 0; i < c; i++) out[i] = get(k, i);
@@ -102,8 +103,8 @@ const LUT = {}; const lut = n => LUT[n] ||= (() => { const c = RAMPS[n].map(rgb)
 function paint(fade) {
   if (!W || !F || !E) return; const {nx, ny, c} = W, l = cur();
   if (view === "forest") {
-    const cov = new Uint8Array(2 * c); for (let i = 0; i < c; i++) { cov[2 * i] = W.land[i] ? F.cover[i] : 0; cov[2 * i + 1] = F.height[i]; }
-    if (E.mix !== true) { E.mix = true; map.next("uTree", 4 * nx, 4 * ny, "c", mixed(), false); } map.next("uCover", nx, ny, "rg", cov, !map.show.cells); if (!fade) map.fade = {uCover: 1, uTree: 1}; map.mode = 0;
+    const cov = new Uint8Array(4 * c); for (let i = 0; i < c; i++) { cov[4 * i] = W.land[i] ? F.cover[i] : 0; cov[4 * i + 1] = F.height[i]; cov[4 * i + 2] = F.burned ? F.burned[i] : 0; }
+    if (E.mix !== true) { E.mix = true; map.next("uTree", 4 * nx, 4 * ny, "c", mixed(), false); } map.next("uCover", nx, ny, "c", cov, !map.show.cells); if (!fade) map.fade = {uCover: 1, uTree: 1}; map.mode = 0;
   } else {
     const v = values(l), out = new Uint8Array(4 * c); if (l.colours) { const C = l.colours.map(rgb); for (let i = 0; i < c; i++) if (Number.isFinite(v[i])) { out.set(C[v[i]] || [160, 160, 160], 4 * i); out[4 * i + 3] = 255; } }
     else { const [a, b] = range(l), t = lut(l.ramp); for (let i = 0; i < c; i++) if (Number.isFinite(v[i])) { const q = 3 * Math.max(0, Math.min(255, (v[i] - a) / (b - a) * 255 | 0)); out[4 * i] = t[q]; out[4 * i + 1] = t[q + 1]; out[4 * i + 2] = t[q + 2]; out[4 * i + 3] = 255; } }
@@ -131,15 +132,17 @@ function key() {
     const y = mk("Year", -1, null, "The whole year"); y.className = "yr"; $("months").replaceChildren(...MONTH.map((n, m) => mk(n[0], m, 2 + 26 * (l.means[m] - lo) / (hi - lo), `${n}: ${fmt(l.means[m], l.digits || 0)} ${l.unit}`)), y);
   }
 }
+const GROUPS = ["Forest", "Fire", "Water", "Climate", "Ground"];
 const press = (b, on) => { for (const o of b.parentNode.children) o.setAttribute("aria-pressed", o === b); on(); };
 function controls() {
-  const groups = [...new Set(G.layers.map(l => l.group))].sort((a, b) => ["Forest", "Water", "Climate", "Ground"].indexOf(a) - ["Forest", "Water", "Climate", "Ground"].indexOf(b));
+  const groups = [...new Set(G.layers.map(l => l.group))].sort((a, b) => GROUPS.indexOf(a) - GROUPS.indexOf(b));
   $("groups").replaceChildren(...groups.map(g => { const d = el("details", {open: true}, el("summary", {}, g)); for (const l of G.layers.filter(l => l.group === g)) { const s = el("i"); s.style.background = swatch(l); const b = el("button", {className: "lay", title: l.text}, s, l.label, el("span", {className: "st " + l.status, textContent: ["assumed", "invented"].includes(l.status) ? cap(l.status) : ""})); b.dataset.k = l.key; b.setAttribute("aria-pressed", l.key === view); b.onclick = () => setView(l.key); d.append(b); } return d; }));
   const O = [["rivers", "Rivers"], ["names", "Names"], ["contours", "Contours"], ["relief", "Relief"], ["cells", "Show cells"]].filter(([k]) => map.around || !["rivers", "names"].includes(k));
   $("over").replaceChildren(...O.map(([k, t]) => { const i = el("input", {type: "checkbox", checked: map.show[k]}); i.onchange = () => { map.show[k] = i.checked; paint(); }; return el("label", {}, i, t); }));
-  $("acts").replaceChildren(...[{kind: "look"}, ...W.tools, ...(W.can_paint ? [{kind: "paint"}] : [])].map((t, i) => { const b = el("button", {className: "act"}, icon(t.kind), {look: "Inspect", paint: "Paint"}[t.kind] || cap(t.kind), el("kbd", {textContent: i + 1})); b.dataset.k = t.kind; b.setAttribute("aria-pressed", t.kind === tool); b.onclick = () => setTool(t.kind); return b; }));
+  $("acts").replaceChildren(...[{kind: "look"}, ...W.tools, ...(W.can_paint ? [{kind: "paint"}] : []), ...(W.can_light ? [{kind: "fire"}] : [])].map((t, i) => { const b = el("button", {className: "act"}, icon(t.kind), {look: "Inspect", paint: "Paint", fire: "Light"}[t.kind] || cap(t.kind), el("kbd", {textContent: i + 1})); b.dataset.k = t.kind; b.setAttribute("aria-pressed", t.kind === tool); b.onclick = () => setTool(t.kind); return b; }));
   if (W.choices && W.choices.plant) $("what").replaceChildren(...W.choices.plant.map(x => el("option", {value: x, textContent: cap(x), selected: x === "oak"})));
   $("knobs").replaceChildren(...(W.knobs.length ? W.knobs.map(k => { const o = el("output"), i = el("input", {type: "range", min: k.min, max: k.max, step: k.step, value: k.value}), t = () => o.textContent = `${i.value} ${k.unit}`; i.setAttribute("aria-label", k.label); i.oninput = t; t(); i.onchange = () => serial(async () => { const r = await send("experiment", {part: k.part, knob: k.key, value: +i.value}); if (r) { W.notes = r.notes; k.value = +i.value; await ground(true); controls(); key(); paint(); notes(); say(`From year ${fmt(r.year)}: ${k.label.toLowerCase()} ${i.value} ${k.unit}.`); } }); return el("div", {}, el("label", {}, k.label, o), i); }) : [el("p", {textContent: "This run is marked scientific, so nothing can be changed by hand."})]), el("p", {textContent: "This is an experiment on the world, not something a person in it could do. It is written in the run's log."}));
+  document.body.classList.toggle("fires", !!W.can_light); $("clim").querySelector("h3").textContent = W.knobs.some(k => k.part === "fire") ? "Change the climate and fire" : "Change the climate";
   notes(); key(); painter.world();
 }
 function notes() { $("about").replaceChildren(...W.notes.map(n => el("div", {}, el("h3", {}, n.what + " ", el("span", {className: "st " + n.status.replace("prior", "assumed"), textContent: cap(n.status.replace("prior", "assumed"))})), el("p", {textContent: n.text}))), ...(map.around ? [el("div", {}, el("h3", {}, "Backdrop"), el("p", {textContent: "Rivers and names are today's, from Ordnance Survey open data, without channels people dug. River width is drawn from the length of river upstream. The faded land outside the frame is 1 km terrain and is not simulated. The model reads none of these."}))] : []), el("div", {}, el("h3", {}, "Made with"), el("p", {textContent: `weald ${W.settings.versions.weald.slice(0, 7)}, wold ${W.settings.versions.wold.slice(0, 7)}, seed ${W.settings.seed}${W.settings.precision === "float32" ? ", 32-bit numbers, for viewing only" : ""}.`}))); }
@@ -180,15 +183,21 @@ function purse() {
   if (!W || W.work === undefined) return; $("work").hidden = W.free; const m = W.work_max || 2000, c = Math.min(cost(), W.work), q = $("purse").children, r = radius(), h = Math.PI * r ** 2 / 1e4; q[0].style.width = 100 * W.work / m + "%"; q[1].style.left = 100 * (W.work - c) / m + "%"; q[1].style.width = 100 * c / m + "%"; $("left").textContent = `${fmt(W.work)} of ${fmt(m)}`;
   const size = !r ? "One cell" : `${r < 1000 ? fmt(r) + " m" : fmt(r / 1000, 1) + " km"} radius`; $("ro").textContent = !r || tool === "look" || tool === "paint" || W.free ? size + (r ? `, ${fmt(h, h < 10 ? 1 : 0)} ha` : "") : `${fmt(h, h < 10 ? 1 : 0)} ha for ${fmt(cost(), cost() < 10 ? 1 : 0)} work`; $("ro").style.color = !W.free && tool !== "look" && tool !== "paint" && cost() > W.work ? "var(--hot)" : "";
 }
-function setTool(k) { tool = k; document.body.classList.toggle("painting", k === "paint"); $("paint").hidden = k !== "paint"; if (k === "paint") painter.open(); else if (hist.length) past(); for (const b of $("acts").children) b.setAttribute("aria-pressed", b.dataset.k === k); $("brush").hidden = false; $("what").hidden = k !== "plant"; painter.drop(); painter.ready(); slide(); purse(); map.draw(); tip(); }
+function setTool(k) { tool = k; document.body.classList.toggle("painting", k === "paint"); $("paint").hidden = k !== "paint"; if (k === "paint") painter.open(); else if (hist.length) past(); for (const b of $("acts").children) b.setAttribute("aria-pressed", b.dataset.k === k); $("brush").hidden = k === "fire"; $("fire").hidden = k !== "fire"; $("what").hidden = k !== "plant"; painter.drop(); painter.ready(); slide(); purse(); map.draw(); tip(); }
 
 // ---- the pointer ------------------------------------------------------------------------------------------
+const weather = () => ({month: +$("fmonth").value, dry_days: +$("fdry").value, wind: +$("fwind").value, source: +$("ffrom").value, hours: +$("fhours").value});
+function torch(x) { // where it starts, and which way the wind takes it
+  const w = weather(), a = (w.source + 90) * Math.PI / 180, l = 14 + 3 * w.wind, {x: p, y: q} = hover, X = p + l * Math.cos(a), Y = q + l * Math.sin(a);
+  for (const [c, n] of [["#f7f6f0", 5], ["#b0134f", 2]]) { x.strokeStyle = c; x.lineWidth = n; x.beginPath(); x.arc(p, q, 5, 0, 7); if (w.wind) { x.moveTo(p + 5 * Math.cos(a), q + 5 * Math.sin(a)); x.lineTo(X, Y); for (const d of [2.6, -2.6]) { x.moveTo(X, Y); x.lineTo(X + 8 * Math.cos(a + d), Y + 8 * Math.sin(a + d)); } } x.stroke(); }
+}
+function light(p) { const how = weather(); serial(async () => { const r = await send("light", {place: p, how}); if (r) say(`Year ${fmt(r.year)}: it burned ${r.did.ha < .1 ? "under 0.1" : fmt(r.did.ha, r.did.ha < 100 ? 1 : 0)} ha and killed ${fmt(r.did["stems killed"])} trees.`); }); }
 const ring = (x, a, b, r, c) => { x.beginPath(); x.arc(a, b, Math.max(3, r), 0, 7); x.lineWidth = 3.5; x.strokeStyle = "#f7f6f0"; x.stroke(); x.lineWidth = 1.75; x.strokeStyle = c; x.stroke(); };
 map.marks = x => {
   if (!W || !E) return; const c = map.cam; if (tool === "paint") painter.dim(x);
   if (pick && pick.r) ring(x, ...map.toPx(pick.mx, pick.my), pick.r * c.s, "#b0134f"); else if (pick) { const [a, b] = map.toPx(pick.x * W.cell_m, pick.y * W.cell_m), s = W.cell_m * c.s; x.lineWidth = 4; x.strokeStyle = "#f7f6f0"; x.strokeRect(a, b, s, s); x.lineWidth = 2; x.strokeStyle = "#b0134f"; x.strokeRect(a, b, s, s); }
   for (const a of E.h.actors) if (a.policy) { const [q, r] = map.toPx(...a.place); x.beginPath(); x.moveTo(q, r); x.lineTo(q - 6, r - 11); x.arc(q, r - 14, 7, Math.PI * .85, Math.PI * .15); x.closePath(); x.fillStyle = "#b0134f"; x.strokeStyle = "#f7f6f0"; x.lineWidth = 2; x.stroke(); x.fill(); x.font = "600 12px 'Avenir Next',sans-serif"; x.lineWidth = 3; x.strokeText(a.name, q + 11, r - 10); x.fillStyle = "#1c2733"; x.fillText(a.name, q + 11, r - 10); }
-  if (tool !== "look") painter.marks(x); else if (hover && radius() && !(drag && drag.m)) ring(x, hover.x, hover.y, radius() * c.s, "#1c2733");
+  if (tool === "fire") { if (hover) torch(x); } else if (tool !== "look") painter.marks(x); else if (hover && radius() && !(drag && drag.m)) ring(x, hover.x, hover.y, radius() * c.s, "#1c2733");
   const k = [50, 100, 200, 500, 1000, 2000, 5000, 10000].findLast(k => k * c.s < 130) || 50; $("sb").style.width = k * c.s + "px"; $("sl").textContent = k < 1000 ? k + " m" : k / 1000 + " km";
 };
 function tip() {
@@ -204,7 +213,7 @@ function tip() {
 }
 let drag = null; const cv = $("top");
 cv.oncontextmenu = e => e.preventDefault();
-cv.onpointerdown = e => { cv.focus({preventScroll: true}); if (tool !== "look" && e.button === 0 && !e.shiftKey) { painter.down(e); return; } drag = {x: e.clientX, y: e.clientY, cx: map.cam.x, cy: map.cam.y, m: false}; try { cv.setPointerCapture(e.pointerId); } catch {} };
+cv.onpointerdown = e => { cv.focus({preventScroll: true}); if (tool === "fire" && e.button === 0 && !e.shiftKey) { if (W && E) light(map.toMap(e.clientX, e.clientY)); return; } if (tool !== "look" && e.button === 0 && !e.shiftKey) { painter.down(e); return; } drag = {x: e.clientX, y: e.clientY, cx: map.cam.x, cy: map.cam.y, m: false}; try { cv.setPointerCapture(e.pointerId); } catch {} };
 cv.onpointermove = e => { if (!W) return; hover = {x: e.clientX, y: e.clientY}; if (painter.busy()) painter.move(e); else if (drag) { const dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (Math.hypot(dx, dy) > 5) { drag.m = true; cv.classList.add("drag"); } if (drag.m) { map.cam.x = drag.cx - dx / map.cam.s; map.cam.y = drag.cy - dy / map.cam.s; map.clamp(); map.draw(); } } else if (tool !== "look") map.draw(); tip(); };
 cv.onpointerleave = () => { hover = null; map.draw(); tip(); };
 cv.onpointerup = e => {
@@ -219,7 +228,7 @@ function work(path) { // clear or plant along a stroke, as the player
 cv.addEventListener("wheel", e => { e.preventDefault(); if (W) map.zoom(Math.exp(-e.deltaY * (e.ctrlKey ? .01 : .0018)), e.clientX, e.clientY); }, {passive: false}); cv.ondblclick = () => {};
 addEventListener("keydown", e => {
   if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName) && e.target.type !== "range" && e.target.type !== "checkbox" || document.querySelector("dialog[open]") || e.metaKey || e.ctrlKey || !W) return;
-  if (e.key === " " && e.target.tagName !== "BUTTON") { e.preventDefault(); $("play").click(); } else if ("1234".includes(e.key)) { const b = $("acts").children[e.key - 1]; if (b) b.click(); } else if (e.key === "[" || e.key === "]") resize((radius() || W.cell_m * .5) * (e.key === "]" ? 1.25 : .8)); else if (e.key === "z" && tool === "paint") $("pundo").click(); else if (e.key === "+" || e.key === "=") map.zoom(1.3, innerWidth / 2, innerHeight / 2); else if (e.key === "-") map.zoom(1 / 1.3, innerWidth / 2, innerHeight / 2); else if (e.key === "0") map.fit(); else if (e.key === "Escape") { if (tool !== "look") setTool("look"); else { pick = null; if (E) table(); map.draw(); } }
+  if (e.key === " " && e.target.tagName !== "BUTTON") { e.preventDefault(); $("play").click(); } else if ("12345".includes(e.key)) { const b = $("acts").children[e.key - 1]; if (b) b.click(); } else if (e.key === "[" || e.key === "]") resize((radius() || W.cell_m * .5) * (e.key === "]" ? 1.25 : .8)); else if (e.key === "z" && tool === "paint") $("pundo").click(); else if (e.key === "+" || e.key === "=") map.zoom(1.3, innerWidth / 2, innerHeight / 2); else if (e.key === "-") map.zoom(1 / 1.3, innerWidth / 2, innerHeight / 2); else if (e.key === "0") map.fit(); else if (e.key === "Escape") { if (tool !== "look") setTool("look"); else { pick = null; if (E) table(); map.draw(); } }
 });
 
 // ---- choosing a world -------------------------------------------------------------------------------------
@@ -251,12 +260,14 @@ async function menu() { const m = await ask("/menu"), b = (t, s, f) => { const x
   $("menu").replaceChildren(...(S.length ? [el("h3", {textContent: "Starting forests", style: "margin-top:18px"}), ...S.map(x => b(x.name, x.title, () => fresh({from: x.name, seed: dice()})))] : []), ...(L.length ? [el("h3", {textContent: "Open now", style: "margin-top:18px"}), ...L.map(x => b(named(x, x.name), `year ${fmt(x.years)}`, () => open_(x.id)))] : []), ...(R.length ? [el("h3", {textContent: "Saved runs", style: "margin-top:18px"}), ...R.map(x => { const on = el("button", {className: "b sm", textContent: "Carry on", title: "Open it as a live world, from its last year. The saved run stays as it is."}); on.onclick = () => { $("dworld").close(); wait("Opening the saved world", "It carries on from its last year."); serial(async () => open_((await ask("/resume", {name: x.name})).id)); }; return el("div", {className: "runrow"}, b(x.name, `${named(x, x.place)}, ${fmt(x.years)} years`, () => serial(async () => open_((await ask("/play", {name: x.name})).id, true))), on); })] : [])); }
 const dice = () => 1 + Math.random() * 99999 | 0;
 const fresh = (o, paintFirst) => { const cut = o.world === "place" && o.size < 1000; wait(cut ? `Cutting the ground of ${o.name}` : "Building the world", cut ? "Terrain, rivers, rock and climate, from files on this machine. 10 to 40 seconds the first time, quick after that." : "The first years take a few seconds."); setPlay(false); serial(async () => { try { open_((await ask("/new", o)).id, !paintFirst, paintFirst); } catch (e) { if (W) $("wait").hidden = true; throw e; } }); };
-const begin = paintFirst => { $("dworld").close(); const own = kept(), b = picker.box, p = picker.pin, o = {world: own ? place : "place", size: +$("size").value, model: $("model").value, precision: $("precision").value, seed: dice()};
+const begin = paintFirst => { $("dworld").close(); const own = kept(), b = picker.box, p = picker.pin, o = {world: own ? place : "place", size: +$("size").value, model: $("model").value, precision: $("precision").value, disturbance: $("disturbance").value, seed: dice()};
   if (!own) { o.box = b; o.name = p && p.x >= b[0] && p.x <= b[2] && p.y >= b[1] && p.y <= b[3] ? p.n : toRef((b[0] + b[2]) / 2e4 | 0, (b[1] + b[3]) / 2e4 | 0); } fresh(o, paintFirst); };
 $("new").onclick = () => begin(false); $("newpaint").onclick = () => begin(true);
 
 $("play").onclick = () => { if (ended && !playing) { next = 0; ended = false; hist = []; } setPlay(!playing); };
 $("rate").replaceChildren(...[[5, "5"], [15, "15"], [60, "60"], [1000, "Max"]].map(([v, t]) => { const b = el("button", {textContent: t, title: v > 60 ? "As fast as the model runs" : `At most ${v} years a second`}); b.setAttribute("aria-pressed", v === speed); b.onclick = () => press(b, () => speed = v); return b; }));
+$("fmonth").replaceChildren(...MONTH.map((m, i) => el("option", {value: i + 1, textContent: m, selected: i === 3})));
+for (const [i, u] of [["fdry", "days"], ["fwind", "m/s"], ["fhours", "hours"]]) { const t = () => $(i + "o").textContent = `${$(i).value} ${u}`; $(i).oninput = t; t(); }
 for (const b of document.querySelectorAll("[data-tab]")) b.onclick = () => { for (const o of document.querySelectorAll("[data-tab]")) o.setAttribute("aria-pressed", o === b); $("trees").hidden = b.dataset.tab !== "trees"; $("folk").hidden = b.dataset.tab !== "folk"; if (hist.length) past(); };
 $("unpick").onclick = () => { pick = null; table(); map.draw(); }; $("bclim").onclick = () => $("clim").hidden = !$("clim").hidden; $("babout").onclick = () => $("dabout").showModal(); $("bworld").onclick = () => { $("dworld").showModal(); choose(place, true); $("q").focus(); menu().catch(e => say(e.message)); relief().then(() => { picker.look(); }).catch(e => say(e.message)); }; $("bsave").onclick = () => $("dsave").showModal();
 $("bfull").onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); for (const b of document.querySelectorAll("[data-close]")) b.onclick = () => b.closest("dialog").close();

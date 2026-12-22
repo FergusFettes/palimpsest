@@ -12,7 +12,7 @@ import zlib
 from pathlib import Path
 
 from .build import build, load, settle, title
-from .commands import RULES, WORK_MAX, Command, Experiment, Paint
+from .commands import Light, RULES, WORK_MAX, Command, Experiment, Paint
 from .parts import YEAR
 
 
@@ -37,7 +37,9 @@ class Live:
         self.settings = settle(settings)
         self.world = world or build(self.settings)
         self.trees = next(p for p in self.world.parts if hasattr(p, "pixels"))
-        self.trees.filming = True
+        self.marks = [p for p in self.world.parts if p is not self.trees and hasattr(p, "pixels")]
+        for p in (self.trees, *self.marks):
+            p.filming = True
         self.lock = threading.Lock()
         self.packets, self.used = list(packets), time.monotonic()
         self._still("start")
@@ -57,7 +59,19 @@ class Live:
                     size=title(self.settings), painted=len(self.start()), notes=[n for p in w.parts for n in p.notes()],
                     can_paint=not w.scientific and any(p.paints for p in w.parts), knobs=[] if w.scientific else knobs, work_max=WORK_MAX,
                     tools=[dict(kind=k, min=r.min_size, max=r.max_size, per_ha=r.per_ha) for k, r in RULES.items() if k in kinds],
-                    **self.trees.look()), [g.land.astype("u1"), elev.clip(0, 65535).astype("<u2")]
+                    can_light=not w.scientific and any(p.lights for p in w.parts), **self._look()), [g.land.astype("u1"), elev.clip(0, 65535).astype("<u2")]
+
+    def _look(self) -> dict:
+        look = self.trees.look()
+        return look | {"layers": look["layers"] + [m for p in self.marks for m in p.look()]}
+
+    def _film(self) -> list:
+        """The frames kept since last asked, every part's pictures together."""
+        frames, others = self.trees.film(), [p.film() for p in self.marks]
+        for t, f in frames:
+            for o in others:
+                f |= o[t]
+        return frames
 
     def ground(self) -> bytes:
         """The ground's map layers as they stand now, and the scenery around them."""
@@ -76,8 +90,11 @@ class Live:
 
     def _still(self, why: str):
         """One picture of the world as it stands, so a command shows at once."""
-        self.trees.film()
-        self._packet([(self.world.t, self.trees.pixels())], 0, why)
+        self._film()
+        now = {}
+        for p in (self.trees, *self.marks):
+            now |= p.pixels()
+        self._packet([(self.world.t, now)], 0, why)
 
     def packet(self, i: int) -> bytes | None:
         """Packet i, running the world on if it does not exist yet."""
@@ -88,7 +105,7 @@ class Live:
             if i == len(self.packets):
                 t = time.perf_counter()
                 self.world.advance(self.world.t + self.trees.exchange)
-                self._packet(self.trees.film(), 1000 * (time.perf_counter() - t))
+                self._packet(self._film(), 1000 * (time.perf_counter() - t))
             return self.packets[i]
 
     def act(self, what: str, q: dict) -> dict:
@@ -115,6 +132,8 @@ class Live:
             elif what == "paint":
                 r = w.paint(Paint.from_dict(q | {"time": w.t}))
                 r = {k: r.get(k) for k in ("ok", "did", "reason")} | {"undo": w.can_undo(), "painted": len(self.start())}
+            elif what == "light":
+                r = w.light(Light.from_dict(q | {"time": w.t}))
             elif what == "undo":
                 r = w.undo()
                 r = {"ok": True, "undo": r["left"], "painted": len(self.start())}
