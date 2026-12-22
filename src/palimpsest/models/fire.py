@@ -280,7 +280,7 @@ class Fire(Process):
         return self.publish()
 
     def _clear(self):
-        self.burned, self.power = np.zeros(self.age.shape), np.zeros(self.grid.shape)
+        self.burned, self.power, self.shown = np.zeros(self.age.shape), np.zeros(self.grid.shape), np.zeros(self.age.shape)
 
     def begin(self, fields):
         self.fields = fields
@@ -370,11 +370,12 @@ class Fire(Process):
         w = Weather(m, how["dry_days"], t + day / 2, t - day / 2, how["wind"], how["source"])
         if not takes(w.moisture):
             raise Refused(f"it is too wet to burn: fine fuel holds {w.moisture:.0f}% water, and nothing takes above {EXTINCTION:.0f}%")
-        kept = self.burned, self.power
+        kept = self.burned, self.power, self.shown
         self._clear()
         ha = self.burn(f, w, place, 60 * how["hours"])
         event = {"burned": self.burned, "fire_intensity": self.power}
-        self.burned, self.power = 1 - (1 - kept[0]) * (1 - self.burned), np.maximum(kept[1], self.power)
+        # the year's own event may not have reached the trees yet, and this one does so at once: they stay apart
+        self.burned, self.power, self.shown = kept[0], kept[1], np.maximum(kept[2], self.burned)
         if not ha:
             raise Refused("nothing there would carry a fire: it is water, wet ground, burned lately, or broadleaves in leaf")
         self.lit += 1
@@ -390,10 +391,10 @@ class Fire(Process):
         self.values[knob] = value
 
     def state(self):
-        return {"age": self.age, "burned": self.burned, "power": self.power, "book": self.book, "lit": np.int64(self.lit), "starts": np.float64(self.values["starts"])}
+        return {"age": self.age, "burned": self.burned, "power": self.power, "shown": self.shown, "book": self.book, "lit": np.int64(self.lit), "starts": np.float64(self.values["starts"])}
 
     def load(self, s):
-        self.age, self.burned, self.power, self.book = (np.array(s[k]) for k in ("age", "burned", "power", "book"))
+        self.age, self.burned, self.power, self.shown, self.book = (np.array(s[k]) for k in ("age", "burned", "power", "shown", "book"))
         self.lit, self.values = int(s["lit"]), {"starts": float(s["starts"])}
 
     def notes(self):
@@ -408,7 +409,7 @@ class Fire(Process):
         tot = np.maximum(dry.sum(-1), 1e-9)
         with np.errstate(invalid="ignore"):
             age = np.where(np.isfinite(self.age), self.age, 1e6)
-        return dict(burned=np.ceil(255 * np.clip((self.burned * frac).sum(-1), 0, 1)).astype("u1"),
+        return dict(burned=np.ceil(255 * np.clip((np.maximum(self.burned, self.shown) * frac).sum(-1), 0, 1)).astype("u1"),
                     since=np.where(tot > 1e-6, np.minimum(254, (age * dry).sum(-1) / tot), 255).round().astype("u1"))
 
     def film(self) -> dict:

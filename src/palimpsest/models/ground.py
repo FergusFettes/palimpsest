@@ -55,8 +55,16 @@ class GroundPart(Process):
 
     def publish(self):
         if self._made != self.values:
-            self._made, self._out = dict(self.values), self.fields()
+            self._made, self._out = dict(self.values), self.fields() | ({"dtr": self.daily_range()} if "dtr" in self.writes else {})
         return self._out
+
+    def for_fire(self):
+        """Also publish the range between day and night, which a fire needs."""
+        self.writes += ("dtr",)
+
+    def daily_range(self) -> np.ndarray:
+        """Mean daily high less mean daily low by month, °C."""
+        return np.full((*self.grid.shape, 12), 7.0)
 
     def turn(self, knob, value):
         self.values[knob] = value
@@ -275,6 +283,9 @@ class WoldGround(GroundPart):
 
     def steepness(self):
         return np.nan_to_num(self.raw_tile.fields["slope"])
+
+    def daily_range(self):
+        return np.nan_to_num(self.raw_tile.fields["dtr"].astype(float), nan=7.0)
 
     def layers(self):
         t, m, land, v = self.raw_tile.fields, self.manifest, self.grid.land, self.values

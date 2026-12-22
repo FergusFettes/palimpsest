@@ -188,6 +188,28 @@ class Account:
         self.work, self.paid_to = self.balance(t) - cost, t
 
 
+@dataclass(frozen=True)
+class Light:
+    """An experimenter starts a fire at a place, in weather they choose. Not a command: nobody in the world did it."""
+
+    time: int
+    place: tuple[float, float]
+    how: dict  # month 1 to 12, dry_days, wind (m/s), source (compass bearing it blows from), hours
+
+    LIMITS = {"month": (1, 12), "dry_days": (0, 60), "wind": (0, 25), "source": (0, 360), "hours": (0.1, 12)}
+
+    @classmethod
+    def from_dict(cls, d: dict) -> Light:
+        how = d.get("how")
+        if not isinstance(how, dict) or set(how) != set(cls.LIMITS):
+            raise ValueError(f"a fire needs {', '.join(cls.LIMITS)}")
+        how = {k: _number(how[k], k, *cls.LIMITS[k]) for k in cls.LIMITS}
+        return cls(int(d["time"]), tuple(_number(v, "a place", -1e7, 1e7) for v in _two(d["place"])), how | {k: int(how[k]) for k in ("month", "dry_days")})
+
+    def as_dict(self) -> dict:
+        return {"time": self.time, "place": list(self.place), "how": self.how}
+
+
 class Refused(Exception):
     pass
 

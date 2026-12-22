@@ -19,7 +19,8 @@ SIZES = {"island": {32: "32 × 32, 240 m", 64: "64 × 64, 120 m", 128: "128 × 1
 CELLS = (100, 250, 1000)  # metres, for a place anyone picks
 MOST_CELLS, LEAST_SIDE = 40_000, 10
 SIZES["place"] = {c: f"{c} m cells" for c in CELLS}
-DEFAULTS = {"world": "island", "size": 64, "square": "", "box": [], "name": "", "start": [], "model": "light", "precision": "float64", "seed": 1, "scientific": False, "exchange_years": 5, "climate": {}}
+DEFAULTS = {"world": "island", "size": 64, "square": "", "box": [], "name": "", "start": [], "model": "light", "precision": "float64", "seed": 1, "scientific": False, "exchange_years": 5, "climate": {}, "disturbance": "reset", "starts": 1.0}
+DISTURBANCE = ("reset", "none", "fire")
 
 
 def _git(*args) -> str | None:
@@ -79,6 +80,11 @@ def settle(given: dict) -> dict:
         raise ValueError("precision must be float64 or float32")
     if s["scientific"] and s["precision"] != "float64":
         raise ValueError("a scientific run must use float64")
+    if s["disturbance"] not in DISTURBANCE:
+        raise ValueError(f"disturbance must be one of {', '.join(DISTURBANCE)}. The reset already stands for storms and fire, so it cannot run beside them; storms are not built")
+    s["starts"] = float(s["starts"])
+    if not 0 <= s["starts"] <= 100:
+        raise ValueError("starts must be between 0 and 100 fires per 100 km² a year")
     if not 1 <= s["exchange_years"] <= 100:
         raise ValueError("exchange_years must be between 1 and 100")
     return s
@@ -106,6 +112,7 @@ def title(s: dict) -> str:
 def build(given: dict | None = None) -> World:
     from .models.cuts import ground as cut_ground
     from .models.ground import STORE, Island, WoldGround, land_in
+    from .models.fire import Fire
     from .models.trees import Trees
 
     s = settle(given or {})
@@ -123,8 +130,12 @@ def build(given: dict | None = None) -> World:
         if k not in knobs or not knobs[k]["min"] <= float(v) <= knobs[k]["max"]:
             raise ValueError(f"climate {k}={v} is not allowed here")
         ground.turn(k, float(v))
-    trees = Trees(ground.classes, s["model"], int(s["exchange_years"]), s["precision"])
-    w = World(ground.grid, [ground, trees], s["seed"], s["scientific"], s | {"versions": VERSIONS | ({"ground_store": ground.store} if s["world"] != "island" else {})})
+    trees = Trees(ground.classes, s["model"], int(s["exchange_years"]), s["precision"], disturbance=s["disturbance"])
+    parts = [ground, trees]
+    if s["disturbance"] == "fire":
+        ground.for_fire()
+        parts.append(Fire(ground.classes, s["starts"]))
+    w = World(ground.grid, parts, s["seed"], s["scientific"], s | {"versions": VERSIONS | ({"ground_store": ground.store} if s["world"] != "island" else {})})
     for p in s["start"]:
         w.paint(Paint.from_dict(p), record=False)
     return w

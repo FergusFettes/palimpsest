@@ -14,6 +14,7 @@ from weald.run.runner import make
 
 from ..commands import Refused
 from ..parts import YEAR, Process
+from .burnt import NEEDLES, kill
 from .ground import TREE_FIELDS
 
 COLOURS = {"birch": "#b9c56a", "pine": "#1f5a4c", "hazel": "#b08a45", "oak": "#6d7d2a", "elm": "#5c9a4a", "alder": "#3f6f8f",
@@ -52,30 +53,38 @@ class Trees(Process):
     visible = ("cover", "height")
     handles = ("clear", "plant")
 
-    def __init__(self, classes, model="light", exchange_years=5, precision="float64", seed_rain=0.02):
+    def __init__(self, classes, model="light", exchange_years=5, precision="float64", seed_rain=0.02, disturbance="reset"):
+        """disturbance: "reset" is weald's own stand-in for storms and fire, a stand wiped once in 300 years. Under anything else it is off."""
         self.exchange = exchange_years * YEAR
         self.precision = precision
         self.classes, self.cfg, self.seed_rain = classes, MODELS[model], seed_rain
         self.filming, self._film = False, []
+        self.disturbance = disturbance
+        if disturbance == "fire":
+            self.reads = self.reads | {"burned": "last", "fire_intensity": "last"}
+            self.writes += ("cover_needle", "cover_broad")
 
     def start(self, grid, seed):
         self.grid, self.seed = grid, seed
         return {k: np.zeros(grid.shape) for k in self.writes}
 
     def begin(self, fields):
-        self.ground = BoardGround(self.grid, self.classes, fields)
+        self.ground = BoardGround(self.grid, self.classes, self._ground(fields))
+        off = {} if self.disturbance == "reset" else {"disturbance_interval": None}
         self.runner = make(recipe.load("forclim-like"), self.ground, dtype=self.precision, observe="stand", seed_rain=self.seed_rain,
-                           dispersal="two_dt", support_m=max(300.0, 1.5 * self.grid.cell_m), **self.cfg)
+                           dispersal="two_dt", support_m=max(300.0, 1.5 * self.grid.cell_m), **off, **self.cfg)
         self.taxa = list(self.runner.lib.names)
         self.trees = self.runner.init_state(0)
         self.acts = 0
         # stems since year 0, by taxon: standing = recruited + planted - died - felled
-        self.ledger = {k: np.zeros(len(self.taxa)) for k in ("recruited", "died", "planted", "felled")}
+        self.ledger = {k: np.zeros(len(self.taxa)) for k in ("recruited", "died", "planted", "felled", *(["burned"] if self.disturbance == "fire" else []))}
         self._look = jax.jit(self._observe)
         self.seen = self._see()
 
     def run(self, t0, t1, fields):
-        self.ground.now = fields
+        self.ground.now = self._ground(fields)
+        if "burned" in fields and fields["burned"].any():  # last year's fires, before this year's growth
+            self._burn(fields, [self.seed, 0xF14E, t0 // YEAR])
         y, end, block = t0 // YEAR, t1 // YEAR, self.exchange // YEAR
         while y < end:
             # Whole exchanges in one call, single years around a command: two lengths to compile, the same bits.
@@ -90,6 +99,27 @@ class Trees(Process):
                 if self.filming:
                     self._film.append(((y + i + 1) * YEAR, self.pixels()))
             y += n
+
+    @staticmethod
+    def _ground(fields):
+        return {k: v for k, v in fields.items() if k in TREE_FIELDS}
+
+    def _burn(self, event, key):
+        draw = np.random.SeedSequence(key).generate_state(1)[0]
+        self.trees, gone = kill(self.runner, self.trees, np.asarray(event["burned"]), np.asarray(event["fire_intensity"]), draw)
+        self.ledger["burned"] += gone
+        return int(gone.sum())
+
+    @property
+    def burns(self):
+        return self.disturbance == "fire"
+
+    def burn(self, event):
+        """A fire lit by hand, now."""
+        gone = self._burn(event, [self.seed, 0xF14E, 1, self.acts])
+        self.acts += 1
+        self.seen = self._see()
+        return {"stems killed": gone}
 
     def _observe(self, state):
         m = self.runner.model
@@ -106,12 +136,15 @@ class Trees(Process):
         raw = np.asarray(raw, float)
         cell = np.maximum(np.asarray(area, float).sum(-1), 1e-9)
         x = raw.sum(2)
-        return dict(ba=x[..., I["ba"]] / cell[..., None] * 1e4, cover=np.minimum(1, x[..., I["ca"]].sum(-1) / cell),
+        crown = x[..., I["ca"]]
+        needle = crown[..., np.isin(self.taxa, NEEDLES)].sum(-1) / np.maximum(crown.sum(-1), 1e-9)
+        return dict(needle=needle, ba=x[..., I["ba"]] / cell[..., None] * 1e4, cover=np.minimum(1, x[..., I["ca"]].sum(-1) / cell),
                     height=raw[..., I["hmax"]].max((2, 3)), stems=x[..., I["stems"]].sum(-1) / cell * 1e4)
 
     def publish(self):
         s = self.seen
-        return {"cover": s["cover"], "height": s["height"], "stems": s["stems"], "basal_area": s["ba"].sum(-1)}
+        out = {"cover": s["cover"], "height": s["height"], "stems": s["stems"], "basal_area": s["ba"].sum(-1)}
+        return out | {"cover_needle": s["cover"] * s["needle"], "cover_broad": s["cover"] * (1 - s["needle"])} if self.burns else out
 
     # ---- commands ------------------------------------------------------------------------------------
 

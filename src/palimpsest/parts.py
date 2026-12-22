@@ -136,6 +136,18 @@ class Process:
         """Set down what `how` says on a share (0 to 1) of each cell. Returns what it did, as plain numbers."""
         raise NotImplementedError
 
+    lights = False  # True if `light` starts a fire
+
+    def light(self, place, how: dict) -> tuple[Fields, dict]:
+        """Start a fire here, now. Returns the event, as fields, and what it did, as plain numbers."""
+        raise NotImplementedError
+
+    burns = False  # True if `burn` changes this part
+
+    def burn(self, event: Fields) -> dict:
+        """Suffer a fire lit by hand. Returns what it did, as plain numbers."""
+        raise NotImplementedError
+
     def turn(self, knob: str, value: float) -> None:
         """An experimenter moved a knob."""
         raise KeyError(knob)
