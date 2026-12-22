@@ -52,8 +52,8 @@ def test_cover_mix_and_limits_are_what_was_asked():
 
 
 def test_an_age_gives_the_height_weald_grows_to(monkeypatch):
-    """Thin stands that get no seedlings, set down as saplings and grown 60 years, against stands painted at 60.
-    Slow growers come out up to a fifth short: weald's lowest height class starts saplings at 2.4 m, not 1.3."""
+    """Thin stands that get no seedlings, painted at 30 and grown 30 years, against stands painted at 60. Not from saplings:
+    those lag weald's own curve in its lowest height classes, by a fifth at 60 years with 20 classes and less with more."""
     monkeypatch.setitem(MODELS, "light", dict(n_bins=20, est_cap=0.0))
     kinds = ("pine", "birch", "oak")
 
@@ -69,10 +69,10 @@ def test_an_age_gives_the_height_weald_grows_to(monkeypatch):
         r = t._raw_now()[..., t.taxa.index(k), :]
         return r[..., RAW.index("nh")].sum() / r[..., RAW.index("stems")].sum()
 
-    (w, grown), (_, aged) = world(0), world(60)
-    grown.run(0, 60 * YEAR, {k: w.board.now(k) for k in grown.reads})
+    (w, grown), (_, aged) = world(30), world(60)
+    grown.run(0, 30 * YEAR, {k: w.board.now(k) for k in grown.reads})
     got = {k: (round(height(aged, k), 1), round(height(grown, k), 1)) for k in kinds}
-    assert all(a == pytest.approx(b, rel=0.2) for a, b in got.values()), got
+    assert all(a == pytest.approx(b, rel=0.06) for a, b in got.values()), got
 
 
 def test_paint_is_logged_replayed_saved_and_undone(tmp_path):

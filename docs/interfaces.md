@@ -77,8 +77,8 @@ stands for fire and storms; any other name stops the run. wold's scour is water 
 
 Both fire fields are published at the end of a year. Trees apply them before they grow the next one.
 
-**Wanted from weald:** `burn(state, burned, intensity)`, or `clear` with a share per stand, species and height class. Until then `models/burnt.py` decides which trees
-die and calls a private function of weald's. Also fuel: fine litter, grass and dwarf shrubs, in kg/m².
+**weald decides which trees die**, by its `Runner.burn`, from species, trunk and intensity. Burnt broadleaves do not sprout again yet.
+**Wanted:** fuel, from whoever comes to hold it: fine litter, grass and dwarf shrubs, in kg/m².
 **Wanted from wold:** wind speed and direction, humidity, days with rain and lightning, by month. Until then `models/fire.py` uses the stand-ins listed at its top.
 Storms could use the same two-part form: a share and a strength per stand.
 

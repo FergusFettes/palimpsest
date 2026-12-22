@@ -61,7 +61,7 @@ up to a hectare with straight sides. The page blends dots across cell edges; *Sh
 | `world.py` | the loop, log, replay, save and load |
 | `commands.py`, `actors.py` | commands, rules and prices; views and the scripted clearer |
 | `models/` | the only code that knows weald and wold |
-| `models/fire.py`, `models/burnt.py` | fire; which trees it kills, until weald says |
+| `models/fire.py` | where fire starts and spreads, and how hard it burns; weald says which trees it kills |
 | `models/layers.py`, `models/scenery.py` | map layers and their status; rivers, names and backdrop |
 | `models/cuts.py`, `models/places.py` | ground cut on demand; finding a place by name |
 | `session.py`, `server.py` | packets, local server |

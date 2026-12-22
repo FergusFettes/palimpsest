@@ -10,7 +10,6 @@ import pytest
 from palimpsest.build import build, load, replay
 from palimpsest.commands import Experiment, Light
 from palimpsest.models import fire
-from palimpsest.models.burnt import death
 from palimpsest.models.fire import Weather, ellipses, moisture, spread
 from palimpsest.parts import YEAR
 
@@ -104,15 +103,6 @@ def test_wet_broadleaf_does_not_carry_fire():
     assert ha["leaf in July"] == 0 and ha["leaf in March"] > 0 and ha["pine in July"] > 0
 
 
-def test_big_trees_and_pines_live():
-    """Expect deaths to fall with size and rise with intensity. Also expected, and wrong: that a grown pine outlives a birch of its
-    size. SPITFIRE has one bark for all broadleaves, and at 35 cm it is no thinner than its boreal conifer's (0.32 die against 0.33)."""
-    h, d = np.array([1.3, 5, 10, 20]), np.array([0.5, 6, 14, 35])
-    pine, birch = death(h, d, True, 200), death(h, d, False, 200)
-    assert (np.diff(pine) < 0).all() and (np.diff(birch) < 0).all() and birch[0] > 0.9 and pine[-1] < 0.6 and birch[-1] < 0.6
-    assert (death(h, d, True, 3000) >= pine).all()
-
-
 def spring_fire(w, **how):
     c = w.grid.nx * w.grid.cell_m / 2
     return w.light(Light.from_dict(dict(time=0, place=[c, c], how=SPRING | how)))
@@ -156,8 +146,8 @@ def test_replay_and_going_on(tmp_path):
 def test_the_reset_and_fire_cannot_both_be_on():
     with pytest.raises(ValueError, match="cannot run beside"):
         build(ISLAND | {"disturbance": "reset+fire"})
-    interval = {d: build(dict(world="island", size=32, disturbance=d)).parts[1].runner.cfg.disturbance_interval for d in ("reset", "none", "fire")}
-    assert interval == {"reset": 300.0, "none": None, "fire": None}
+    used = {d: build(dict(world="island", size=32, disturbance=d)).parts[1].runner.cfg.disturbance for d in ("reset", "none", "fire")}
+    assert all(d == was for d, was in used.items())
 
 
 def test_off_means_off():

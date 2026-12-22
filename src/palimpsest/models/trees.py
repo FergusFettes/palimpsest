@@ -15,7 +15,6 @@ from weald.run.runner import make
 from ..commands import EDGES, Refused
 from ..parts import YEAR, Process
 from . import drift
-from .burnt import NEEDLES, kill
 from .ground import TREE_FIELDS
 
 COLOURS = {"birch": "#b9c56a", "pine": "#1f5a4c", "hazel": "#b08a45", "oak": "#6d7d2a", "elm": "#5c9a4a", "alder": "#3f6f8f",
@@ -31,6 +30,7 @@ NAMES = {"birch": ("Betula pendula and pubescens", "silver downy"), "pine": ("Pi
 MODELS = {"light": dict(n_bins=20), "full": dict(n_bins=40)}
 PLANTED_PER_HA = 2500.0
 MOST_STEMS_HA = 10_000.0  # young trees have small crowns: without a limit, 80% cover of seedlings is a million stems
+NEEDLES = ("pine", "juniper", "yew")
 AGES = 8  # ages drawn from a range
 I = {k: i for i, k in enumerate(RAW)}
 
@@ -78,9 +78,8 @@ class Trees(Process):
 
     def begin(self, fields):
         self.ground = BoardGround(self.grid, self.classes, self._ground(fields))
-        off = {} if self.disturbance == "reset" else {"disturbance_interval": None}
         self.runner = make(recipe.load("forclim-like"), self.ground, dtype=self.precision, observe="stand", seed_rain=0.0,
-                           dispersal="two_dt", support_m=max(300.0, 1.5 * self.grid.cell_m), **off, **self.cfg)
+                           dispersal="two_dt", support_m=max(300.0, 1.5 * self.grid.cell_m), disturbance=self.disturbance, **self.cfg)
         self.taxa = list(self.runner.lib.names)
         drift.attach(self.runner, lambda: self.arriving)
         self.drift(self.outside or drift.usual(self.taxa))
@@ -122,7 +121,8 @@ class Trees(Process):
 
     def _burn(self, event, key):
         draw = np.random.SeedSequence(key).generate_state(1)[0]
-        self.trees, gone = kill(self.runner, self.trees, np.asarray(event["burned"]), np.asarray(event["fire_intensity"]), draw)
+        self.trees, killed = self.runner.burn(self.trees, np.asarray(event["burned"]), np.asarray(event["fire_intensity"]), seed=draw)
+        gone = killed.sum((0, 1, 2), dtype=float)
         self.ledger["burned"] += gone
         return int(gone.sum())
 
@@ -198,7 +198,8 @@ class Trees(Process):
         if getattr(self, "_vigour", (None,))[0] != key:
             with jax.enable_x64(self.precision == "float64"):
                 f = {k: v[0] for k, v in self.runner.forcing(range(0, 1)).items()}
-                d = get("drivers", m.cfg.drivers).fn(m._env(f, self.trees, 0.0, self.runner.params), self.runner.params, m.cfg.off)
+                p = m.live(self.runner.params)
+                d = get("drivers", m.cfg.drivers).fn(m._env(f, self.trees, 0.0, p), p, m.cfg.off)
                 v = rates.combine([d["f_gdd"], d["f_drought"], d["f_wet"]], m.cfg.combine)
                 whole = lambda a: np.asarray(jnp.broadcast_to(a, (*self.trees["frac"].shape, m.T)), float)  # noqa: E731
                 self._vigour = key, whole(v), {"cold": whole(d["f_gdd"]), "dry": whole(d["f_drought"]), "wet": whole(d["f_wet"])}
@@ -294,7 +295,7 @@ class Trees(Process):
             ages = [a] if a == b else a + (b - a) * (np.arange(AGES) + 0.5) / AGES
             spread = np.zeros((area.size, K))  # share of this row's stems in each height class
             for age in ages:
-                at = np.clip((rates.logistic_height(v * age, h_max[t], r[t]) - rates.H0) / m.dh - 0.5, 0, K - 1)
+                at = np.clip((rates.logistic_height(v * age, h_max[t], r[t]) - rates.H0) / m.dh, 0, K - 1)  # class k stands at H0 + k dh
                 k = np.minimum(at.astype(int), K - 2)
                 spread[flat, k] += (k + 1 - at) / len(ages)
                 spread[flat, k + 1] += (at - k) / len(ages)
