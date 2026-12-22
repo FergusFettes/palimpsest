@@ -19,10 +19,10 @@
     {/each}
   </div>
   <div id="over">{#each over as [k, name] (k)}<label><input type="checkbox" checked={app.show[k]} onchange={(e) => app.overlay(k, e.currentTarget.checked)}>{name}</label>{/each}</div>
-  {#if app.herd}
+  {#if app.W!.life}
     {const m = $derived(Math.max(0, app.month))}
-    <div id="herd"><label><input type="checkbox" bind:checked={app.deer}>Deer</label><button class="tab" id="turn" aria-pressed={app.turning} title="Let the months go by" onclick={() => app.turn12(!app.turning)}>{app.turning ? "Stop" : "Play"} months</button>
-      {#if app.deer}<small>{MONTH[m]}: {fmt(app.herd.months[m].length / 5)} deer</small><span class="deer"><i class="hind"></i>Hind<i class="stag"></i>Stag<i class="calf"></i>Calf</span>{/if}
-      {#if app.herd.made_up}<b class="madeup">Plants and deer are made-up samples, not results</b>{/if}</div>
+    <div id="herd">{#if app.herd}<label><input type="checkbox" bind:checked={app.deer}>Deer</label>{:else}<span>{app.month < 0 ? "Whole year" : MONTH[m]}</span>{/if}<button class="tab" id="turn" aria-pressed={app.turning} title="Let the months go by" onclick={() => app.turn12(!app.turning)}>{app.turning ? "Stop" : "Play"} months</button>
+      {#if app.herd && app.deer}<small>{MONTH[m]}: {fmt(app.herd.months[m].length / 5)} deer</small><span class="deer"><i class="hind"></i>Hind<i class="stag"></i>Stag<i class="calf"></i>Calf</span>{/if}
+      {#if app.herd?.made_up}<b class="madeup">Plants and deer are made-up samples, not results</b>{/if}</div>
   {/if}
 </section>

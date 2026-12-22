@@ -9,6 +9,7 @@ import shutil
 import threading
 import time
 import zlib
+from collections import OrderedDict
 from pathlib import Path
 
 import numpy as np
@@ -19,6 +20,7 @@ from .parts import YEAR
 
 
 GROUND, STARTS = "ground.bin", "starts"
+WATCHED = 12  # packets
 
 
 def pack(head: dict, arrays: list) -> bytes:
@@ -42,6 +44,7 @@ class Live:
         self.trees.filming = True
         self.lock = threading.Lock()
         self.packets, self.used = list(packets), time.monotonic()
+        self.lives, self.watched = OrderedDict(), 0  # pictures of the ground plants by packet, while the page asks for them
         self._still("start")
 
     @classmethod
@@ -69,8 +72,27 @@ class Live:
             head, arrays = g.scenery()
         return pack(dict(layers=[m for m, _ in made], year=self.world.t // YEAR, **head), [a for _, a in made] + arrays)
 
-    def life(self) -> bytes:
-        """Ground plants and deer by month. Invented numbers, to try the pictures with."""
+    def life(self, i: int, made_up: bool = False) -> bytes | None:
+        """Ground plants at packet i by month, as weald has them. `made_up` fills in invented plants, and deer, to try the pictures with."""
+        with self.lock:
+            self.watched = len(self.packets) + WATCHED
+            if self.trees.plants:
+                if i not in self.lives:
+                    self._live_plants()
+                b = self.lives.get(i) or self.lives[next(reversed(self.lives))]
+                return b
+        return self._made_up() if made_up else None
+
+    def _live_plants(self):
+        from .models import plants
+
+        frac = np.asarray(self.world.board.now("site_fraction"), float)
+        made = plants.plant_layers(self.trees.plant_table(), frac, self.world.grid.land, "prior")
+        self.lives[len(self.packets) - 1] = pack(dict(layers=[m for m, _ in made], animals=[], made_up=False), [a for _, a in made])
+        while len(self.lives) > WATCHED:
+            self.lives.popitem(last=False)
+
+    def _made_up(self) -> bytes:
         from .models import plants
 
         with self.lock:
@@ -87,6 +109,8 @@ class Live:
         head = dict(times=[t for t, _ in frames], layers=layers, why=why, mean=d["mean"], stats=d["stats"], ms=round(ms),
                     actors=[dict(name=a.name, place=a.place, work=round(a.balance(w.t)), policy=a.policy, free=a.free) for a in w.accounts.values()])
         self.packets.append(pack(head, [f[k] for k in layers for _, f in frames] + [d["total"], d["share"]]))
+        if self.trees.plants and len(self.packets) <= self.watched:
+            self._live_plants()
 
     def _still(self, why: str):
         """One picture of the world as it stands, so a command shows at once."""

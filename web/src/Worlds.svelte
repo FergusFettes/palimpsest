@@ -23,7 +23,7 @@
   const NAMES: Record<string, string> = { lakes_fine: "Lake District", humber_fine: "Humber", humber: "Humber", island: "Island", britain: "Britain", place: "Place" };
 
   let canvas: HTMLCanvasElement, picker: Picker, loading: Promise<void> | null = null;
-  let place = $state("affric"), size = $state(100), model = $state("light"), precision = $state("float64"), box = $state.raw<Box>(PLACES[0].box!), menu = $state.raw<Menu | null>(null);
+  let place = $state("affric"), size = $state(100), model = $state("light"), precision = $state("float64"), plants = $state(false), box = $state.raw<Box>(PLACES[0].box!), menu = $state.raw<Menu | null>(null);
 
   const spot = $derived(PLACES.find((p) => p.k === place)), island = $derived(place === "island"), own = $derived(!!spot && !spot.pin); // own: a world with its own ground, not one cut for a box
   const sizes = $derived(spot?.sizes ?? CELLS), wide = $derived((box[2] - box[0]) / 1000), high = $derived((box[3] - box[1]) / 1000);
@@ -76,7 +76,7 @@
   const close = () => (app.worlds = false);
   function begin(then: "play" | "paint") {
     close();
-    const b = box, p = picker.pin, o: Wanted = { world: own ? place : "place", size, model, precision, seed: dice() };
+    const b = box, p = picker.pin, o: Wanted = { world: own ? place : "place", size, model, precision, plants, seed: dice() };
     if (!own) { o.box = b; o.name = p && p.x >= b[0] && p.x <= b[2] && p.y >= b[1] && p.y <= b[3] ? p.n : toRef(((b[0] + b[2]) / 2e4) | 0, ((b[1] + b[3]) / 2e4) | 0); }
     fresh(o, then);
   }
@@ -102,6 +102,7 @@
         {#if !island}<label id="widelab">Width and height, km<span class="two"><input class="txt" id="bw" type="number" min="1" aria-label="Width, km" value={wide} oninput={(e) => measure(+e.currentTarget.value, high)}><input class="txt" id="bh" type="number" min="1" aria-label="Height, km" value={high} oninput={(e) => measure(wide, +e.currentTarget.value)}></span></label>{/if}
         <label>Trees<select id="model" bind:value={model}><option value="light">20 diameter classes, faster</option><option value="full">40 diameter classes</option><option value="height">20 height classes, weald's older rules</option></select></label>
         <label>Numbers<select id="precision" bind:value={precision}><option value="float64">64-bit</option><option value="float32">32-bit, faster, for viewing only</option></select></label>
+        <label>Ground plants<select id="plants" bind:value={plants}><option value={false}>None</option><option value={true}>Grass, dwarf shrubs, bracken, early model</option></select></label>
       </div>
       <p id="est" class={{ bad }}>{bad || estimate}</p>
       <div class="go2"><button class="b go" id="new" disabled={!!bad} onclick={() => begin("play")}>Start from bare ground</button><button class="b" id="newpaint" disabled={!!bad} onclick={() => begin("paint")}>Paint a forest first</button></div>

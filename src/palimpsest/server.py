@@ -70,12 +70,13 @@ class Hub:
 
             with s.lock:
                 head, arrays = _with_place(s)
-                return pack(head | {"life": self.made_up}, arrays), "bin"
+                return pack(head | {"life": "live" if s.trees.plants else "made up" if self.made_up else ""}, arrays), "bin"
         if what == "ground":
             b = s.ground()
             return (b, "bin") if b is not None else js({"none": True})
         if what == "life":
-            return (s.life(), "bin") if self.made_up and s.kind == "live" else js({"none": True})
+            b = s.life(int(q.get("i", 0)), self.made_up) if s.kind == "live" else None
+            return (b, "bin") if b is not None else js({"none": True})
         if what == "packet":
             b = s.packet(int(q["i"]))
             return (b, "bin") if b is not None else js({"end": True})

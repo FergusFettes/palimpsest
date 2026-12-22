@@ -6,6 +6,7 @@ It holds no biology or hydrology of its own.
 
 ```sh
 uv run palimpsest serve                                   # http://127.0.0.1:8795, this machine only
+uv run palimpsest record heath --world lakes_fine --size 250 --plants   # with weald's grass, dwarf shrubs, bracken and wet grass
 uv run palimpsest serve --made-up --port 8797             # the same with invented ground plants and deer, marked as such
 uv run palimpsest record my-run --years 200 --clearer     # run without the page and save
 uv run palimpsest record nevis --world britain --square NN17 --size 40

@@ -62,10 +62,11 @@ class Trees(Process):
     handles = ("clear", "plant")
     drifts = True
 
-    def __init__(self, classes, model="light", exchange_years=5, precision="float64", seed=None):
+    def __init__(self, classes, model="light", exchange_years=5, precision="float64", seed=None, plants=False):
         self.exchange = exchange_years * YEAR
         self.precision = precision
-        self.classes, self.cfg, self.outside = classes, MODELS[model], seed or None
+        self.classes, self.cfg, self.outside = classes, MODELS[model] | ({"ground_layer": "simple"} if plants else {}), seed or None
+        self.plants = plants  # grass, dwarf shrubs, bracken and wet grass under the trees
         self.filming, self._film = False, []
 
     def start(self, grid, seed):
@@ -330,6 +331,7 @@ class Trees(Process):
     def notes(self):
         return [dict(what="Trees", status="prior", text=f"weald, {self.cfg['n_bins']} {'height' if self.runner.model.fixed_h else 'diameter'} classes. {self._seed_note()}"
                      + (" Run in 32-bit numbers, for viewing only." if self.precision == "float32" else "")),
+                *([dict(what="Ground plants", status="prior", text="weald's simple ground layer: four kinds by month under the trees' shade. Most of its numbers are assumed. They hold back tree seedlings.")] if self.plants else []),
                 dict(what="Work costs", status="invented", text="Game rules. They describe nobody.")]
 
     def _seed_note(self):
@@ -337,6 +339,10 @@ class Trees(Process):
         if not how["edges"]:
             return f"Seed from outside falls everywhere, {how['amount']['seeds']:g} per m² a year over {n} species, which is assumed."
         return f"Seed from outside comes from a wood with {how['amount']['cover']:g}% cover and {n} species beyond the {' and '.join(how['edges'])} edge{'s' * (len(how['edges']) > 1)}, which is assumed. It spreads by weald's own seed numbers."
+
+    def plant_table(self) -> dict:
+        """The last year of the ground plants by month (weald's Runner.ground_table)."""
+        return self.runner.ground_table(self.trees)
 
     # ---- pictures ------------------------------------------------------------------------------------
 

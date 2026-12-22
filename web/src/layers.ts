@@ -40,6 +40,7 @@ export function range(l: Layer): [number, number] {
   const least = (l.span || 0) * (l.agg === "sum" && k === "year" ? 4 : 1);
   if (l.ramp === "balance") { b = Math.max(Math.abs(a), Math.abs(b), least); a = -b; }
   else if (b - a < least) { const lo = (a + b - least) / 2; a = l.lo >= 0 ? Math.max(0, lo) : lo; b = a + least; }
+  if (l.kinds) { a = 0; b = app.most[l.key] = Math.max(b, app.most[l.key] ?? 0); }
   return (spans[k] = [a, b]);
 }
 

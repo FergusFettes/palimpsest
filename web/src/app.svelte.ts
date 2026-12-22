@@ -44,6 +44,7 @@ class App {
   kind = $state(0); // of ground plants; 0 is all of them
   herd = $state.raw<Herd | null>(null);
   deer = $state(false);
+  most: Record<string, number> = {}; // the end of each scale of ground plants so far, so that time does not change the colours
   turning = $state(false); // the months of one year go by
   solo = $state<number | null>(null);
   show = $state<Show>({ rivers: true, names: true, contours: true, relief: true, cells: false });
@@ -93,7 +94,7 @@ class App {
 
   open(id: string, then?: "play" | "paint") {
     const g = ++this.#gen;
-    Object.assign(this, { id, F: null, E: null, me: null, pick: null, solo: null, hist: [], packet: 0, rate: 0, kind: 0, herd: null, deer: false });
+    Object.assign(this, { id, F: null, E: null, me: null, pick: null, solo: null, hist: [], packet: 0, rate: 0, kind: 0, herd: null, deer: false, most: {} });
     this.turn12(false);
     this.#queue = []; this.#ended = false; this.#flow = this.#pace = 0; this.#part = 1;
     this.setPlay(false);
@@ -160,11 +161,19 @@ class App {
 
   /** Ground plants and deer, where the server has any. */
   async life() {
-    const { c } = this.W!, r = await bin<{ layers: Layer[]; animals: number[]; made_up: boolean }>(this.at("life"));
-    if (!r) return;
+    const W = this.W!, { c } = W, r = await bin<{ layers: Layer[]; animals: number[]; made_up: boolean }>(this.at("life"), { i: this.E?.i ?? 0 });
+    if (!r || W !== this.W) return;
     for (const l of r.h.layers) l.data = r.take16(12 * l.kinds!.length * c);
-    this.G = { ...this.G!, layers: [...this.G!.layers, ...r.h.layers] };
-    this.herd = { made_up: r.h.made_up, months: r.h.animals.map((n) => r.take(5 * n)) };
+    this.G = { ...this.G!, layers: [...this.G!.layers.filter((l) => !l.kinds), ...r.h.layers] };
+    if (r.h.animals.length) this.herd = { made_up: r.h.made_up, months: r.h.animals.map((n) => r.take(5 * n)) };
+  }
+
+  #asked = false;
+  /** Bring the ground plants up to the year on the map, if they are on show. */
+  #plants() {
+    if (this.W!.life !== "live" || !this.layer?.kinds || this.#asked) return;
+    this.#asked = true;
+    void this.life().then(() => paint()).catch(() => {}).finally(() => (this.#asked = false));
   }
 
   #year = 0;
@@ -193,7 +202,7 @@ class App {
     const frames = h.times.map((t) => ({ t }) as Frame);
     for (const k of h.layers) for (const f of frames) (f as unknown as Record<string, Uint8Array>)[k] = r.take(W.c);
     const last = frames[n - 1];
-    last.end = { h, frame: last, total: r.take(W.c), share: r.take(W.c * W.detail.labels.length) };
+    last.end = { h, i: this.packet - 1, frame: last, total: r.take(W.c), share: r.take(W.c * W.detail.labels.length) };
     if (h.ms) this.rate = (n * 1000) / h.ms;
     this.#queue.push(...frames);
   }
@@ -214,6 +223,7 @@ class App {
     this.E = f.end;
     const y = (f.t / 12) | 0, old = this.hist.at(-1)?.y === y ? this.hist.slice(0, -1) : this.hist;
     this.hist = [...old, { y, mean: f.end.h.mean }];
+    this.#plants();
   }
 
   flush() {
@@ -332,6 +342,7 @@ class App {
     this.month = month;
     if (k !== "basal") this.solo = null;
     paint();
+    this.#plants();
   }
 
   alone(species: number) {

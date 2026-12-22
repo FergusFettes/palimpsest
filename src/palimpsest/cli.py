@@ -29,6 +29,7 @@ def main():
             p.add_argument("--seed", type=int, default=1)
             p.add_argument("--years", type=int, default=200)
             p.add_argument("--float32", action="store_true", help="faster 32-bit numbers, for viewing only")
+            p.add_argument("--plants", action="store_true", help="grow grass, dwarf shrubs, bracken and wet grass under the trees")
             p.add_argument("--clearer", action="store_true", help="add the scripted clearer")
             p.add_argument("--scientific", action="store_true", help="refuse experiments")
     a = ap.parse_args()
@@ -46,7 +47,7 @@ def main():
     elif a.do == "record":
         from .session import Live
 
-        s = Live(dict(world=a.world, size=a.size, square=a.square, box=a.box, model=a.model, seed=a.seed, scientific=a.scientific, precision="float32" if a.float32 else "float64"))
+        s = Live(dict(world=a.world, size=a.size, square=a.square, box=a.box, model=a.model, seed=a.seed, scientific=a.scientific, plants=a.plants, precision="float32" if a.float32 else "float64"))
         if a.clearer:
             s.act("policy", {})
         t = time.perf_counter()

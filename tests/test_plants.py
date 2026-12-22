@@ -49,7 +49,7 @@ def test_made_up_life_only_when_asked_for(tmp_path, made_up):
 
     try:
         w = post("/new", world="island", size=32)["id"]
-        assert post(f"/w/{w}/head").get("life", False) is made_up
+        assert post(f"/w/{w}/head")["life"] == ("made up" if made_up else "")
         life = post(f"/w/{w}/life")
         if made_up:
             assert {m["status"] for m in life["layers"]} == {"invented"} and life["made_up"] and len(life["animals"]) == 12
@@ -57,3 +57,19 @@ def test_made_up_life_only_when_asked_for(tmp_path, made_up):
             assert life == {"none": True}
     finally:
         s.shutdown()
+
+
+def test_wealds_own_plants_reach_the_page():
+    from palimpsest.session import Live
+
+    s = Live(dict(world="island", size=32, precision="float32", plants=True))
+    read = lambda b: json.loads((d := zlib.decompress(b))[4 : 4 + int.from_bytes(d[:4], "little")])  # noqa: E731
+    assert read(s.life(0))["layers"][0]["status"] == "prior"
+    s.packet(1)
+    s.packet(2)
+    assert set(s.lives) == {0, 1, 2}, "a picture is kept for each packet while the page looks"
+    m = read(s.life(1, made_up=True))
+    assert not m["made_up"] and [x["key"] for x in m["layers"]] == ["plants_cover", "plants_height", "plants_live", "plants_dead"]
+    t, land = s.trees.plant_table(), s.world.grid.land
+    summer, winter = (t["live"][..., 0, k][land].mean() for k in (6, 1))
+    assert summer > winter > 0

@@ -12,7 +12,7 @@ export type Head = {
   detail: { labels: string[]; colours: string[]; per: number };
   layers: { key: string; type: string; label: string; unit: string; per: number; max: number }[];
   tools: Tool[]; choices?: { plant?: string[] }; knobs: Knob[]; notes: Note[]; habitats?: Habitat[]; names?: Record<string, string[]>;
-  work_max?: number; life?: boolean; can_paint?: boolean; can_drift?: boolean; drift?: Drift; painted?: number;
+  work_max?: number; life?: string; can_paint?: boolean; can_drift?: boolean; drift?: Drift; painted?: number;
 };
 export type World = Head & { c: number; land: Uint8Array; elev: Uint16Array; rgb: number[][] };
 
@@ -31,7 +31,7 @@ export type PacketHead = { why?: string; times: number[]; layers: string[]; ms?:
 /** One year as drawn: a byte a cell for each picture. */
 export type Frame = { t: number; cover: Uint8Array; height: Uint8Array; taxon: Uint8Array; end?: End };
 /** The last year of a packet, which also says what every species has. */
-export type End = { h: PacketHead; frame: Frame; total: Uint8Array; share: Uint8Array; drawn?: boolean };
+export type End = { h: PacketHead; frame: Frame; total: Uint8Array; share: Uint8Array; i: number; drawn?: boolean };
 
 export type Cell = { x: number; y: number; mx: number; my: number };
 export type Pick = Cell & { r: number };
