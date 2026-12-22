@@ -27,7 +27,7 @@ def main():
             p.add_argument("--model", default="light")
             p.add_argument("--seed", type=int, default=1)
             p.add_argument("--years", type=int, default=200)
-            p.add_argument("--float32", action="store_true", help="faster 32-bit numbers, for viewing only")
+            p.add_argument("--float32", action="store_true", help="faster 32-bit numbers, for trying things")
             p.add_argument("--clearer", action="store_true", help="add the scripted clearer")
             p.add_argument("--scientific", action="store_true", help="refuse experiments")
     a = ap.parse_args()

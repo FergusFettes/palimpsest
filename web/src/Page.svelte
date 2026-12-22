@@ -25,7 +25,7 @@
     if (!app.map) return;
     requestAnimationFrame(app.tick);
     if (location.hash.length > 1) app.open(location.hash.slice(1));
-    else fresh({ world: "lakes_fine", size: 100, model: "light", precision: "float64", seed: dice() }, "play");
+    else fresh({ world: "lakes_fine", size: 100, model: "light", precision: "float32", seed: dice() }, "play");
   });
 
   function keys(e: KeyboardEvent) {

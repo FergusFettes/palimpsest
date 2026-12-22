@@ -37,7 +37,8 @@ makes *Inspect* average what is inside it; the wheel zooms, 0 shows the whole sq
 Rivers, names and the land outside the square are pictures: the model never reads them. Rivers and names come from the Ordnance Survey
 files in `wold/data/raw/`, and are left out if those are absent.
 
-**Precision.** 64-bit by default. 32-bit is up to 1.9 times faster and for viewing only: it is written in the run's settings
+**Precision.** The page starts worlds in 32-bit, for trying things; `record` and code use 64-bit, for runs to keep. 32-bit is up to 1.9 times faster and gives nearly the same forest: on one
+Humber square over 600 years shares moved by 0.003 points, where another seed moves them by 2.4. It is written in the run's settings
 and a scientific run refuses it.
 
 **Tabs.** A saved run can be played back or carried on. Each tab starts its own world. To share one, open its link or join it from the list. The server keeps the

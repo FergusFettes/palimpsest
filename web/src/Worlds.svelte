@@ -23,7 +23,7 @@
   const NAMES: Record<string, string> = { lakes_fine: "Lake District", humber_fine: "Humber", humber: "Humber", island: "Island", britain: "Britain", place: "Place" };
 
   let canvas: HTMLCanvasElement, picker: Picker, loading: Promise<void> | null = null;
-  let place = $state("affric"), size = $state(100), model = $state("light"), precision = $state("float64"), box = $state.raw<Box>(PLACES[0].box!), menu = $state.raw<Menu | null>(null);
+  let place = $state("affric"), size = $state(100), model = $state("light"), precision = $state("float32"), box = $state.raw<Box>(PLACES[0].box!), menu = $state.raw<Menu | null>(null);
 
   const spot = $derived(PLACES.find((p) => p.k === place)), island = $derived(place === "island"), own = $derived(!!spot && !spot.pin); // own: a world with its own ground, not one cut for a box
   const sizes = $derived(spot?.sizes ?? CELLS), wide = $derived((box[2] - box[0]) / 1000), high = $derived((box[3] - box[1]) / 1000);
@@ -101,7 +101,7 @@
         <label>Cell size<select id="size" bind:value={size} onchange={() => (picker.cell = size)}>{#each sizes as [v, t] (v)}<option value={v}>{t}</option>{/each}</select></label>
         {#if !island}<label id="widelab">Width and height, km<span class="two"><input class="txt" id="bw" type="number" min="1" aria-label="Width, km" value={wide} oninput={(e) => measure(+e.currentTarget.value, high)}><input class="txt" id="bh" type="number" min="1" aria-label="Height, km" value={high} oninput={(e) => measure(wide, +e.currentTarget.value)}></span></label>{/if}
         <label>Trees<select id="model" bind:value={model}><option value="light">20 diameter classes, faster</option><option value="full">40 diameter classes</option><option value="height">20 height classes, weald's older rules</option></select></label>
-        <label>Numbers<select id="precision" bind:value={precision}><option value="float64">64-bit</option><option value="float32">32-bit, faster, for viewing only</option></select></label>
+        <label>Numbers<select id="precision" bind:value={precision}><option value="float32">32-bit, faster, for trying things</option><option value="float64">64-bit, for runs to keep</option></select></label>
       </div>
       <p id="est" class={{ bad }}>{bad || estimate}</p>
       <div class="go2"><button class="b go" id="new" disabled={!!bad} onclick={() => begin("play")}>Start from bare ground</button><button class="b" id="newpaint" disabled={!!bad} onclick={() => begin("paint")}>Paint a forest first</button></div>
