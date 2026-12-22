@@ -16,7 +16,7 @@ class Seeder {
   amount = $derived(this.amounts[this.unit]);
   /** Share of the land where a species' seed can come in, 0 to 1. */
   let = (t: string) => (this.native ? (app.W!.native?.[t] ?? 1) : 1);
-  total = $derived(sum(Object.values(this.mix)));
+  total = $derived(sum(Object.entries(this.mix).map(([t, v]) => v * this.let(t))));
 
   #take(d: Drift) {
     const most = Math.max(...Object.values(d.mix), 0) || 1;
