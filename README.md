@@ -28,10 +28,15 @@ to live, and planting stops at 10,000 stems a hectare. What is painted at year 0
 
 **Map.** Layers for forest, water, climate and ground, each with its unit and whether it is measured, derived, assumed or
 invented. Climate layers show the year or one month. Missing geology is hatched, although the trees get a neutral value there. Click a
-species to map it alone. Space plays, 1 to 4 choose a tool, `[` and `]` or the slider set the brush. Dragging moves the map when inspecting and works the brush otherwise (Shift moves the map). A brush larger than a cell
+species to map it alone. Space plays, 1 to 5 choose a tool, `[` and `]` or the slider set the brush. Dragging moves the map when inspecting and works the brush otherwise (Shift moves the map). A brush larger than a cell
 makes *Inspect* average what is inside it; the wheel zooms, 0 shows the whole square.
 Rivers, names and the land outside the square are pictures: the model never reads them. Rivers and names come from the Ordnance Survey
 files in `wold/data/raw/`, and are left out if those are absent.
+
+**Fire.** Off unless chosen as *Storms and fire* when a world is made (`--disturbance fire`); it then replaces weald's random reset, and storms are missing. A set number
+of fires is started each year (1 per 100 km², assumed; a slider changes it). Most fail to take. The rest spread by fuel, dryness, wind and slope for a few hours. The map shows
+burned ground for that year, with layers for this year's fire and years since. *Light* starts one by hand in weather you choose, as an experiment. `tools/fire_record.py`
+compares it with Britain's fire records: sizes are about right on open ground, the season is too flat.
 
 **Precision.** 64-bit by default. 32-bit is up to 1.9 times faster and for viewing only: it is written in the run's settings
 and a scientific run refuses it.
@@ -52,6 +57,7 @@ up to a hectare with straight sides. The page blends dots across cell edges; *Sh
 | `world.py` | the loop, log, replay, save and load |
 | `commands.py`, `actors.py` | commands, rules and prices; views and the scripted clearer |
 | `models/` | the only code that knows weald and wold |
+| `models/fire.py`, `models/burnt.py` | fire; which trees it kills, until weald says |
 | `models/layers.py`, `models/scenery.py` | map layers and their status; rivers, names and backdrop |
 | `models/cuts.py`, `models/places.py` | ground cut on demand; finding a place by name |
 | `session.py`, `server.py`, `page/` | packets, local server, page (`map.js` draws, `pick.js` chooses a place, `paint.js` paints trees, `app.js` runs it) |
