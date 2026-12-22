@@ -8,7 +8,7 @@ import { fmt, sum } from "./util";
 export type Unit = "cover" | "stems";
 export type Row = { what: string; share: number; a: number; b: number };
 type Mix = { unit: Unit; amount: number; rows: [string, number, number, number][] };
-type Growth = { h0: number; taxa: { name: string; h_max: number; r: number; vigour: number[]; dies: number; why: string; oldest: number }[] };
+type Growth = { every: number; taxa: { name: string; h_max: number; tall: number[]; vigour: number[]; dies: number; why: string; oldest: number }[] };
 type Limits = { height?: XY; slope?: XY; habitats?: string[] };
 type Did = Record<string, unknown> & { ha: number; cover: number; planted?: Record<string, number> };
 type How = { mode: string; amount?: Record<string, number>; mix?: { what: string; share: number; ages: XY }[] };
@@ -118,7 +118,7 @@ class Painter {
     if (!g) return ["", false];
     const v = g.vigour[1], no = Math.round(100 * g.dies);
     if (no > 97) return [`Too ${g.why} for it here, by weald's rules.`, true];
-    const typical = v >= 0.1, k = g.r * (typical ? v : g.vigour[2]), tall = (age: number) => fmt(g.h_max / (1 + (g.h_max / this.growth!.h0 - 1) * Math.exp(-k * age))), a = tall(r.a), b = tall(r.b);
+    const typical = v >= 0.1, k = (typical ? v : g.vigour[2]) / this.growth!.every, tall = (age: number) => { const x = Math.min(k * age, g.tall.length - 1.001), i = Math.floor(x); return fmt(g.tall[i] + (x - i) * (g.tall[i + 1] - g.tall[i])); }, a = tall(r.a), b = tall(r.b);
     return [`About ${a === b ? b : `${a} to ${b}`} m tall on ${typical ? "typical" : "the best"} ground here.${no >= 1 ? ` Too ${g.why} for it on ${no}% of it.` : ""}${r.b > g.oldest ? ` Fewer than 1 in 100 reach ${fmt(g.oldest)} years.` : ""}`, no > 50 || r.b > g.oldest];
   }
 

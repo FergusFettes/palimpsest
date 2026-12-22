@@ -407,7 +407,7 @@ class Fire(Process):
 
     def notes(self):
         return [dict(what="Fire", status="prior", text=f"{self.values['starts']:g} fires started per 100 km² a year, which is assumed; most fail to take. Spread follows Canadian equations under trees and Cairngorm heather burns in the open. "
-                     "All open ground counts as heather. Wind, dry spells and fuel are stand-ins. A fire burns for hours, never days. Peat and soil do not burn. Which trees die is a stand-in for weald's own rule.")]
+                     "All open ground counts as heather. Wind, dry spells and fuel are stand-ins. A fire burns for hours, never days. Peat and soil do not burn. weald decides which trees die.")]
 
     # ---- pictures ----------------------------------------------------------------------------------
 

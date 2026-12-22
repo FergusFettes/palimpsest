@@ -71,7 +71,7 @@ def settle(given: dict) -> dict:
     s["name"] = " ".join(str(s["name"]).split())[:60]
     if (s["world"] == "place") != bool(s["box"]):
         raise ValueError("a place needs a box, and only a place has one")
-    if s["world"] not in SIZES or s["size"] not in SIZES[s["world"]] or s["model"] not in ("light", "full"):
+    if s["world"] not in SIZES or s["size"] not in SIZES[s["world"]] or s["model"] not in ("light", "full", "height"):
         raise ValueError("unknown world, size or model")
     if s["world"] == "place":
         s["box"] = _box(s["box"], s["size"])
