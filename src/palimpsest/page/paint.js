@@ -24,13 +24,23 @@ const painter = (() => {
   const own = () => { if ($("preset").value) { $("preset").value = ""; $("keepmix").textContent = "Save mix"; } };
   const tall = (g, v, age) => g.h_max / (1 + (g.h_max / growth.h0 - 1) * Math.exp(-g.r * v * age));
   function note(r) { // what this ground does to that species at those ages
-    const g = growth && growth.taxa.find(t => t.name === r.what); if (!g) return ["", false]; const v = g.vigour[1], no = Math.round(100 * g.dies); if (no > 97) return ["Cannot live here in this climate.", true];
+    const g = growth && growth.taxa.find(t => t.name === r.what); if (!g) return ["", false]; const v = g.vigour[1], no = Math.round(100 * g.dies); if (no > 97) return [`Too ${g.why} for it here, by weald's rules.`, true];
     const ok = v >= .1 ? v : g.vigour[2], a = tall(g, ok, r.a), b = tall(g, ok, r.b), t = fmt(a) === fmt(b) ? `About ${fmt(b)} m tall` : `About ${fmt(a)} to ${fmt(b)} m tall`;
-    return [`${t} on ${v >= .1 ? "typical" : "the best"} ground here.${no >= 1 ? ` Cannot live on ${no}% of it.` : ""}${r.b > g.oldest ? ` Fewer than 1 in 100 reach ${fmt(g.oldest)} years.` : ""}`, no > 50 || r.b > g.oldest];
+    return [`${t} on ${v >= .1 ? "typical" : "the best"} ground here.${no >= 1 ? ` Too ${g.why} for it on ${no}% of it.` : ""}${r.b > g.oldest ? ` Fewer than 1 in 100 reach ${fmt(g.oldest)} years.` : ""}`, no > 50 || r.b > g.oldest];
   }
   function sums() {
     const t = rows.reduce((a, r) => a + r.share, 0); $("mixbar").replaceChildren(...rows.filter(r => r.share > 0).map(r => { const i = el("i"); i.style.cssText = `background:${colour(r.what)};flex:${r.share}`; return i; }));
-    $("mixsum").textContent = !rows.length ? "Add a species first" : !t ? "Give at least one a share" : Math.abs(t - 100) < .01 ? "Adds up to 100%" : `Adds up to ${fmt(t, t % 1 ? 1 : 0)}, so it is scaled to 100%`; ready();
+    $("mixsum").textContent = !rows.length ? "Add a species from the list" : !t ? "Give at least one a share" : Math.abs(t - 100) < .01 ? "Adds up to 100%" : `Adds up to ${fmt(t, t % 1 ? 1 : 0)}, so it is scaled to 100%`; ready();
+  }
+  function add(what) { const left = 100 - rows.reduce((a, r) => a + r.share, 0); rows.push({what, share: left > 0 ? left : 10, a: 20, b: 60}); own(); draw(); }
+  function list() { // every species weald knows, by any of its names
+    const words = $("spq").value.toLowerCase().split(/\s+/).filter(Boolean), N = W.names || {}, all = [...W.detail.labels].sort(), hit = all.filter(t => { const s = [t, ...(N[t] || [])].join(" ").toLowerCase(); return words.every(w => s.includes(w)); });
+    $("spq").placeholder = `Search ${all.length} species`; const top = $("splist").scrollTop;
+    $("splist").replaceChildren(...hit.map(t => {
+      const g = growth && growth.taxa.find(q => q.name === t), no = g ? Math.round(100 * g.dies) : 0, on = rows.some(r => r.what === t), dot = el("i"); dot.style.background = colour(t);
+      const b = el("button", {title: `${on ? "Take out of" : "Add to"} the mix`}, dot, cap(t), el("em", {textContent: (N[t] || [""])[0]}), el("small", {className: no > 50 ? "bad" : "", textContent: !g ? "" : no > 97 ? `too ${g.why} here` : no >= 1 ? `too ${g.why} on ${no}%` : `up to ${fmt(g.h_max)} m`}), el("u", {textContent: on ? "✓" : ""})); b.dataset.t = t; b.setAttribute("aria-pressed", on);
+      b.onclick = () => { if (on) { rows = rows.filter(r => r.what !== t); own(); draw(); } else add(t); const again = $("splist").querySelector(`[data-t="${t}"]`); if (again) again.focus({preventScroll: true}); }; return b;
+    }), ...(hit.length ? [] : [el("p", {textContent: "No species by that name."})])); $("splist").scrollTop = top;
   }
   function draw() {
     $("mixrows").replaceChildren(...rows.map((r, i) => {
@@ -40,7 +50,7 @@ const painter = (() => {
       sel.onchange = () => { r.what = sel.value; own(); draw(); }; sh.oninput = () => { r.share = Math.max(0, num(sh.value, 0)); own(); sums(); };
       a.oninput = () => { r.a = Math.min(1000, Math.max(0, num(a.value, 0))); own(); if (r.a > r.b) { r.b = r.a; b.value = r.b; } tell(); }; b.oninput = () => { r.b = Math.min(1000, Math.max(0, num(b.value, 0))); own(); tell(); }; b.onchange = () => { if (r.b < r.a) { r.a = r.b; a.value = r.a; } tell(); };
       x.onclick = () => { rows.splice(i, 1); own(); draw(); }; tell(); return el("div", {className: "mrow"}, el("span", {className: "sp"}, dot, sel), sh, el("span", {className: "ag"}, a, "–", b), x, s);
-    })); sums();
+    })); sums(); list();
   }
   const limits = () => { const p = (a, b, lo, hi) => { const x = num($(a).value, null), y = num($(b).value, null); return x === null && y === null ? null : [Math.max(lo, x ?? lo), Math.min(hi, y ?? hi)]; }; const o = {}, h = p("h0i", "h1i", -500, 5000), s = p("s0i", "s1i", 0, 90); if (h) o.height = h; if (s) o.slope = s; if (habitats) o.habitats = [...habitats]; return o; };
   function limited() {
@@ -59,14 +69,15 @@ const painter = (() => {
   function told(d, how) {
     const P = Object.entries(d.planted || {}), no = Object.entries(d["cannot live on %"] || {}), want = how.amount && how.amount.cover, t = [];
     if (how.mode === "clear") t.push(`Cleared ${big(d["stems felled"])} trees from ${fmt(d.ha, d.ha < 10 ? 1 : 0)} ha.`); else if (P.length) t.push(`Planted ${P.map(([k, v]) => `${big(v)} ${k}`).join(", ")} on ${fmt(d.ha, d.ha < 10 ? 1 : 0)} ha. Cover there is now ${fmt(d.cover)}%.`); else t.push(how.mode === "fill" && !no.length ? "Nothing planted: it is already that dense." : "Nothing planted.");
-    if (no.length) t.push(`Left out where they cannot live: ${no.map(([k, v]) => `${k} on ${v}% of it`).join(", ")}.`); else if (want && d.cover < .7 * want) t.push("Cover is lower than asked, because young trees have small crowns and planting stops at 10,000 a hectare."); return t.join(" ");
+    if (no.length) t.push(`Left out where weald says they cannot live: ${no.map(([k, v]) => `${k} on ${v}% of it`).join(", ")}.`); else if (want && d.cover < .7 * want) t.push("Cover is lower than asked, because young trees have small crowns and planting stops at 10,000 a hectare."); return t.join(" ");
   }
   function apply(area) {
     const how = {mode}; if (mode !== "clear") Object.assign(how, {amount: {[$("unit").value]: +$("amountn").value}, mix: rows.filter(r => r.share > 0).map(r => ({what: r.what, share: r.share, ages: [Math.min(r.a, r.b), Math.max(r.a, r.b)]}))}); const where = limits();
     serial(async () => { const r = await send("paint", {area, where, how}); if (r) { state(r); say(told(r.did, how)); } });
   }
   $("pall").onclick = () => apply({shape: "all"}); $("pundo").onclick = () => { if (undo) serial(async () => { const r = await send("undo"); if (r) { state(r); say("Took back the last painting."); } }); };
-  $("pclose").onclick = () => setTool("look"); $("addrow").onclick = () => { const n = W.detail.labels.find(t => !rows.some(r => r.what === t)) || W.detail.labels[0], left = 100 - rows.reduce((a, r) => a + r.share, 0); rows.push({what: n, share: left > 0 ? left : 10, a: 20, b: 60}); own(); draw(); };
+  $("pclose").onclick = () => setTool("look"); $("spq").oninput = () => { $("splist").scrollTop = 0; list(); };
+  $("spq").onkeydown = e => { const b = $("splist").querySelector("button"); if (e.key === "Enter" && b && $("spq").value.trim()) { e.preventDefault(); if (b.getAttribute("aria-pressed") !== "true") add(b.dataset.t); $("spq").value = ""; list(); } };
   $("preset").onchange = () => { const v = $("preset").value, m = v && (v[0] === "E" ? EX : stored())[v.slice(1)]; if (m) use(m); presets(v); };
   $("keepmix").onclick = () => { const v = $("preset").value, S = stored(); if (v[0] === "S") { delete S[v.slice(1)]; localStorage.mixes = JSON.stringify(S); presets(); return; } if (!rows.length) return; const n = (prompt("Name this mix") || "").trim().slice(0, 40); if (!n) return; S[n] = {unit: $("unit").value, amount: +$("amountn").value, rows: rows.map(r => [r.what, r.share, r.a, r.b])}; localStorage.mixes = JSON.stringify(S); presets("S" + n); };
   $("unit").onchange = () => { own(); unit($("unit").value === "cover" ? 40 : 1600); }; $("amount").oninput = () => { $("amountn").value = $("amount").value; own(); }; $("amountn").oninput = () => { $("amount").value = $("amountn").value; own(); };

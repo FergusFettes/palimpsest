@@ -24,7 +24,8 @@ on the island `light` also drops the mix of dry and wet ground inside a cell.
 **Painting trees.** *Paint* sets down a mix of species, each with a share and a range of ages, by crown cover or by trees per hectare, with a brush, inside an
 outline or over the whole area. It can replace what grows there, fill the gaps or only clear, and keep to a range of height, slope or habitat. It is free and
 no actor can do it. weald has no ages: each age becomes the height that species reaches on that ground in full light. A species is left out where it grows too slowly
-to live, and planting stops at 10,000 stems a hectare. What is painted at year 0 can be kept as a starting forest, in `runs/starts/`, and used for new runs. Undo works until time passes.
+to live, and planting stops at 10,000 stems a hectare. What is painted at year 0 can be kept as a starting forest, in `runs/starts/`, and used for new runs. Undo works until time passes. The list of species searches common and Latin names, and says what limits each one here: cold, dry or wet. Those limits are weald's, on ground
+watered by rain alone: rivers and groundwater do not reach roots yet, so alder fails on most lowland rivers.
 
 **Map.** Layers for forest, water, climate and ground, each with its unit and whether it is measured, derived, assumed or
 invented. Climate layers show the year or one month. Missing geology is hatched, although the trees get a neutral value there. Click a

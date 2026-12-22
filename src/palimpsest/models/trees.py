@@ -20,6 +20,12 @@ COLOURS = {"birch": "#b9c56a", "pine": "#1f5a4c", "hazel": "#b08a45", "oak": "#6
            "lime": "#97c955", "ash": "#b3c29a", "beech": "#b85f3a", "yew": "#17392f", "willow": "#7db3a6", "holly": "#1c7d4a",
            "juniper": "#5f6aa0", "aspen": "#d9bb4e", "rowan": "#c9654f"}
 SPARE = ["#b48ead", "#a3be8c", "#d08770", "#88c0d0", "#ebcb8b"]
+# what weald's sources say each of its species stands for, then other names people search by
+NAMES = {"birch": ("Betula pendula and pubescens", "silver downy"), "pine": ("Pinus sylvestris", "scots"), "hazel": ("Corylus avellana", "cob"),
+         "oak": ("Quercus robur and petraea", "pedunculate sessile english"), "elm": ("Ulmus glabra", "wych"), "alder": ("Alnus glutinosa", "black common"),
+         "lime": ("Tilia cordata", "small-leaved linden"), "ash": ("Fraxinus excelsior", "european"), "beech": ("Fagus sylvatica", "european"),
+         "willow": ("Salix, from caprea and alba", "goat white sallow"), "juniper": ("Juniperus communis", "common"), "aspen": ("Populus tremula", "poplar"),
+         "yew": ("Taxus baccata", "english"), "holly": ("Ilex aquifolium", "european"), "rowan": ("Sorbus aucuparia", "mountain ash")}
 MODELS = {"light": dict(n_bins=20), "full": dict(n_bins=40)}
 PLANTED_PER_HA = 2500.0
 MOST_STEMS_HA = 10_000.0  # young trees have small crowns: without a limit, 80% cover of seedlings is a million stems
@@ -151,7 +157,8 @@ class Trees(Process):
                 f = {k: v[0] for k, v in self.runner.forcing(range(0, 1)).items()}
                 d = get("drivers", m.cfg.drivers).fn(m._env(f, self.trees, 0.0, self.runner.params), self.runner.params, m.cfg.off)
                 v = rates.combine([d["f_gdd"], d["f_drought"], d["f_wet"]], m.cfg.combine)
-                self._vigour = key, np.asarray(jnp.broadcast_to(v, (*self.trees["frac"].shape, m.T)), float)
+                whole = lambda a: np.asarray(jnp.broadcast_to(a, (*self.trees["frac"].shape, m.T)), float)  # noqa: E731
+                self._vigour = key, whole(v), {"cold": whole(d["f_gdd"]), "dry": whole(d["f_drought"]), "wet": whole(d["f_wet"])}
         return self._vigour[1]
 
     def _curve(self):
@@ -162,16 +169,21 @@ class Trees(Process):
     def growth(self) -> dict:
         """What the page needs to say how tall a species of some age would be here."""
         w = (np.asarray(self.trees["frac"]) * [not c.treeless for c in self.classes] * self.grid.land[..., None]).ravel()
-        v = self.vigour().reshape(-1, len(self.taxa))[w > 0]
+        on = w > 0
+        v = self.vigour().reshape(-1, len(self.taxa))[on]
         w, (h_max, r) = w[w > 0], self._curve()
         q = []
         for t in range(len(self.taxa)):
             o = np.argsort(v[:, t])
             c = np.cumsum(w[o])
             q.append([round(float(v[o[np.searchsorted(c, k * c[-1])], t]), 4) for k in (0.1, 0.5, 0.9)] if len(w) else [0, 0, 0])
-        poor = (w[:, None] * (v < rates.STRESS_R)).sum(0) / max(w.sum(), 1e-9)
+        bad = w[:, None] * (v < rates.STRESS_R)
+        poor = bad.sum(0) / max(w.sum(), 1e-9)
+        limits = self._vigour[2]
+        left = [(bad * f.reshape(-1, len(self.taxa))[on]).sum(0) for f in limits.values()]
+        why = [list(limits)[k] for k in np.argmin(left, 0)]
         oldest = self.runner.lib.arrays(("max_age",))["max_age"]
-        return dict(h0=rates.H0, taxa=[dict(name=n, h_max=float(h_max[t]), r=float(r[t]), vigour=q[t], dies=round(float(poor[t]), 3), oldest=float(oldest[t]))
+        return dict(h0=rates.H0, taxa=[dict(name=n, h_max=float(h_max[t]), r=float(r[t]), vigour=q[t], dies=round(float(poor[t]), 3), why=why[t], oldest=float(oldest[t]))
                                        for t, n in enumerate(self.taxa)])
 
     def paint(self, share, where, how):
@@ -285,6 +297,7 @@ class Trees(Process):
             ],
             "detail": dict(label="Basal area", unit="m²/ha", labels=self.taxa, colours=cols, per=0.5),
             "choices": {"plant": self.taxa},
+            "names": {t: NAMES[t] for t in self.taxa if t in NAMES},
             "habitats": self._habitats(),
         }
 

@@ -138,3 +138,14 @@ def test_a_stroke_clears_once_and_free_work_is_in_the_log(tmp_path):
     w.save(tmp_path / "f")
     assert replay(tmp_path / "f")[1] and load(tmp_path / "f").digest() == w.digest()
     assert "path" not in w.submit(Command("ann", w.t, "clear", (3840.0, 3840.0), 100.0))
+
+
+def test_the_list_says_what_stops_a_species():
+    """Alder is weald's least drought-tolerant tree: on ground dried by hand it is the first to go, and the reason given is drought."""
+    w = build(dict(world="island", size=32))
+    trees = w.parts[1]
+    assert set(trees.look()["names"]) == set(trees.taxa)
+    now = trees.ground.now
+    trees.ground.now = now | {"aet_pet_tm": np.full_like(now["aet_pet_tm"], 0.88)}
+    g = {t["name"]: t for t in trees.growth()["taxa"]}
+    assert g["alder"]["dies"] == 1 and g["alder"]["why"] == "dry" and g["birch"]["dies"] < 0.5
