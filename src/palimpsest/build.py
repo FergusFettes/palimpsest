@@ -10,7 +10,7 @@ import subprocess
 from importlib.metadata import distribution, version
 from pathlib import Path
 
-from .commands import Paint
+from .commands import Drift, Paint
 from .world import World, read_run
 
 SIZES = {"island": {32: "32 × 32, 240 m", 64: "64 × 64, 120 m", 128: "128 × 128, 60 m"},
@@ -19,7 +19,7 @@ SIZES = {"island": {32: "32 × 32, 240 m", 64: "64 × 64, 120 m", 128: "128 × 1
 CELLS = (100, 250, 1000)  # metres, for a place anyone picks
 MOST_CELLS, LEAST_SIDE = 40_000, 10
 SIZES["place"] = {c: f"{c} m cells" for c in CELLS}
-DEFAULTS = {"world": "island", "size": 64, "square": "", "box": [], "name": "", "start": [], "model": "light", "precision": "float64", "seed": 1, "scientific": False, "exchange_years": 5, "climate": {}}
+DEFAULTS = {"world": "island", "size": 64, "square": "", "box": [], "name": "", "start": [], "model": "light", "precision": "float64", "seed": 1, "scientific": False, "exchange_years": 5, "climate": {}, "drift": {}}
 
 
 def _git(*args) -> str | None:
@@ -75,6 +75,8 @@ def settle(given: dict) -> dict:
     if s["world"] == "place":
         s["box"] = _box(s["box"], s["size"])
     s["start"] = [Paint.from_dict(p | {"time": 0}).as_dict() for p in s["start"]]
+    if s["drift"]:
+        s["drift"] = Drift.from_dict({"time": 0, "how": s["drift"]}).how
     if s["precision"] not in ("float64", "float32"):
         raise ValueError("precision must be float64 or float32")
     if s["scientific"] and s["precision"] != "float64":
@@ -123,7 +125,7 @@ def build(given: dict | None = None) -> World:
         if k not in knobs or not knobs[k]["min"] <= float(v) <= knobs[k]["max"]:
             raise ValueError(f"climate {k}={v} is not allowed here")
         ground.turn(k, float(v))
-    trees = Trees(ground.classes, s["model"], int(s["exchange_years"]), s["precision"])
+    trees = Trees(ground.classes, s["model"], int(s["exchange_years"]), s["precision"], s["drift"])
     w = World(ground.grid, [ground, trees], s["seed"], s["scientific"], s | {"versions": VERSIONS | ({"ground_store": ground.store} if s["world"] != "island" else {})})
     for p in s["start"]:
         w.paint(Paint.from_dict(p), record=False)

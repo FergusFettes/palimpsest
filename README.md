@@ -27,9 +27,12 @@ no actor can do it. weald has no ages: each age becomes the height that species 
 to live, and planting stops at 10,000 stems a hectare. What is painted at year 0 can be kept as a starting forest, in `runs/starts/`, and used for new runs. Undo works until time passes. The list of species searches common and Latin names, and says what limits each one here: cold, dry or wet. Those limits are weald's, on ground
 watered by rain alone: rivers and groundwater do not reach roots yet, so alder fails on most lowland rivers.
 
+**Seed from outside.** *Seed* sets which species blow in from beyond the map, how much, and from where: the same everywhere, or from a wood along any of the four
+edges. The usual is 0.02 seeds per m² a year of each species everywhere, which is assumed. There is no wind yet, so an edge is only a place, not a direction.
+
 **Map.** Layers for forest, water, climate and ground, each with its unit and whether it is measured, derived, assumed or
 invented. Climate layers show the year or one month. Missing geology is hatched, although the trees get a neutral value there. Click a
-species to map it alone. Space plays, 1 to 4 choose a tool, `[` and `]` or the slider set the brush. Dragging moves the map when inspecting and works the brush otherwise (Shift moves the map). A brush larger than a cell
+species to map it alone. Space plays, 1 to 5 choose a tool, `[` and `]` or the slider set the brush. Dragging moves the map when inspecting and works the brush otherwise (Shift moves the map). A brush larger than a cell
 makes *Inspect* average what is inside it; the wheel zooms, 0 shows the whole square.
 Rivers, names and the land outside the square are pictures: the model never reads them. Rivers and names come from the Ordnance Survey
 files in `wold/data/raw/`, and are left out if those are absent.
@@ -55,6 +58,6 @@ up to a hectare with straight sides. The page blends dots across cell edges; *Sh
 | `models/` | the only code that knows weald and wold |
 | `models/layers.py`, `models/scenery.py` | map layers and their status; rivers, names and backdrop |
 | `models/cuts.py`, `models/places.py` | ground cut on demand; finding a place by name |
-| `session.py`, `server.py`, `page/` | packets, local server, page (`map.js` draws, `pick.js` chooses a place, `paint.js` paints trees, `app.js` runs it) |
+| `session.py`, `server.py`, `page/` | packets, local server, page (`map.js` draws, `pick.js` chooses a place, `paint.js` paints trees, `seed.js` sets seed from outside, `app.js` runs it) |
 
 [docs/interfaces.md](docs/interfaces.md) says how to plug something in.

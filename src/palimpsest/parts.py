@@ -106,6 +106,7 @@ class Process:
     writes: tuple[str, ...] = ()
     visible: tuple[str, ...] = ()  # written fields an actor may see
     handles: tuple[str, ...] = ()  # command kinds that change this process
+    drifts = False  # takes `drift(how)`: seed from outside the map
     knobs: tuple[dict, ...] = ()  # experimenter settings: key, label, min, max, step, value, unit
 
     def start(self, grid: Grid, seed: int) -> Fields:

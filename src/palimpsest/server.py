@@ -89,7 +89,8 @@ def _with_place(s):
 
 def handler(hub: Hub, port: int):
     folder = resources.files("palimpsest") / "page"
-    pages = {"/": "index.html"} | {f"/{n}": n for n in ("index.html", "style.css", "map.js", "pick.js", "app.js", "paint.js")}
+    names = {"/": "index.html"} | {f"/{n}": n for n in ("index.html", "style.css", "map.js", "pick.js", "app.js", "paint.js", "seed.js")}
+    pages = {k: ((folder / n).read_bytes(), n.rsplit(".", 1)[1]) for k, n in names.items()}  # read once: the page must match the code this process runs
     hosts = {f"127.0.0.1:{port}", f"localhost:{port}"}
 
     class H(BaseHTTPRequestHandler):
@@ -107,8 +108,7 @@ def handler(hub: Hub, port: int):
 
         def do_GET(self):
             if self.headers.get("Host") in hosts and self.path in pages:
-                name = pages[self.path]
-                self.reply(200, (folder / name).read_bytes(), name.rsplit(".", 1)[1])
+                self.reply(200, *pages[self.path])
             else:
                 self.reply(404, b"not found", "txt")
 

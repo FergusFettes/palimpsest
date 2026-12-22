@@ -34,7 +34,7 @@ const painter = (() => {
   }
   function add(what) { const left = 100 - rows.reduce((a, r) => a + r.share, 0); rows.push({what, share: left > 0 ? left : 10, a: 20, b: 60}); own(); draw(); }
   function list() { // every species weald knows, by any of its names
-    const words = $("spq").value.toLowerCase().split(/\s+/).filter(Boolean), N = W.names || {}, all = [...W.detail.labels].sort(), hit = all.filter(t => { const s = [t, ...(N[t] || [])].join(" ").toLowerCase(); return words.every(w => s.includes(w)); });
+    const N = W.names || {}, all = W.detail.labels, hit = matching($("spq").value);
     $("spq").placeholder = `Search ${all.length} species`; const top = $("splist").scrollTop;
     $("splist").replaceChildren(...hit.map(t => {
       const g = growth && growth.taxa.find(q => q.name === t), no = g ? Math.round(100 * g.dies) : 0, on = rows.some(r => r.what === t), dot = el("i"); dot.style.background = colour(t);
