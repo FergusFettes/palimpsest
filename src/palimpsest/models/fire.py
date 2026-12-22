@@ -190,11 +190,15 @@ def _front(shape, pace, cell, start, length):
     y, x = (np.mgrid[0:ny, 0:nx] + 0.5) * cell
     gap, came = np.hypot(x - start[0], y - start[1]), np.arctan2(y - start[1], x - start[0])
     time = np.zeros((ny, nx))
-    n = 2 * max(ny, nx)
+    n, was = 2 * max(ny, nx), None
     for k in range(n):
         f = (k + 0.5) / n
         at = ((start[1] + f * (y - start[1])) // cell).astype(int), ((start[0] + f * (x - start[0])) // cell).astype(int)
         time += gap / n / np.maximum(shape.at(at).rate(came) * pace[at], 1e-12)
+        if was:  # nor slip through a corner
+            shut = (at[0] != was[0]) & (at[1] != was[1]) & (pace[at[0], was[1]] <= 0) & (pace[was[0], at[1]] <= 0)
+            time[shut] = np.inf
+        was = at
     time = np.where((pace > 0) & (time < 1e6), time, np.inf)
     ways = []
     for (ax, ay), (bx, by) in zip(RING, RING[1:] + RING[:1], strict=True):
@@ -226,7 +230,10 @@ def _front(shape, pace, cell, start, length):
     quick, big = grow(pace), np.full((ny * SUB, nx * SUB), np.inf)
     for dx in (-1, 0, 1):
         for dy in (-1, 0, 1):
-            t = grow(_from(time, dx, dy, np.inf))
+            t = _from(time, dx, dy, np.inf)
+            if dx and dy:
+                t = np.where((_from(pace, dx, 0, 0.0) > 0) | (_from(pace, 0, dy, 0.0) > 0), t, np.inf)
+            t = grow(t)
             ux, uy = px - (np.floor(px / cell) + 0.5 + dx) * cell, py - (np.floor(py / cell) + 0.5 + dy) * cell
             go = np.isfinite(t) & (quick > 0)
             r = np.where(go, fine.rate(np.arctan2(uy, ux)) * quick, 1.0)
