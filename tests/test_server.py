@@ -57,6 +57,20 @@ def test_two_tabs_two_worlds_commands_save_and_play(ask):
     assert replay(next(ask.root.glob("runs*/one")))[1]
 
 
+def test_the_page_its_files_and_the_ground_layers(ask):
+    for path, want in (("/", "text/html"), ("/style.css", "text/css"), ("/map.js", "text/javascript"), ("/app.js", "text/javascript")):
+        assert ask(path, method="GET")[0] == 200, want
+    assert ask("/session.py", method="GET")[0] == 404 and ask("/../server.py", method="GET")[0] == 404
+    a = ask("/new", dict(size=32))[1]["id"]
+    _, h, size = ask(f"/w/{a}/ground")
+    assert size == 2 * 32 * 32 * sum(12 if m["months"] else 1 for m in h["layers"]) and {m["status"] for m in h["layers"]} == {"invented"}
+    assert ask(f"/w/{a}/save", {"name": "with-ground"})[0] == 200
+    play = ask("/play", {"name": "with-ground"})[1]["id"]
+    assert ask(f"/w/{play}/ground")[1] == h
+    next(ask.root.glob("runs*/with-ground/ground.bin")).unlink()
+    assert ask(f"/w/{play}/ground")[1] == {"none": True}
+
+
 def test_other_sites_and_bad_requests_are_turned_away(ask):
     assert ask("/menu", **{"X-Viewer": "0"})[0] == 403
     assert ask("/menu", Host="evil.example")[0] == 403

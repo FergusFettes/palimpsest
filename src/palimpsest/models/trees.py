@@ -14,9 +14,9 @@ from ..commands import Refused
 from ..parts import YEAR, Process
 from .ground import TREE_FIELDS
 
-COLOURS = {"birch": "#d8d08a", "pine": "#2f6f62", "hazel": "#c98f4e", "oak": "#8a6a2f", "elm": "#7fa650", "alder": "#5b7fa6",
-           "lime": "#8fce5a", "ash": "#b9c7a0", "beech": "#c65b3f", "yew": "#234a3a", "willow": "#79b8b0", "holly": "#1f8a4c",
-           "juniper": "#6d6aa8", "aspen": "#efc04a", "rowan": "#e0785a"}
+COLOURS = {"birch": "#b9c56a", "pine": "#1f5a4c", "hazel": "#b08a45", "oak": "#6d7d2a", "elm": "#5c9a4a", "alder": "#3f6f8f",
+           "lime": "#97c955", "ash": "#b3c29a", "beech": "#b85f3a", "yew": "#17392f", "willow": "#7db3a6", "holly": "#1c7d4a",
+           "juniper": "#5f6aa0", "aspen": "#d9bb4e", "rowan": "#c9654f"}
 SPARE = ["#b48ead", "#a3be8c", "#d08770", "#88c0d0", "#ebcb8b"]
 MODELS = {"light": dict(n_bins=20), "full": dict(n_bins=40)}
 PLANTED_PER_HA = 2500.0

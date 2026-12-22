@@ -16,6 +16,9 @@ from .commands import RULES, WORK_MAX, Command, Experiment
 from .parts import YEAR
 
 
+GROUND = "ground.bin"
+
+
 def pack(head: dict, arrays: list) -> bytes:
     h = json.dumps(head).encode()
     h += b" " * (-(len(h) + 4) % 4)
@@ -44,6 +47,14 @@ class Live:
                     knobs=[] if w.scientific else knobs, work_max=WORK_MAX,
                     tools=[dict(kind=k, min=r.min_size, max=r.max_size, per_ha=r.per_ha) for k, r in RULES.items() if k in kinds],
                     **self.trees.look()), [g.land.astype("u1"), elev.clip(0, 65535).astype("<u2")]
+
+    def ground(self) -> bytes:
+        """The ground's map layers as they stand now, and the scenery around them."""
+        with self.lock:
+            g = next(p for p in self.world.parts if hasattr(p, "layers"))
+            made = g.layers()
+            head, arrays = g.scenery()
+        return pack(dict(layers=[m for m, _ in made], year=self.world.t // YEAR, **head), [a for _, a in made] + arrays)
 
     def _packet(self, frames: list, ms: float, why: str = ""):
         w, d = self.world, self.trees.detail()
@@ -98,10 +109,12 @@ class Live:
             raise ValueError("a run's name is small letters, digits and dashes")
         if (root / name).exists():
             raise ValueError(f"there is already a run called {name}")
+        ground = self.ground()
         with self.lock:
             part = root / f".{name}.part"
             shutil.rmtree(part, ignore_errors=True)
             self.world.save(part)
+            (part / GROUND).write_bytes(ground)
             head, arrays = self.head()
             with open(part / "frames.bin", "wb") as f:
                 for b in (pack(head | {"kind": "recorded", "tools": [], "knobs": [], "packets": len(self.packets)}, arrays), *self.packets):
@@ -131,6 +144,11 @@ class Recorded:
 
     def head_bytes(self) -> bytes:
         return self._read(0)
+
+    def ground(self) -> bytes | None:
+        """The ground at the end of the run, or None for a run saved before layers were kept."""
+        p = self.path.with_name(GROUND)
+        return p.read_bytes() if p.exists() else None
 
     def packet(self, i: int) -> bytes | None:
         self.used = time.monotonic()

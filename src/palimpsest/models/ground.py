@@ -14,6 +14,7 @@ from weald.ground.contract import Grid as WealdGrid
 from weald.processes import water
 
 from ..parts import YEAR, Grid, Process
+from .layers import BEDROCK, HABITAT, SUPERFICIAL, classes, layer, shared, slope_deg
 
 TREE_FIELDS = ("site_fraction", "tas", "pr", "pet", "t_cold", "t_warm", "gdd5", "gdd55", "moisture", "aet_pet_tm",
                "swc_top", "swc_sub", "soil_maturity", *CLASS_FIELDS)
@@ -29,6 +30,14 @@ class GroundPart(Process):
 
     def fields(self) -> dict:
         raise NotImplementedError
+
+    def layers(self) -> list:
+        """Map layers of the ground as it stands: (what it is, numbers)."""
+        raise NotImplementedError
+
+    def scenery(self) -> tuple[dict, list]:
+        """What to draw around and over the model's own fields. Pictures only."""
+        return {}, []
 
     def start(self, grid, seed):
         return self.publish()
@@ -109,6 +118,17 @@ class Island(GroundPart):
             classes=self.classes)
         f = g.forcing(range(0, 1))
         return {k: f[k][0] for k in TREE_FIELDS} | {"elevation": elev, "cell_soil_depth": depth}
+
+    def layers(self):
+        f = self.publish() | {"treeless": [c.treeless for c in self.classes]}
+        names = [c.name for c in self.classes]
+        spare = iter(reversed(HABITAT.values()))
+        table = {k: HABITAT.get(k) or next(spare) for k in names}
+        return shared(f, self.land, "invented", "invented") + [
+            layer("elevation", "Ground", "Height", "m", "invented", "height", self.elev, land=self.land, span=60, text="Height above the sea, from random noise."),
+            layer("slope", "Ground", "Slope", "°", "invented", "steep", slope_deg(self.elev, self.grid.cell_m), land=self.land, span=10, digits=1, text="Steepness between cells."),
+            classes("habitat", "Ground", "Habitat", "invented", table, f["site_fraction"].argmax(-1), land=self.land, text="The habitat that covers most of the cell."),
+        ]
 
     def notes(self):
         return [dict(what="Ground", status="invented", text="A made-up island. Its height, soils and wet ground come from random noise."),
@@ -207,6 +227,7 @@ class WoldGround(GroundPart):
             self.f[k] = np.where(lost, 0.5 if k == "base_status[class]" else 0.0, v)
         self.unmapped = int((~np.isfinite(tile.fields["base_status"]))[self.grid.land].sum())
         self.latitude = tile.grid.latitudes()
+        self.box, self.raw_tile = box, tile
 
     def fields(self):
         f, n = self.f, len(self.classes)
@@ -227,6 +248,53 @@ class WoldGround(GroundPart):
             "soil_maturity": np.full(self.grid.shape, SOIL_MATURITY),
             "elevation": f["elevation"], "cell_soil_depth": f["soil_depth"],
         }
+
+    def layers(self):
+        t, m, land, v = self.raw_tile.fields, self.manifest, self.grid.land, self.values
+        touched = v != {"warmer": 0.0, "wetter": 1.0}
+        f = self.publish() | {"treeless": [c.treeless for c in self.classes]}
+        coarse = " Climate has no detail below 1 km." if self.grid.cell_m < 1000 else ""
+        out = shared(f, land, "invented" if touched else "measured", "assumed")
+        dry = np.array([not c.treeless for c in self.classes])
+        w = t["site_fraction[class]"] * dry
+        tot = w.sum(-1)
+        wet = np.where(tot > 0.02, np.nansum(t["wetness[class]"] * w, -1) / np.maximum(tot, 1e-9), np.nan)
+        from wold import habitat
+
+        out += [
+            layer("dtr", "Climate", "Day to night range", "°C", "measured", "heat", t["dtr"], agg="mean", span=3, digits=1, text="Mean daily high less mean daily low. The climate controls do not change it."),
+            layer("rsds", "Climate", "Sunshine", "MJ/m² a day", "measured", "sun", t["rsds"], agg="mean", span=3, digits=1, text="Sun reaching level ground. The climate controls do not change it."),
+            layer("water", "Water", "Lakes and rivers", "%", "measured", "wet", 100 * t["open_water_fraction"], land=land, span=20, text="Share of the cell under mapped inland water, without what people dug."),
+            layer("runoff", "Water", "Runoff", "mm a year", "invented" if touched else "derived", "wet", habitat.runoff(f["pr"], f["pet"]), land=land, span=150,
+                  text="Rain that is not evaporated and leaves by rivers, by wold's yearly rule (Turc 1954, Pike 1964)."),
+            layer("wetness", "Water", "Wet ground", "%", "assumed", "wet", 100 * wet, land=land, span=30,
+                  text="Share of the soil that is saturated. Where it is wetter comes from the terrain; how wet is assumed. The trees use one value per habitat instead."),
+            layer("elevation", "Ground", "Height", "m", "measured", "height", t["elevation"], land=land, span=60, text="Mean height above the sea."),
+            layer("slope", "Ground", "Slope", "°", "derived", "steep", t["slope"], land=land, span=10, digits=1, text="Mean slope of the 50 m terrain inside the cell."),
+            classes("habitat", "Ground", "Habitat", "assumed", {c.name: HABITAT.get(c.name, "#999999") for c in self.classes}, np.nan_to_num(t["site_fraction[class]"]).argmax(-1), land=land,
+                    text="The habitat that covers most of the cell. wold's rules, from height above the nearest stream."),
+            classes("bedrock", "Ground", "Bedrock", "measured", {k: BEDROCK.get(k, "#999999") for k in m["fields"]["bedrock_class"]["enum"]}, t["bedrock_class"], land=land,
+                    text="Most common rock in the cell, from the 1:625,000 geology map."),
+            classes("superficial", "Ground", "Loose cover", "measured", {k: SUPERFICIAL.get(k, "#999999") for k in m["fields"]["superficial_class"]["enum"]}, t["superficial_class"], land=land,
+                    text="What lies on the rock: till, peat, river mud. From the 1:625,000 geology map."),
+            layer("base", "Ground", "Lime in soil", "0 to 1", "assumed", "lime", t["base_status"], land=land, span=0.3, digits=2,
+                  text="0 is acid, 1 is chalky. A lookup from rock and cover. Hatched where there is no geology; the trees get 0.5 there."),
+        ]
+        for a, _ in out:
+            if a["group"] == "Climate":
+                a["text"] += coarse
+            if touched and a["status"] == "invented":
+                a["text"] += " Changed by the climate controls."
+        return out
+
+    def scenery(self):
+        from . import scenery
+
+        ctx, arrays = scenery.around(self.box, STORE)
+        t = self.raw_tile.fields
+        water = t["site_fraction[class]"][..., [c.treeless for c in self.classes]].sum(-1)
+        return dict(around=ctx, rivers=scenery.rivers(ctx["box"]), names=scenery.names(ctx["box"]), origin=[self.box[0], self.box[3]]), [
+            np.round(255 * np.nan_to_num(water)).astype("u1"), *arrays]
 
     def _climate_note(self):
         v = self.values

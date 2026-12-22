@@ -13,7 +13,7 @@ from pathlib import Path
 from .session import Live, Recorded, runs
 
 MAX_WORLDS = 8
-TYPES = {"bin": "application/octet-stream", "json": "application/json", "html": "text/html; charset=utf-8", "txt": "text/plain; charset=utf-8"}
+TYPES = {"bin": "application/octet-stream", "json": "application/json", "html": "text/html; charset=utf-8", "css": "text/css; charset=utf-8", "js": "text/javascript; charset=utf-8", "txt": "text/plain; charset=utf-8"}
 
 
 class Hub:
@@ -62,6 +62,9 @@ class Hub:
 
             with s.lock:
                 return pack(*_with_place(s)), "bin"
+        if what == "ground":
+            b = s.ground()
+            return (b, "bin") if b is not None else js({"none": True})
         if what == "packet":
             b = s.packet(int(q["i"]))
             return (b, "bin") if b is not None else js({"end": True})
@@ -76,7 +79,8 @@ def _with_place(s):
 
 
 def handler(hub: Hub, port: int):
-    page = resources.files("palimpsest") / "page" / "index.html"
+    folder = resources.files("palimpsest") / "page"
+    pages = {"/": "index.html"} | {f"/{n}": n for n in ("index.html", "style.css", "map.js", "app.js")}
     hosts = {f"127.0.0.1:{port}", f"localhost:{port}"}
 
     class H(BaseHTTPRequestHandler):
@@ -93,8 +97,9 @@ def handler(hub: Hub, port: int):
             self.wfile.write(body)
 
         def do_GET(self):
-            if self.headers.get("Host") in hosts and self.path in ("/", "/index.html"):
-                self.reply(200, page.read_bytes(), "html")
+            if self.headers.get("Host") in hosts and self.path in pages:
+                name = pages[self.path]
+                self.reply(200, (folder / name).read_bytes(), name.rsplit(".", 1)[1])
             else:
                 self.reply(404, b"not found", "txt")
 
