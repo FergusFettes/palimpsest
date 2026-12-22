@@ -31,7 +31,7 @@
   const bad = $derived(island ? "" : cells > MOST ? `That is ${fmt(cells)} cells and the most is ${fmt(MOST)}. Use larger cells or a smaller box.`
     : (Math.min(wide, high) * 1000) / size < 10 ? `Too small. Each side needs at least ${size / 100} km at this cell size.` : "");
   const estimate = $derived.by(() => {
-    const v = (120000 / cells) * (model === "full" ? 0.55 : 1);
+    const v = (120000 / cells) * ({ light: 0.5, full: 0.28, height: 1 }[model] ?? 1);
     return `${fmt(cells)} cells. Roughly ${v < 10 ? fmt(Math.max(1, v)) : fmt(Math.round(v / 10) * 10)} years a second once it runs. ${own || size === 1000 ? "" : "The first time, the ground takes about 10 to 40 seconds to cut. After that it is kept."}`;
   });
 
@@ -100,7 +100,7 @@
       <div class="opts">
         <label>Cell size<select id="size" bind:value={size} onchange={() => (picker.cell = size)}>{#each sizes as [v, t] (v)}<option value={v}>{t}</option>{/each}</select></label>
         {#if !island}<label id="widelab">Width and height, km<span class="two"><input class="txt" id="bw" type="number" min="1" aria-label="Width, km" value={wide} oninput={(e) => measure(+e.currentTarget.value, high)}><input class="txt" id="bh" type="number" min="1" aria-label="Height, km" value={high} oninput={(e) => measure(wide, +e.currentTarget.value)}></span></label>{/if}
-        <label>Trees<select id="model" bind:value={model}><option value="light">20 height classes, faster</option><option value="full">40 height classes</option></select></label>
+        <label>Trees<select id="model" bind:value={model}><option value="light">20 diameter classes, faster</option><option value="full">40 diameter classes</option><option value="height">20 height classes, weald's older rules</option></select></label>
         <label>Numbers<select id="precision" bind:value={precision}><option value="float64">64-bit</option><option value="float32">32-bit, faster, for viewing only</option></select></label>
       </div>
       <p id="est" class={{ bad }}>{bad || estimate}</p>

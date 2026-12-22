@@ -51,15 +51,17 @@ def test_cover_mix_and_limits_are_what_was_asked():
     assert np.allclose(stands, trees.ledger["planted"] + trees.ledger["recruited"] - trees.ledger["died"] - trees.ledger["felled"])
 
 
-def test_an_age_gives_the_height_weald_grows_to(monkeypatch):
-    """Thin stands that get no seedlings, set down as saplings and grown 60 years, against stands painted at 60.
-    Slow growers come out up to a fifth short: weald's lowest height class starts saplings at 2.4 m, not 1.3."""
-    monkeypatch.setitem(MODELS, "light", dict(n_bins=20, est_cap=0.0))
+@pytest.mark.parametrize("model", ["light", "full", "height"])
+def test_an_age_gives_the_height_weald_grows_to(monkeypatch, model):
+    """Thin stands that get no seedlings, set down as saplings and grown 60 years, against stands painted at 60. The height
+    classes start at 30: their saplings lag weald's own curve by a fifth."""
+    first = 30 if model == "height" else 0
+    monkeypatch.setitem(MODELS, model, MODELS[model] | dict(est_cap=0.0))
     kinds = ("pine", "birch", "oak")
 
     def world(age):
-        w = build(ISLAND)
-        w.parts[1] = t = Trees(w.parts[0].classes, "light", seed={"edges": [], "amount": {"seeds": 0}, "mix": {"oak": 1}})
+        w = build(ISLAND | {"model": model})
+        w.parts[1] = t = Trees(w.parts[0].classes, model, seed={"edges": [], "amount": {"seeds": 0}, "mix": {"oak": 1}})
         t.start(w.grid, 1)
         t.begin({k: w.board.now(k) for k in t.reads})
         w.paint(stroke(amount={"stems": 60}, mix=[dict(what=k, share=1, ages=[age, age]) for k in kinds]))
@@ -69,10 +71,10 @@ def test_an_age_gives_the_height_weald_grows_to(monkeypatch):
         r = t._raw_now()[..., t.taxa.index(k), :]
         return r[..., RAW.index("nh")].sum() / r[..., RAW.index("stems")].sum()
 
-    (w, grown), (_, aged) = world(0), world(60)
-    grown.run(0, 60 * YEAR, {k: w.board.now(k) for k in grown.reads})
+    (w, grown), (_, aged) = world(first), world(60)
+    grown.run(0, (60 - first) * YEAR, {k: w.board.now(k) for k in grown.reads})
     got = {k: (round(height(aged, k), 1), round(height(grown, k), 1)) for k in kinds}
-    assert all(a == pytest.approx(b, rel=0.2) for a, b in got.values()), got
+    assert all(a == pytest.approx(b, rel=0.1) for a, b in got.values()), got
 
 
 def test_paint_is_logged_replayed_saved_and_undone(tmp_path):
