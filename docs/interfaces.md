@@ -55,6 +55,11 @@ cell inside `area` and asks every part's `within(where)` which cells to keep; a 
 something else happens, and leave no trace in the log. A world's `start` setting is a list of them, done before month 0 and not logged, so a scientific run may
 have a starting forest although it refuses painting.
 
+**Drift** (`Drift(time, how)`) sets the seed that comes from outside the map, for the one part with `drifts = True`, from its next whole step. It is free and logged with
+the experiments; a world's `drift` setting is the same thing from month 0. With no `edges` the amount is seeds per m² a year, the same everywhere. With edges it is the
+crown cover of a wood beyond them, whose seed comes in by weald's dispersal curve and seed numbers. weald only takes one number for all species, so `models/drift.py` adds
+the field inside its runner.
+
 **A fire lit by hand** (`Light(time, place, how)`) is an experiment too. `how` holds `month`, `dry_days`, `wind` in m/s, `source` (the bearing it blows from) and `hours`.
 The part with `lights = True` runs it to its end, and every part with `burns = True` gets `burn(event)` at once.
 

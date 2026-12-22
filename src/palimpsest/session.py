@@ -12,7 +12,7 @@ import zlib
 from pathlib import Path
 
 from .build import build, load, settle, title
-from .commands import Light, RULES, WORK_MAX, Command, Experiment, Paint
+from .commands import RULES, WORK_MAX, Command, Drift, Experiment, Light, Paint
 from .parts import YEAR
 
 
@@ -57,7 +57,7 @@ class Live:
         knobs = [k | {"part": p.name, "value": p.values[k["key"]]} for p in w.parts for k in p.knobs]
         return dict(kind=self.kind, settings={k: v for k, v in w.settings.items() if k != "start"}, ny=g.ny, nx=g.nx, cell_m=g.cell_m, elev_max=float(elev.max()),
                     size=title(self.settings), painted=len(self.start()), notes=[n for p in w.parts for n in p.notes()],
-                    can_paint=not w.scientific and any(p.paints for p in w.parts), knobs=[] if w.scientific else knobs, work_max=WORK_MAX,
+                    can_paint=not w.scientific and any(p.paints for p in w.parts), knobs=[] if w.scientific else knobs, work_max=WORK_MAX, can_drift=not w.scientific and any(p.drifts for p in w.parts), drift=self.trees.outside,
                     tools=[dict(kind=k, min=r.min_size, max=r.max_size, per_ha=r.per_ha) for k, r in RULES.items() if k in kinds],
                     can_light=not w.scientific and any(p.lights for p in w.parts), **self._look()), [g.land.astype("u1"), elev.clip(0, 65535).astype("<u2")]
 
@@ -134,6 +134,9 @@ class Live:
                 r = {k: r.get(k) for k in ("ok", "did", "reason")} | {"undo": w.can_undo(), "painted": len(self.start())}
             elif what == "light":
                 r = w.light(Light.from_dict(q | {"time": w.t}))
+            elif what == "drift":
+                r = w.drift(Drift.from_dict(q | {"time": w.t}))
+                r = r | {"notes": [n for p in w.parts for n in p.notes()]}
             elif what == "undo":
                 r = w.undo()
                 r = {"ok": True, "undo": r["left"], "painted": len(self.start())}
@@ -149,6 +152,10 @@ class Live:
         """The forest this world began with, and what was painted before time began."""
         return self.settings["start"] + [{k: e[k] for k in ("area", "where", "how")} for e in self.world.experiments if e["type"] == "paint" and e["ok"] and e["at"] == 0]
 
+    def _first_drift(self) -> dict:
+        """The seed from outside as it was set before time began."""
+        return next((e["how"] for e in reversed(self.world.experiments) if e["type"] == "drift" and e["ok"] and e["at"] == 0), self.settings["drift"])
+
     def save_start(self, root: Path, name: str) -> dict:
         """Keep the starting forest: this place, and everything painted on it at year 0."""
         _named(name)
@@ -159,7 +166,7 @@ class Live:
             if path.exists():
                 raise ValueError(f"there is already a starting forest called {name}")
             path.parent.mkdir(exist_ok=True)
-            path.write_text(json.dumps(self.settings | {"start": made}))
+            path.write_text(json.dumps(self.settings | {"start": made, "drift": self._first_drift()}))
         return {"name": name}
 
     def save(self, root: Path, name: str) -> dict:
@@ -174,7 +181,7 @@ class Live:
             (part / GROUND).write_bytes(ground)
             head, arrays = self.head()
             with open(part / "frames.bin", "wb") as f:
-                for b in (pack(head | {"kind": "recorded", "tools": [], "knobs": [], "packets": len(self.packets)}, arrays), *self.packets):
+                for b in (pack(head | {"kind": "recorded", "tools": [], "knobs": [], "can_paint": False, "can_drift": False, "packets": len(self.packets)}, arrays), *self.packets):
                     f.write(len(b).to_bytes(4, "little") + b)
             part.rename(root / name)
         return {"name": name}

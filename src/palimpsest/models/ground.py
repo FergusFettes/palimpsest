@@ -355,6 +355,7 @@ class WoldGround(GroundPart):
             dict(what="Terrain and rivers", status="measured", text=f"wold {m['wold']}, {m['water']} water: today's terrain with canals, drains and reservoirs left out."
                  + (" Cut for this box from 50 m terrain. Rivers are followed 20 km outside it, so one that rises further away comes out too small." if "os_terrain50" in m["fields"]["elevation"]["sources"] and self.grid.cell_m < 1000 else "")),
             self._climate_note(),
+            dict(what="Water for trees", status="prior", text="Rain and what the soil holds, only. Rivers and groundwater do not reach roots, so banks, floodplains and fens are as dry as the land around them, and alder often fails where it really grows."),
             dict(what="Soils and habitats", status="prior", text="From rules, not surveys: " + ", ".join(priors) + "."),
             dict(what="Values filled in", status="prior", text="; ".join(f"{k}: {v}" for k, v in self.FILLED.items()) + "." + self._gap_note()),
             dict(what="Sources", status="measured", text=f"{m['licence']['name']}. " + " · ".join(credit)),

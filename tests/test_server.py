@@ -58,7 +58,7 @@ def test_two_tabs_two_worlds_commands_save_and_play(ask):
 
 
 def test_the_page_its_files_and_the_ground_layers(ask):
-    for path, want in (("/", "text/html"), ("/style.css", "text/css"), ("/map.js", "text/javascript"), ("/pick.js", "text/javascript"), ("/app.js", "text/javascript"), ("/paint.js", "text/javascript")):
+    for path, want in (("/", "text/html"), ("/style.css", "text/css"), ("/map.js", "text/javascript"), ("/pick.js", "text/javascript"), ("/app.js", "text/javascript"), ("/paint.js", "text/javascript"), ("/seed.js", "text/javascript")):
         assert ask(path, method="GET")[0] == 200, want
     assert ask("/session.py", method="GET")[0] == 404 and ask("/../server.py", method="GET")[0] == 404
     a = ask("/new", dict(size=32))[1]["id"]

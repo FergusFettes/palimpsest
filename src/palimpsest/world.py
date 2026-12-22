@@ -20,7 +20,7 @@ from pathlib import Path
 import numpy as np
 
 from .actors import POLICIES, view_of
-from .commands import Account, Command, Experiment, Light, Paint, Refused, judge
+from .commands import Account, Command, Drift, Experiment, Light, Paint, Refused, judge
 from .parts import Board, Fields, Grid, Process, painted
 
 
@@ -212,6 +212,21 @@ class World:
                 self._post(p, p.publish())
         return self._record(self.experiments, out | {"ok": True, "did": did})
 
+    def drift(self, d: Drift) -> dict:
+        """Change the seed that comes from outside the map. It counts from the next whole step."""
+        out = {"type": "drift"} | d.as_dict() | {"time": self.t}
+        part = next((p for p in self.parts if p.drifts), None)
+        try:
+            if self.scientific:
+                raise Refused("this run is marked scientific")
+            if part is None:
+                raise Refused("nothing here takes seed")
+            self._catch_up()
+            part.drift(d.how)
+        except Refused as e:
+            return self._record(self.experiments, out | {"ok": False, "reason": str(e)})
+        return self._record(self.experiments, out | {"ok": True})
+
     MOST_UNDO = 10
 
     def paint(self, p: Paint, record: bool = True) -> dict:
@@ -335,6 +350,8 @@ class World:
                 new = self.paint(Paint.from_dict(e))
             elif e["type"] == "light":
                 new = self.light(Light.from_dict(e))
+            elif e["type"] == "drift":
+                new = self.drift(Drift.from_dict(e))
             elif e["type"] == "experiment":
                 new = self.experiment(Experiment(e["time"], e["part"], e["knob"], e["value"]))
             else:

@@ -17,9 +17,10 @@
 <div class="seg" id="pmode" role="group" aria-label="What to do with trees already there"><button data-v="replace" aria-pressed="true" title="Take away what grows there, then plant the mix">Replace</button><button data-v="fill" aria-pressed="false" title="Keep what grows there and plant only what is missing">Fill gaps</button><button data-v="clear" aria-pressed="false" title="Take trees away and plant nothing">Clear</button></div>
 <div id="pmix">
 <div class="ph"><b>Mix</b><select id="preset" aria-label="Ready-made and saved mixes"></select><button class="b sm" id="keepmix">Save mix</button></div>
-<div id="mixbar" aria-hidden="true"></div>
+<div id="mixbar" class="mixbar" aria-hidden="true"></div>
 <div class="mrow mh"><span>Species</span><span>Share %</span><span>Age, years</span><span></span></div>
-<div id="mixrows"></div><div class="ph"><button class="b sm" id="addrow">Add species</button><small id="mixsum"></small></div>
+<div id="mixrows"></div><small id="mixsum"></small>
+<div id="species" class="find"><input class="txt" id="spq" type="search" autocomplete="off" spellcheck="false" aria-label="Search species" aria-controls="splist"><div id="splist"></div></div>
 <div class="ph"><b>How dense</b><select id="unit" aria-label="Unit of density"><option value="cover">Crown cover, %</option><option value="stems">Trees per hectare</option></select></div>
 <div class="sl"><input type="range" id="amount" min="5" max="100" step="5" value="40" aria-label="Density"><input class="txt" id="amountn" type="number" value="40" aria-label="Density, as a number"></div>
 </div>
@@ -29,6 +30,22 @@
 <small id="phow"></small><button class="b go" id="pall" hidden>Plant the whole area</button>
 </div>
 <footer><button class="b sm" id="pundo" disabled title="Take back the last painting (Z)">Undo</button><button class="b sm" id="pstart" disabled>Keep as a starting forest</button></footer>
+</section>
+
+<section id="seed" class="p" aria-label="Seed from outside the map" hidden>
+<header><h3>Seed from outside</h3><small>Free, and not part of the game</small><button class="tab" id="sclose" title="Close (Esc)">Close</button></header>
+<div class="body">
+<div class="ph"><b>Where from</b></div>
+<div id="rose" role="group" aria-label="Where the seed comes from"><button data-e="north">North</button><button data-e="west">West</button><button data-e="">Everywhere</button><button data-e="east">East</button><button data-e="south">South</button></div>
+<div class="ph"><b id="sdhow"></b></div>
+<div class="sl"><input type="range" id="sdr" min="0" max="100" step="1" aria-labelledby="sdhow"><output id="sdo"></output></div>
+<small id="sdtext"></small>
+<div class="ph"><b>Mix</b><button class="b sm" id="sdsame">All alike</button><button class="b sm" id="sdmap" title="Use the shares of the trees now on the map">As on the map</button><button class="b sm" id="sdnone">None</button></div>
+<div id="sdbar" class="mixbar" aria-hidden="true"></div>
+<div class="find"><input class="txt" id="sdq" type="search" autocomplete="off" spellcheck="false" aria-label="Search species"><div id="sdlist"></div></div>
+<small id="sdnote"></small>
+</div>
+<footer><button class="b sm" id="sdreset">Back to the usual seed</button></footer>
 </section>
 
 <section id="time" class="p" aria-label="Time">
@@ -64,6 +81,6 @@
 <symbol id="s-dial" viewBox="0 0 24 24"><path d="M10 4.500a2 2 0 014 0v9a4 4 0 11-4 0zM12 9v8"/></symbol><symbol id="s-save" viewBox="0 0 24 24"><path d="M12 4v11M7.500 11L12 15.500 16.500 11M4 20h16"/></symbol>
 <symbol id="s-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.500M12 7.500v.1"/></symbol><symbol id="s-full" viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></symbol>
 <symbol id="s-globe" viewBox="0 0 24 24"><path d="M3 6.500l6-2.500 6 2.500 6-2.500v13.500L15 20l-6-2.500L3 20zM9 4v13.500M15 6.500V20"/></symbol>
-<symbol id="s-paint" viewBox="0 0 24 24"><path d="M20 3.500c-5 2.500-9 6.500-10.500 9.500l2 2C14.500 13.500 18.500 9 20 3.500zM8.500 14c-2.500 0-3.500 1.500-3.500 3.500 0 1.200-.8 2-2 2.500 3.500 1.500 8 .5 8-3.500z"/></symbol><symbol id="s-look" viewBox="0 0 24 24"><circle cx="10.500" cy="10.500" r="6.500"/><path d="M15.500 15.500L21 21"/></symbol><symbol id="s-fire" viewBox="0 0 24 24"><path d="M12 3c1 4 6 6 6 11.500a6 6 0 01-12 0C6 11.500 8 10 8.500 7.500 10 8.500 10.500 10 10.500 11.500 12 9.500 12.500 6 12 3z"/></symbol><symbol id="s-clear" viewBox="0 0 24 24"><path d="M5 20L15 8M12 4c4 0 7 3 8 7l-5 1.500L10.500 8z"/></symbol><symbol id="s-plant" viewBox="0 0 24 24"><path d="M12 21v-9M12 13C12 8 9 6 4 6c0 5 3 7 8 7zM12 11c0-4 2.500-6.500 8-6.500 0 4.500-3 6.500-8 6.500z"/></symbol>
+<symbol id="s-paint" viewBox="0 0 24 24"><path d="M20 3.500c-5 2.500-9 6.500-10.500 9.500l2 2C14.500 13.500 18.500 9 20 3.500zM8.500 14c-2.500 0-3.500 1.500-3.500 3.500 0 1.200-.8 2-2 2.500 3.500 1.500 8 .5 8-3.500z"/></symbol><symbol id="s-look" viewBox="0 0 24 24"><circle cx="10.500" cy="10.500" r="6.500"/><path d="M15.500 15.500L21 21"/></symbol><symbol id="s-seed" viewBox="0 0 24 24"><path d="M12 21v-9M12 12L5.500 6M12 12V4M12 12l6.500-6M3.500 5.500h.1M12 2.500h.1M20.500 5.500h.1M8 3.500h.1M16 3.500h.1"/></symbol><symbol id="s-fire" viewBox="0 0 24 24"><path d="M12 3c1 4 6 6 6 11.500a6 6 0 01-12 0C6 11.500 8 10 8.500 7.500 10 8.500 10.500 10 10.500 11.500 12 9.500 12.500 6 12 3z"/></symbol><symbol id="s-clear" viewBox="0 0 24 24"><path d="M5 20L15 8M12 4c4 0 7 3 8 7l-5 1.500L10.500 8z"/></symbol><symbol id="s-plant" viewBox="0 0 24 24"><path d="M12 21v-9M12 13C12 8 9 6 4 6c0 5 3 7 8 7zM12 11c0-4 2.500-6.500 8-6.500 0 4.500-3 6.500-8 6.500z"/></symbol>
 </defs></svg>
-<script src="/map.js"></script><script src="/pick.js"></script><script src="/app.js"></script><script src="/paint.js"></script></body></html>
+<script src="/map.js"></script><script src="/pick.js"></script><script src="/app.js"></script><script src="/paint.js"></script><script src="/seed.js"></script></body></html>

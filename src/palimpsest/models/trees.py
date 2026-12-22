@@ -12,8 +12,9 @@ from weald.processes.registry import get
 from weald.run import recipe
 from weald.run.runner import make
 
-from ..commands import Refused
+from ..commands import EDGES, Refused
 from ..parts import YEAR, Process
+from . import drift
 from .burnt import NEEDLES, kill
 from .ground import TREE_FIELDS
 
@@ -21,6 +22,12 @@ COLOURS = {"birch": "#b9c56a", "pine": "#1f5a4c", "hazel": "#b08a45", "oak": "#6
            "lime": "#97c955", "ash": "#b3c29a", "beech": "#b85f3a", "yew": "#17392f", "willow": "#7db3a6", "holly": "#1c7d4a",
            "juniper": "#5f6aa0", "aspen": "#d9bb4e", "rowan": "#c9654f"}
 SPARE = ["#b48ead", "#a3be8c", "#d08770", "#88c0d0", "#ebcb8b"]
+# what weald's sources say each of its species stands for, then other names people search by
+NAMES = {"birch": ("Betula pendula and pubescens", "silver downy"), "pine": ("Pinus sylvestris", "scots"), "hazel": ("Corylus avellana", "cob"),
+         "oak": ("Quercus robur and petraea", "pedunculate sessile english"), "elm": ("Ulmus glabra", "wych"), "alder": ("Alnus glutinosa", "black common"),
+         "lime": ("Tilia cordata", "small-leaved linden"), "ash": ("Fraxinus excelsior", "european"), "beech": ("Fagus sylvatica", "european"),
+         "willow": ("Salix, from caprea and alba", "goat white sallow"), "juniper": ("Juniperus communis", "common"), "aspen": ("Populus tremula", "poplar"),
+         "yew": ("Taxus baccata", "english"), "holly": ("Ilex aquifolium", "european"), "rowan": ("Sorbus aucuparia", "mountain ash")}
 MODELS = {"light": dict(n_bins=20), "full": dict(n_bins=40)}
 PLANTED_PER_HA = 2500.0
 MOST_STEMS_HA = 10_000.0  # young trees have small crowns: without a limit, 80% cover of seedlings is a million stems
@@ -52,12 +59,13 @@ class Trees(Process):
     writes = ("cover", "height", "stems", "basal_area")
     visible = ("cover", "height")
     handles = ("clear", "plant")
+    drifts = True
 
-    def __init__(self, classes, model="light", exchange_years=5, precision="float64", seed_rain=0.02, disturbance="reset"):
+    def __init__(self, classes, model="light", exchange_years=5, precision="float64", seed=None, disturbance="reset"):
         """disturbance: "reset" is weald's own stand-in for storms and fire, a stand wiped once in 300 years. Under anything else it is off."""
         self.exchange = exchange_years * YEAR
         self.precision = precision
-        self.classes, self.cfg, self.seed_rain = classes, MODELS[model], seed_rain
+        self.classes, self.cfg, self.outside = classes, MODELS[model], seed or None
         self.filming, self._film = False, []
         self.disturbance = disturbance
         if disturbance == "fire":
@@ -71,15 +79,23 @@ class Trees(Process):
     def begin(self, fields):
         self.ground = BoardGround(self.grid, self.classes, self._ground(fields))
         off = {} if self.disturbance == "reset" else {"disturbance_interval": None}
-        self.runner = make(recipe.load("forclim-like"), self.ground, dtype=self.precision, observe="stand", seed_rain=self.seed_rain,
+        self.runner = make(recipe.load("forclim-like"), self.ground, dtype=self.precision, observe="stand", seed_rain=0.0,
                            dispersal="two_dt", support_m=max(300.0, 1.5 * self.grid.cell_m), **off, **self.cfg)
         self.taxa = list(self.runner.lib.names)
+        drift.attach(self.runner, lambda: self.arriving)
+        self.drift(self.outside or drift.usual(self.taxa))
         self.trees = self.runner.init_state(0)
         self.acts = 0
         # stems since year 0, by taxon: standing = recruited + planted - died - felled
         self.ledger = {k: np.zeros(len(self.taxa)) for k in ("recruited", "died", "planted", "felled", *(["burned"] if self.disturbance == "fire" else []))}
         self._look = jax.jit(self._observe)
         self.seen = self._see()
+
+    def drift(self, how):
+        """Set the seed that comes from outside the map."""
+        lib = self.runner.lib.arrays(("disp_m", "seed_m2"))
+        self.arriving = drift.arriving(self.grid, self.taxa, lib["disp_m"], lib["seed_m2"], how)
+        self.outside = how
 
     def run(self, t0, t1, fields):
         self.ground.now = self._ground(fields)
@@ -184,7 +200,8 @@ class Trees(Process):
                 f = {k: v[0] for k, v in self.runner.forcing(range(0, 1)).items()}
                 d = get("drivers", m.cfg.drivers).fn(m._env(f, self.trees, 0.0, self.runner.params), self.runner.params, m.cfg.off)
                 v = rates.combine([d["f_gdd"], d["f_drought"], d["f_wet"]], m.cfg.combine)
-                self._vigour = key, np.asarray(jnp.broadcast_to(v, (*self.trees["frac"].shape, m.T)), float)
+                whole = lambda a: np.asarray(jnp.broadcast_to(a, (*self.trees["frac"].shape, m.T)), float)  # noqa: E731
+                self._vigour = key, whole(v), {"cold": whole(d["f_gdd"]), "dry": whole(d["f_drought"]), "wet": whole(d["f_wet"])}
         return self._vigour[1]
 
     def _curve(self):
@@ -195,16 +212,21 @@ class Trees(Process):
     def growth(self) -> dict:
         """What the page needs to say how tall a species of some age would be here."""
         w = (np.asarray(self.trees["frac"]) * [not c.treeless for c in self.classes] * self.grid.land[..., None]).ravel()
-        v = self.vigour().reshape(-1, len(self.taxa))[w > 0]
+        on = w > 0
+        v = self.vigour().reshape(-1, len(self.taxa))[on]
         w, (h_max, r) = w[w > 0], self._curve()
         q = []
         for t in range(len(self.taxa)):
             o = np.argsort(v[:, t])
             c = np.cumsum(w[o])
             q.append([round(float(v[o[np.searchsorted(c, k * c[-1])], t]), 4) for k in (0.1, 0.5, 0.9)] if len(w) else [0, 0, 0])
-        poor = (w[:, None] * (v < rates.STRESS_R)).sum(0) / max(w.sum(), 1e-9)
+        bad = w[:, None] * (v < rates.STRESS_R)
+        poor = bad.sum(0) / max(w.sum(), 1e-9)
+        limits = self._vigour[2]
+        left = [(bad * f.reshape(-1, len(self.taxa))[on]).sum(0) for f in limits.values()]
+        why = [list(limits)[k] for k in np.argmin(left, 0)]
         oldest = self.runner.lib.arrays(("max_age",))["max_age"]
-        return dict(h0=rates.H0, taxa=[dict(name=n, h_max=float(h_max[t]), r=float(r[t]), vigour=q[t], dies=round(float(poor[t]), 3), oldest=float(oldest[t]))
+        return dict(h0=rates.H0, taxa=[dict(name=n, h_max=float(h_max[t]), r=float(r[t]), vigour=q[t], dies=round(float(poor[t]), 3), why=why[t], oldest=float(oldest[t]))
                                        for t, n in enumerate(self.taxa)])
 
     def paint(self, share, where, how):
@@ -290,18 +312,37 @@ class Trees(Process):
 
     def state(self):
         return ({k: np.asarray(v) for k, v in self.trees.items()} | {f"ledger/{k}": v for k, v in self.ledger.items()}
-                | {"acts": np.int64(self.acts)})
+                | {"acts": np.int64(self.acts)} | self._outside())
+
+    def _outside(self):
+        """The seed from outside as arrays. Nothing when it is the usual, so older saves still match."""
+        how = self.outside
+        if how == drift.usual(self.taxa):
+            return {}
+        return {"drift/mix": np.array([how["mix"].get(t, 0.0) for t in self.taxa]), "drift/amount": np.float64(next(iter(how["amount"].values()))),
+                "drift/edges": np.array([e in how["edges"] for e in EDGES])}
 
     def load(self, state):
         self.acts = int(state["acts"])
         self.ledger = {k: np.array(state[f"ledger/{k}"]) for k in self.ledger}
-        self.trees = {k: jnp.asarray(v) for k, v in state.items() if k != "acts" and not k.startswith("ledger/")}
+        self.trees = {k: jnp.asarray(v) for k, v in state.items() if k != "acts" and not k.startswith(("ledger/", "drift/"))}
+        if "drift/mix" in state:
+            edges = [e for e, on in zip(EDGES, state["drift/edges"], strict=True) if on]
+            self.drift({"edges": edges, "amount": {"cover" if edges else "seeds": float(state["drift/amount"])}, "mix": dict(zip(self.taxa, state["drift/mix"].tolist(), strict=True))})
+        else:
+            self.drift(drift.usual(self.taxa))
         self.seen = self._see()
 
     def notes(self):
-        return [dict(what="Trees", status="prior", text=f"weald, {self.cfg['n_bins']} height classes. Seed of every species falls everywhere at {self.seed_rain:g} per m² a year, which is assumed."
+        return [dict(what="Trees", status="prior", text=f"weald, {self.cfg['n_bins']} height classes. {self._seed_note()}"
                      + (" Run in 32-bit numbers, for viewing only." if self.precision == "float32" else "")),
                 dict(what="Work costs", status="invented", text="Game rules. They describe nobody.")]
+
+    def _seed_note(self):
+        how, n = self.outside, sum(v > 0 for v in self.outside["mix"].values())
+        if not how["edges"]:
+            return f"Seed from outside falls everywhere, {how['amount']['seeds']:g} per m² a year over {n} species, which is assumed."
+        return f"Seed from outside comes from a wood with {how['amount']['cover']:g}% cover and {n} species beyond the {' and '.join(how['edges'])} edge{'s' * (len(how['edges']) > 1)}, which is assumed. It spreads by weald's own seed numbers."
 
     # ---- pictures ------------------------------------------------------------------------------------
 
@@ -318,6 +359,7 @@ class Trees(Process):
             ],
             "detail": dict(label="Basal area", unit="m²/ha", labels=self.taxa, colours=cols, per=0.5),
             "choices": {"plant": self.taxa},
+            "names": {t: NAMES[t] for t in self.taxa if t in NAMES},
             "habitats": self._habitats(),
         }
 
