@@ -1,146 +1,42 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>palimpsest</title><link rel="icon" href="data:,">
-<style>
-:root{--bg:#14211f;--panel:#1b2b28;--line:#30443f;--ink:#e9e4d2;--dim:#9db0a5;--hot:#f0b64a;--sea:#224858}
-*{box-sizing:border-box}html,body{margin:0;height:100%}
-body{background:var(--bg);color:var(--ink);font:14px/1.45 ui-sans-serif,system-ui,sans-serif;display:grid;grid-template-columns:minmax(0,1fr) 320px;height:100vh}
-#stage{position:relative;min-width:0;min-height:0;overflow:hidden;background:var(--sea)}
-#map{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair;touch-action:none}
-#clock{position:absolute;left:18px;top:14px;font:600 34px/1 ui-monospace,Menlo,monospace;font-variant-numeric:tabular-nums;background:#14211fd9;padding:8px 10px 5px;border-radius:3px;pointer-events:none}
-#clock small{display:block;font:12px/1.6 ui-monospace,Menlo,monospace;color:var(--ink)}
-#foot{position:absolute;left:18px;right:18px;bottom:14px;pointer-events:none;display:grid;gap:6px;justify-items:start}
-#foot div{background:#14211fd9;padding:3px 8px;border-radius:3px}#foot div:empty{display:none}
-#msg{color:var(--hot)}#truth{font-size:12.5px}
-aside{background:var(--panel);border-left:1px solid var(--line);padding:16px;overflow:auto;display:flex;flex-direction:column;gap:16px}
-h2{font-size:13px;margin:0 0 6px;font-weight:600}
-.row{display:flex;gap:6px;flex-wrap:wrap}.row>*{flex:1}
-button,select{font:inherit;color:inherit;background:#24382f;border:1px solid var(--line);border-radius:4px;padding:6px 9px;cursor:pointer;min-width:0}
-button:hover:enabled{border-color:var(--dim)}button:disabled{opacity:.45;cursor:default}
-button[aria-pressed=true]{background:var(--hot);color:#1a1608;border-color:var(--hot)}
-:focus-visible{outline:2px solid var(--hot);outline-offset:2px}
-label{display:block;color:var(--dim);font-size:12px}label output{float:right;color:var(--ink);font-variant-numeric:tabular-nums}
-input[type=range]{width:100%;accent-color:var(--hot);margin:4px 0 8px}
-.tx{display:grid;grid-template-columns:12px 84px 1fr 40px;gap:7px;align-items:center;font-size:13px;line-height:1.5}
-.tx i{width:12px;height:12px;border-radius:2px}.tx b{height:7px;border-radius:2px;display:block;min-width:1px}.tx span:last-child{text-align:right;color:var(--dim);font-variant-numeric:tabular-nums}
-#hist{width:100%;height:84px;display:block;border-radius:3px;background:#101b19}
-p,dd{margin:0;color:var(--dim);font-size:12.5px}dl{margin:0}dt{font-size:12.5px;margin-top:8px}dt em{font-style:normal;color:var(--hot)}
-#ref{font:inherit;color:inherit;background:#101b19;border:1px solid var(--line);border-radius:4px;padding:6px 9px;text-transform:uppercase;min-width:0}#gb{flex:none;width:198px;height:369px;image-rendering:pixelated;cursor:crosshair;border-radius:3px}
-.link{display:block;width:100%;text-align:left;margin-top:5px;font-size:13px}
-@media(max-width:760px){body{grid-template-columns:1fr;grid-template-rows:58vh auto;height:auto}aside{border-left:0;border-top:1px solid var(--line)}}
-</style></head><body>
-<div id="stage"><canvas id="map" aria-label="Map"></canvas>
-<div id="clock"><span id="year">Year 0</span><small id="sub"></small></div>
-<div id="foot"><div id="msg" role="status"></div><div id="truth"></div></div></div>
-<aside>
-<div class="row"><button id="play" aria-pressed="false">Play</button><button id="save">Save run</button></div>
-<div id="recbox" hidden><label>Recorded run<output id="recat"></output></label><input id="seek" type="range" min="0" value="0" aria-label="Position in the recorded run"><p id="made"></p></div>
-<div><label>Playing speed, at most<output id="so"></output></label><input id="speed" type="range" min="1" max="60" value="15" aria-label="Playing speed"></div>
-<div><h2>New world</h2><div class="row"><select id="world" aria-label="World"><option value="island">Invented island</option><option value="britain">Britain, 1 km cells</option><option value="humber_fine">Humber, 100 or 250 m cells</option><option value="lakes_fine">Lake District, 100 or 250 m cells</option></select><select id="model" aria-label="Model size"><option value="light">Light model</option><option value="full">Full model</option></select></div>
-<div class="row" style="margin-top:6px"><select id="size" aria-label="Map size"></select><button id="new">Start</button></div>
-<div class="row" style="margin-top:6px"><select id="precision" aria-label="Number precision"><option value="float64">64-bit numbers, exact</option><option value="float32">32-bit numbers, faster, for viewing only</option></select></div>
-<div id="place" hidden style="margin-top:8px"><label for="ref">Grid square, or click the map</label><div class="row" style="align-items:flex-start;margin-top:4px"><input id="ref" value="SE82" maxlength="5" spellcheck="false" size="5"><canvas id="gb" width="66" height="123" aria-label="Map of Britain in 10 km squares"></canvas></div></div></div>
-<div id="toolbox"><h2>Click the map to</h2><div class="row" id="tools"></div>
-<div id="toolset" hidden style="margin-top:8px"><label>Radius<output id="ro"></output></label><input id="radius" type="range" min="10" max="2000" step="10" value="300" aria-label="Radius"><select id="what" aria-label="What to plant" hidden></select></div><p id="me"></p></div>
-<div><h2>Show</h2><div class="row" id="views"></div></div>
-<div><h2 id="who">Whole map</h2><div id="list"></div></div>
-<div><h2>History</h2><canvas id="hist" aria-label="Share by species over time"></canvas></div>
-<div id="expbox"><h2>Experimenter</h2><div id="knobs"></div><button id="bot">Add a scripted clearer</button></div>
-<div><h2>Other worlds</h2><p>Each tab has its own world. Joining one shares it.</p><div id="menu"></div></div>
-<div><h2>What this rests on</h2><dl id="notes"></dl></div>
-</aside>
-<script>
-const $=i=>document.getElementById(i),el=(t,p={},...c)=>{const e=Object.assign(document.createElement(t),p);e.append(...c);return e};
-const rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
-const SIZES={island:[[32,"32 × 32, 240 m"],[64,"64 × 64, 120 m"],[128,"128 × 128, 60 m"]],britain:[[10,"10 km, 10 × 10"],[40,"40 km, 40 × 40"]]};SIZES.humber_fine=SIZES.lakes_fine=[[100,"10 km, 100 m cells"],[250,"10 km, 250 m cells"]];
-let id=null,W=null,F=null,E=null,me=null,next=0,ended=false,playing=false,busy=false,queue=[],hist=[],view=null,tool="look",pick=null,hover=null,gen=0,cam={x:.5,y:.5,z:1},rate=0;
-const cv=$("map"),cx=cv.getContext("2d"),px=document.createElement("canvas"),pc=px.getContext("2d");
-const say=m=>$("msg").textContent=m||"";
-async function post(u,b){const r=await fetch(u,{method:"POST",headers:{"X-Viewer":"1"},body:JSON.stringify(b||{})});if(!r.ok)throw Error(await r.text());return r}
-const ask=async(u,b)=>(await post(u,b)).json(),w=(u,b)=>`/w/${id}/${u}`;
-async function bin(u,b){const r=await post(u,b);if(r.headers.get("Content-Type").includes("json"))return null;const a=await r.arrayBuffer(),n=new DataView(a).getUint32(0,true);let o=4+n;
- return{h:JSON.parse(new TextDecoder().decode(new Uint8Array(a,4,n))),take:l=>{const v=new Uint8Array(a,o,l);o+=l;return v}}}
-let chain=Promise.resolve();const serial=f=>chain=chain.then(f).catch(e=>{say(e.message==="Failed to fetch"?"The server has stopped. Start it again, then reload.":e.message);setPlay(false)});
-function setPlay(v){playing=v;$("play").textContent=v?"Pause":"Play";$("play").setAttribute("aria-pressed",v);if(v)pump()}
+<title>palimpsest</title><link rel="icon" href="data:,"><link rel="stylesheet" href="/style.css"></head><body>
+<canvas id="gl"></canvas><canvas id="top" aria-label="Map" tabindex="0"></canvas>
 
-function open_(k,auto){const g=++gen;id=k;W=F=E=me=pick=null;queue=[];hist=[];next=0;ended=false;rate=0;setPlay(false);location.hash=k;
- serial(async()=>{if(g!==gen)return;const r=await bin(w("head")),h=r.h,c=h.ny*h.nx;W={...h,c};W.land=r.take(c);W.elev=new Uint16Array(r.take(2*c).slice().buffer);
-  for(const l of W.layers)l.rgb=l.colours.map(rgb);px.width=W.nx;px.height=W.ny;W.sh=shade();view=W.layers[0].key;
-  const rec=W.kind==="recorded";next=rec?0:W.packets-1;$("recbox").hidden=!rec;const V=W.settings.versions;$("made").textContent=`Made with weald ${V.weald.slice(0,7)} and wold ${V.wold.slice(0,7)}. Other versions may grow a different forest.`;$("seek").max=W.packets-1;$("save").disabled=rec;$("toolbox").hidden=$("expbox").hidden=rec;
-  if(!rec){me=sessionStorage["me"+k];if(!me){const j=await ask(w("join"));me=sessionStorage["me"+k]=j.name;next=j.packet}}
-  controls();await pull();flush();say("");if(auto)setPlay(true);menu()})}
-async function pull(){const r=await bin(w("packet"),{i:next});if(!r){ended=true;return}
- next++;const h=r.h,n=h.times.length,fr=h.times.map(t=>({t}));for(const k of h.layers)for(let i=0;i<n;i++)fr[i][k]=r.take(W.c);
- fr[n-1].end={h,total:r.take(W.c),share:r.take(W.c*W.detail.labels.length)};if(h.ms)rate=n*1000/h.ms;queue.push(...fr)}
-function pump(){if(!playing||busy||ended||queue.length>6)return;busy=true;const g=gen;serial(async()=>{try{if(g===gen)await pull()}finally{busy=false}pump()})}
-function show(f){F=f;if(f.end){E=f.end;if(!E.h.why||!hist.length)hist.push(E.h.mean);list();drawHist();status()}}
-function flush(){for(const f of queue)show(f);queue=[];paint()}
-let last=0;function tick(now){if(queue.length&&playing&&now-last>=1000/$("speed").value){last=now;show(queue.shift());paint();pump()}
- if(playing&&ended&&!queue.length){setPlay(false);say("End of the recorded run.")}requestAnimationFrame(tick)}
-async function send(u,b){const r=await ask(w(u),b);if(r.ok===false){say("Refused: "+r.reason+".");return null}
- flush();while(next<=r.packet)await pull();flush();if(playing)pump();return r}
+<section id="stand" class="p" aria-label="What grows here">
+<header><h3 id="who">Whole map</h3><button class="tab" id="unpick" hidden title="Back to the whole map (Esc)">Whole map</button>
+<button class="tab" data-tab="trees" aria-pressed="true" title="Trees"><svg class="i"><use href="#s-tree"/></svg></button><button class="tab" data-tab="folk" aria-pressed="false" title="People"><svg class="i"><use href="#s-folk"/></svg></button></header>
+<div id="trees"><div id="facts"></div><table><thead><tr><th>Species</th><th class="trend">Trend</th><th>m²/ha</th><th>Share</th></tr></thead><tbody id="rows"></tbody></table><div class="none" id="bare" hidden>No trees yet.</div>
+<div id="past"><canvas id="hist" aria-label="Share of each species over time"></canvas><div id="histcap"><small id="h0"></small><small id="h1"></small></div></div></div>
+<div id="folk" hidden><div id="people"></div><p id="price"></p><div style="padding:0 10px 10px"><button class="b sm" id="bot">Add a scripted clearer</button></div></div>
+</section>
 
-function shade(){const{ny,nx,elev}=W,s=new Float32Array(W.c),e=(y,x)=>elev[Math.max(0,Math.min(ny-1,y))*nx+Math.max(0,Math.min(nx-1,x))],k=.12/W.cell_m*4;
- for(let y=0;y<ny;y++)for(let x=0;x<nx;x++)s[y*nx+x]=Math.max(.74,Math.min(1.18,1+k*((e(y+1,x)-e(y-1,x))+(e(y,x+1)-e(y,x-1)))));return s}
-function box(){const w=cv.clientWidth,h=cv.clientHeight,q=Math.min(w/W.nx,h/W.ny)*cam.z;return{q,x:w/2-cam.x*q*W.nx,y:h/2-cam.y*q*W.ny}}
-function paint(){if(!W)return;const{nx,ny,c,land}=W,im=pc.createImageData(nx,ny),D=im.data,L=W.layers.find(l=>l.key===view),A=F&&F[L.key],G=F&&L.weight&&F[L.weight];
- for(let i=0;i<c;i++){let v;if(!land[i]){const x=i%nx,near=(x&&land[i-1])||(x<nx-1&&land[i+1])||land[i-nx]||land[i+nx];v=near?[62,116,128]:[34,72,88]}
-  else{const e=W.elev[i]/Math.max(1,W.elev_max),g=[150-40*e,138-30*e,98+20*e];v=g;
-   if(A&&L.type==="ramp"){const q=Math.min(L.rgb.length-1.001,A[i]*L.per/L.max*(L.rgb.length-1)),a=q|0,f=q-a;v=L.rgb[a].map((p,k)=>p+(L.rgb[a+1][k]-p)*f)}
-   else if(A&&A[i]!==255){const t=L.rgb[A[i]],a=G?.35+.65*Math.min(1,G[i]/200):1;v=t.map((p,k)=>g[k]+(p-g[k])*a)}
-   v=v.map(p=>p*W.sh[i])}
-  D[4*i]=v[0];D[4*i+1]=v[1];D[4*i+2]=v[2];D[4*i+3]=255}
- pc.putImageData(im,0,0);const r=devicePixelRatio||1,cw=Math.round(cv.clientWidth*r),ch=Math.round(cv.clientHeight*r);if(cv.width!==cw||cv.height!==ch){cv.width=cw;cv.height=ch}
- const S=box();cx.setTransform(r,0,0,r,0,0);cx.imageSmoothingEnabled=false;cx.fillStyle="#224858";cx.fillRect(0,0,cw,ch);cx.drawImage(px,S.x,S.y,S.q*nx,S.q*ny);
- const m=S.q/W.cell_m;cx.lineWidth=2;
- if(pick){cx.strokeStyle="#fff";cx.strokeRect(S.x+pick.x*S.q,S.y+pick.y*S.q,S.q,S.q)}
- if(E)for(const a of E.h.actors)if(a.policy){const x=S.x+a.place[0]*m,y=S.y+a.place[1]*m;cx.fillStyle="#f0b64a";cx.strokeStyle="#14211f";cx.beginPath();cx.arc(x,y,6,0,7);cx.fill();cx.stroke();cx.fillStyle="#fff";cx.font="12px ui-sans-serif,system-ui";cx.lineWidth=3;cx.strokeText(a.name,x+10,y+4);cx.fillText(a.name,x+10,y+4);cx.lineWidth=2}
- if(hover&&tool!=="look"){cx.strokeStyle="#fff";cx.beginPath();cx.arc(hover.x,hover.y,Math.max(2,$("radius").value*m),0,7);cx.stroke()}
- $("year").textContent="Year "+(F?Math.floor(F.t/12):0)}
-function status(){const h=E.h;$("sub").textContent=[W.size,W.settings.precision==="float32"?"32-bit, for viewing":"",...h.stats,rate?`model runs ${rate<10?rate.toFixed(1):rate.toFixed(0)} years/s`:""].filter(Boolean).join(" · ");
- const a=h.actors.find(a=>a.name===me);$("me").textContent=a?`You are ${me}, with ${a.work} work to spend. Clearing a hectare costs 1, planting one costs 2. These prices are invented.`:"";
- if(W.kind==="recorded"){$("seek").value=next-1;$("recat").textContent="year "+Math.floor(h.times.at(-1)/12)}}
-function list(){const T=W.detail.labels.length;let v=E.h.mean,u="Whole map";if(pick){const i=pick.y*W.nx+pick.x,b=E.total[i]*W.detail.per;v=Array.from(E.share.subarray(i*T,i*T+T),s=>s/255*b);u=W.land[i]?`This cell, ${W.elev[i]} m up`:"Sea"}
- $("who").textContent=`${u}: ${W.detail.label.toLowerCase()}, ${W.detail.unit}`;const m=Math.max(1,...v),L=$("list");
- L.replaceChildren(...v.map((x,i)=>[x,i]).filter(a=>a[0]>=.05).sort((a,b)=>b[0]-a[0]).slice(0,9).map(([x,i])=>{const c=W.detail.colours[i],a=el("i"),b=el("b");a.style.background=b.style.background=c;b.style.width=100*x/m+"%";return el("div",{className:"tx"},a,el("span",{textContent:W.detail.labels[i]}),el("div",{},b),el("span",{textContent:x.toFixed(1)}))}));if(!L.children.length)L.textContent="Nothing growing yet"}
-function drawHist(){const c=$("hist"),r=devicePixelRatio||1,w=c.width=c.clientWidth*r,h=c.height=c.clientHeight*r,g=c.getContext("2d"),N=hist.length;hist.forEach((m,j)=>{const t=m.reduce((a,b)=>a+b,0);if(!t)return;let y=h;m.forEach((v,i)=>{const k=v/t*h;g.fillStyle=W.detail.colours[i];g.fillRect(Math.floor(j*w/N),y-k,Math.ceil(w/N)+1,k+.5);y-=k})})}
+<section id="time" class="p" aria-label="Time">
+<div id="year" aria-live="off"><small>Year</small><span id="y">0</span></div><button id="play" title="Play or pause (space)"><svg class="i"><use href="#s-play"/></svg></button><div id="rate" role="group" aria-label="Speed, years a second"></div>
+<button class="ib" id="bclim" title="Change the climate"><svg class="i"><use href="#s-dial"/></svg></button><button class="ib" id="bsave" title="Save this run"><svg class="i"><use href="#s-save"/></svg></button><button class="ib" id="babout" title="What this rests on"><svg class="i"><use href="#s-info"/></svg></button><button class="ib" id="bfull" title="Full screen"><svg class="i"><use href="#s-full"/></svg></button><button class="ib" id="bworld" title="Worlds and saved runs"><svg class="i"><use href="#s-globe"/></svg></button>
+</section>
+<section id="layers" class="p" aria-label="Map layers"><div id="groups"></div><div id="over"></div></section>
+<section id="clim" class="p pop" hidden><h3>Change the climate</h3><div id="knobs"></div></section>
+<section id="key" class="p" aria-label="Key"><header><h3 id="kname"></h3><span class="st" id="kst"></span></header><div id="bar"><u hidden></u></div><div id="ends"><small></small><small></small><small></small></div><div id="swatches"></div><div id="months"></div><p id="ktext"></p></section>
+<section id="dock" class="p" aria-label="Act on the land">
+<div id="play-live"><div id="work"><b>Work</b><div id="purse"><i></i><u></u></div><span class="num" id="left"></span></div><div id="acts"></div><div id="brush" hidden><select id="what" aria-label="Species to plant"></select><input id="radius" type="range" min="10" max="2000" step="10" value="300" aria-label="Radius"><output id="ro"></output></div></div>
+<div id="tape" hidden><b>Recorded</b><input id="seek" type="range" min="0" value="0" aria-label="Position in the run"><span class="num" id="recat"></span></div></section>
+<div id="scale" class="p"><span class="num" id="where"></span><div><small id="sl"></small><i id="sb"></i></div></div>
+<div id="say" class="p" role="status" hidden></div><div id="tip" class="p" hidden></div>
+<div id="wait"><div><b id="wt">Opening the world</b><br><small id="ws"></small><i></i></div></div>
 
-const press=(b,on)=>{for(const o of b.parentNode.children)o.setAttribute("aria-pressed",o===b);on()};
-const choice=(label,on,first)=>{const b=el("button",{textContent:label});b.onclick=()=>press(b,on);b.setAttribute("aria-pressed",!!first);return b};
-function controls(){tool="look";$("toolset").hidden=true;
- $("tools").replaceChildren(choice("Inspect",()=>{tool="look";$("toolset").hidden=true},true),...W.tools.map(t=>choice(t.kind[0].toUpperCase()+t.kind.slice(1),()=>{tool=t.kind;$("toolset").hidden=false;$("radius").min=t.min;$("radius").max=t.max;const c=W.choices[t.kind];$("what").hidden=!c;if(c)$("what").replaceChildren(...c.map(x=>el("option",{textContent:x})))})));
- $("views").replaceChildren(...W.layers.map((l,i)=>choice(l.label,()=>{view=l.key;paint()},!i)));
- $("knobs").replaceChildren(...W.knobs.map(k=>{const o=el("output"),i=el("input",{type:"range",min:k.min,max:k.max,step:k.step,value:k.value}),t=()=>o.textContent=`${i.value} ${k.unit}`;i.setAttribute("aria-label",k.label);i.oninput=t;t();
-  i.onchange=()=>serial(async()=>{const r=await send("experiment",{part:k.part,knob:k.key,value:+i.value});if(r){W.notes=r.notes;notes()}if(r)say(`${k.label}: ${i.value} ${k.unit}, from year ${r.year}.`)});return el("div",{},el("label",{},k.label,o),i)}));
- if(!W.knobs.length)$("knobs").replaceChildren(el("p",{textContent:"This run is marked scientific, so nothing can be changed by hand."}));
- notes()}
-function notes(){$("notes").replaceChildren(...W.notes.flatMap(n=>[el("dt",{},n.what+", ",el("em",{textContent:n.status})),el("dd",{textContent:n.text})]));
- const of=s=>W.notes.filter(n=>n.status===s).map(n=>n.what.toLowerCase()).join(", ");$("truth").textContent=[["invented","Invented"],["prior","Assumed, not measured"]].map(([s,l])=>of(s)&&`${l}: ${of(s)}`).filter(Boolean).join(". ")+"."}
-async function menu(){const m=await ask("/menu"),b=(t,f)=>{const x=el("button",{className:"link",textContent:t});x.onclick=f;return x};
- $("menu").replaceChildren(...m.worlds.filter(x=>x.id!==id).map(x=>b(`Join ${x.square||x.world.replace("_fine","")}${x.world.endsWith("_fine")?` at ${x.size} m`:""}, ${x.model}, year ${x.years}`,()=>open_(x.id))),...m.runs.map(x=>b(`Play ${x.name}, ${x.years} years, weald ${x.weald}${x.precision==="float32"?", 32-bit":""}`,()=>serial(async()=>open_((await ask("/play",{name:x.name})).id,true)))))}
+<dialog id="dworld"><header><h2>Choose a world</h2><button class="b sm" data-close>Close</button></header><div id="atlas"><div><div id="places"></div><div class="opts"><label>Cell size<select id="size"></select></label><label>Trees<select id="model"><option value="light">20 height classes, faster</option><option value="full">40 height classes</option></select></label><label>Numbers<select id="precision"><option value="float64">64-bit</option><option value="float32">32-bit, faster, for viewing only</option></select></label><label id="reflab">Grid square<input id="ref" class="txt" value="NY21" maxlength="5" spellcheck="false" style="text-transform:uppercase"></label></div><button class="b go" id="new">Start this world</button></div>
+<div><div id="gbside" class="gbwrap"><canvas id="gb" width="66" height="123" aria-label="Britain in 10 km squares"></canvas><small>Click where to start</small></div><div id="menu"></div></div></div></dialog>
+<dialog id="dabout"><header><h2>What this world rests on</h2><button class="b sm" data-close>Close</button></header><div id="about"></div></dialog>
+<dialog id="dsave" style="width:380px"><header><h2>Save this run</h2><button class="b sm" data-close>Close</button></header><form id="fsave" style="padding:16px 18px;display:flex;gap:8px"><input class="txt" id="sname" style="flex:1" placeholder="oak-wood-1" pattern="[a-z0-9][a-z0-9\-]*" required aria-label="Name: small letters, digits and dashes"><button class="b go">Save</button></form></dialog>
 
-let drag=null;const at=e=>{const R=cv.getBoundingClientRect();return{x:e.clientX-R.left,y:e.clientY-R.top}};
-cv.onpointerdown=e=>{drag={x:e.clientX,y:e.clientY,cx:cam.x,cy:cam.y,m:false};cv.setPointerCapture(e.pointerId)};
-cv.onpointermove=e=>{if(!W)return;hover=at(e);if(drag){const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.hypot(dx,dy)>5)drag.m=true;if(drag.m){const S=box();cam.x=drag.cx-dx/S.q/W.nx;cam.y=drag.cy-dy/S.q/W.ny}}if(drag||tool!=="look")paint()};
-cv.onpointerleave=()=>{hover=null;paint()};
-cv.onpointerup=e=>{const d=drag;drag=null;if(!d||d.m||!W||!E)return;const S=box(),p=at(e),x=(p.x-S.x)/S.q,y=(p.y-S.y)/S.q;if(x<0||y<0||x>=W.nx||y>=W.ny)return;
- if(tool==="look"){const q={x:x|0,y:y|0};pick=pick&&pick.x===q.x&&pick.y===q.y?null:q;list();paint();return}
- const kind=tool,size=+$("radius").value,what=$("what").hidden?"":$("what").value;
- serial(async()=>{const r=await send("command",{actor:me,kind,place:[x*W.cell_m,y*W.cell_m],size,what});if(r)say(`Year ${r.year}: ${kind} ${what} on ${r.area_ha.toFixed(1)} ha for ${r.cost.toFixed(0)} work. ${Object.entries(r.did).map(([k,v])=>`${k}: ${v.toLocaleString()}`).join(", ")}.`)})};
-cv.onwheel=e=>{e.preventDefault();cam.z=Math.max(1,Math.min(12,cam.z*Math.exp(-e.deltaY*.0015)));paint()};
-const sizes=()=>{$("size").replaceChildren(...SIZES[$("world").value].map(([v,t])=>el("option",{value:v,textContent:t})));const b=$("world").value==="britain";if($("world").value==="island")$("size").value=64;$("place").hidden=!b;if(b)serial(drawGB)};$("world").onchange=()=>{sizes()};$("size").onchange=$("ref").oninput=()=>GB&&drawGB();
-const LET="ABCDEFGHJKLMNOPQRSTUVWXYZ",toRef=(e,n)=>{const E=e/10|0,N=n/10|0,c=E+10,r=19-N;return LET[(r/5|0)*5+(c/5|0)%5]+LET[r%5*5+c%5]+e%10+n%10};
-const fromRef=s=>{const m=/^([A-HJ-Z])([A-HJ-Z])(\d)(\d)$/.exec(s.replace(/ /g,"").toUpperCase());if(!m)return null;const i=LET.indexOf(m[1]),j=LET.indexOf(m[2]);return[((i+3)%5*5+j%5)*10+ +m[3],(19-(i/5|0)*5-(j/5|0))*10+ +m[4]]};
-let GB=null;async function drawGB(){if(!GB){const r=await bin("/britain");GB={...r.h,land:r.take(r.h.nx*r.h.ny)}}const c=$("gb").getContext("2d"),m=c.createImageData(GB.nx,GB.ny);GB.land.forEach((v,i)=>{const f=v/255;[34+110*f,72+66*f,88+10*f,255].forEach((x,k)=>m.data[4*i+k]=x)});c.putImageData(m,0,0);
- const p=fromRef($("ref").value),k=$("size").value/10;if(p){c.fillStyle="#f0b64a";c.globalAlpha=.75;c.fillRect(p[0],GB.ny-p[1]-k,k,k);c.globalAlpha=1}}
-$("gb").onclick=e=>{const R=$("gb").getBoundingClientRect(),x=(e.clientX-R.left)/R.width*GB.nx|0,y=(e.clientY-R.top)/R.height*GB.ny|0;$("ref").value=toRef(x,GB.ny-1-y);drawGB()};sizes();
-const fresh=()=>{say("Building the world. The first years take a few seconds.");setPlay(false);serial(async()=>open_((await ask("/new",{world:$("world").value,size:+$("size").value,square:$("world").value==="britain"?$("ref").value:"",model:$("model").value,precision:$("precision").value,seed:1+Math.random()*99999|0})).id,true))};
-$("new").onclick=fresh;$("play").onclick=()=>{if(ended&&!playing){next=0;ended=false;hist=[]}say("");setPlay(!playing)};
-$("speed").oninput=()=>$("so").textContent=$("speed").value+" years/s";$("speed").oninput();$("radius").oninput=()=>{$("ro").textContent=`${$("radius").value} m, ${(Math.PI*$("radius").value**2/1e4).toFixed(1)} ha`;paint()};$("radius").oninput();
-$("seek").onchange=()=>{const v=+$("seek").value;serial(async()=>{queue=[];hist=[];next=v;ended=false;await pull();flush();if(playing)pump()})};
-$("bot").onclick=()=>serial(async()=>{const r=await send("policy");if(r)say(`${r.name} starts in the middle of the map. It obeys the same rules as you.`)});
-$("save").onclick=()=>{const name=prompt("Name for this run (small letters, digits, dashes)");if(name)serial(async()=>{await ask(w("save"),{name});say(`Saved as ${name}.`);menu()})};
-addEventListener("resize",()=>{paint();drawHist()});requestAnimationFrame(tick);
-addEventListener("hashchange",()=>{const k=location.hash.slice(1);if(k&&k!==id)open_(k)});
-location.hash.length>1?open_(location.hash.slice(1)):fresh();
-</script></body></html>
+<svg hidden><defs>
+<symbol id="s-tree" viewBox="0 0 24 24"><path d="M12 21v-7M12 3c4 0 6 3 5.500 5.500C20 9.500 20 15 15 15H9c-5 0-5-5.500-2.500-6.500C6 6 8 3 12 3z"/></symbol>
+<symbol id="s-folk" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.500"/><path d="M2.500 20c0-4 3-6 6.500-6s6.500 2 6.500 6M16 5a3.500 3.500 0 010 6.500M18 14.500c2.200.8 3.500 2.700 3.500 5.500"/></symbol>
+<symbol id="s-play" viewBox="0 0 24 24"><path d="M7 4.500v15l12-7.500z"/></symbol><symbol id="s-pause" viewBox="0 0 24 24"><path d="M7 5h3v14H7zM14 5h3v14h-3z"/></symbol>
+<symbol id="s-dial" viewBox="0 0 24 24"><path d="M10 4.500a2 2 0 014 0v9a4 4 0 11-4 0zM12 9v8"/></symbol><symbol id="s-save" viewBox="0 0 24 24"><path d="M12 4v11M7.500 11L12 15.500 16.500 11M4 20h16"/></symbol>
+<symbol id="s-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.500M12 7.500v.1"/></symbol><symbol id="s-full" viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></symbol>
+<symbol id="s-globe" viewBox="0 0 24 24"><path d="M3 6.500l6-2.500 6 2.500 6-2.500v13.500L15 20l-6-2.500L3 20zM9 4v13.500M15 6.500V20"/></symbol>
+<symbol id="s-look" viewBox="0 0 24 24"><circle cx="10.500" cy="10.500" r="6.500"/><path d="M15.500 15.500L21 21"/></symbol><symbol id="s-clear" viewBox="0 0 24 24"><path d="M5 20L15 8M12 4c4 0 7 3 8 7l-5 1.500L10.500 8z"/></symbol><symbol id="s-plant" viewBox="0 0 24 24"><path d="M12 21v-9M12 13C12 8 9 6 4 6c0 5 3 7 8 7zM12 11c0-4 2.500-6.500 8-6.500 0 4.500-3 6.500-8 6.500z"/></symbol>
+</defs></svg>
+<script src="/map.js"></script><script src="/app.js"></script></body></html>

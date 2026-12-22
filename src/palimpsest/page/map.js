@@ -1,0 +1,145 @@
+// The map: terrain and layers on the GPU, rivers, names and markers on a canvas above it.
+// Positions are metres from the simulated square's top left corner, y down.
+"use strict";
+const VERT = `#version 300 es
+in vec2 a;void main(){gl_Position=vec4(a,0,1);}`;
+const FRAG = `#version 300 es
+precision highp float;precision highp int;
+out vec4 o;
+uniform vec2 uC,uRes,uSize,uCtx;uniform float uS,uCell,uEx,uStep,uRelief;uniform int uMode,uSmooth,uHas;
+uniform sampler2D uElev,uLand,uCE,uCL,uCol,uTree,uCover;
+const vec3 L=normalize(vec3(-.55,-.6,.62));
+float h1(vec2 p){p=fract(p*vec2(.1031,.1137));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x*7.13);}
+vec4 w(float t){float a=1.-t;return vec4(a*a*a,3.*t*t*t-6.*t*t+4.,3.*a*a*a-6.*a*a+4.,t*t*t)/6.;}
+vec4 dw(float t){float a=1.-t;return vec4(-a*a,3.*t*t-4.*t,-3.*a*a+4.*a,t*t)/2.;}
+vec3 spline(sampler2D T,vec2 q){ivec2 n=textureSize(T,0)-1;vec2 b=floor(q-.5),t=q-.5-b;vec4 X=w(t.x),Y=w(t.y),DX=dw(t.x),DY=dw(t.y);vec3 s=vec3(0);
+ for(int j=0;j<4;j++)for(int i=0;i<4;i++){float v=texelFetch(T,clamp(ivec2(b)+ivec2(i-1,j-1),ivec2(0),n),0).r;s+=v*vec3(X[i]*Y[j],DX[i]*Y[j],X[i]*DY[j]);}return s;}
+vec3 ground(float e){vec3 c=mix(vec3(.80,.81,.60),vec3(.83,.77,.58),smoothstep(20.,220.,e));c=mix(c,vec3(.74,.66,.54),smoothstep(220.,520.,e));return mix(c,vec3(.80,.78,.74),smoothstep(560.,900.,e));}
+void main(){
+ vec2 f=vec2(gl_FragCoord.x,uRes.y-gl_FragCoord.y),p=uC+(f-.5*uRes)/uS;
+ bool inn=all(greaterThanEqual(p,vec2(0)))&&all(lessThan(p,uSize));
+ vec3 E,M;float k;
+ if(inn){E=spline(uElev,p/uCell);M=spline(uLand,p/uCell);k=uCell;}
+ else if(uHas==1){vec2 q=(p+uCtx)/1000.;E=spline(uCE,q);M=spline(uCL,q);k=1000.;}
+ else{E=vec3(0);M=vec3(0);k=uCell;}
+ vec2 g=E.yz/k;vec3 n=normalize(vec3(-g*uEx,1.));float sh=dot(n,L)/L.z;sh=clamp(mix(1.,sh,uRelief),.5,1.28);
+ vec3 c=ground(E.x);bool data=inn&&uMode==1;
+ if(inn&&uMode==0){
+  float s=max(8.,exp2(floor(log2(10./uS*(uRes.x>2200.?1.6:1.)))));vec2 id=floor(p/s);float best=-1.;
+  c=mix(c,vec3(.33,.40,.25),.55*texture(uCover,p/uSize).r);
+  for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){vec2 u=id+vec2(i,j);float a=h1(u),b=h1(u+71.7),d=h1(u+13.1);vec2 q=(u+.5+.42*(vec2(a,b)*2.-1.))*s;
+   if(any(lessThan(q,vec2(0)))||any(greaterThan(q,uSize)))continue;
+   vec2 cv=texture(uCover,q/uSize).rg;if(d>cv.r*1.02)continue;
+   float r=s*(.40+.30*cv.g+.12*b);vec2 v=(p-q)/r;float l=dot(v,v);if(l>1.||a<best)continue;best=a;
+   ivec2 cl=min(ivec2(q/uCell),textureSize(uTree,0)/4-1);vec3 t=texelFetch(uTree,cl*4+ivec2(vec2(h1(u+5.3),h1(u+29.9))*3.999),0).rgb;c=t*(.84+.13*b)*(1.-.17*dot(v,vec2(.62,.68))-.26*l*l);}
+ }
+ if(data){vec4 v=texture(uCol,p/uSize);
+  if(v.a<.5){float t=mod(f.x+f.y,9.);c=mix(vec3(.86,.86,.83),vec3(.62,.62,.60),step(t,1.6));}else c=v.rgb/v.a;}
+ c*=data?clamp(mix(1.,sh,.45),.74,1.04):sh;
+ if(uStep>0.&&!(uMode==1&&uSmooth==0)){float q=E.x/uStep,d=length(g)/uS/uStep,a=abs(fract(q-.5)-.5)/max(d,1e-6);bool big=abs(mod(floor(q+.5),5.))<.5;
+  float t=(1.-smoothstep(big?.7:.35,big?1.5:1.1,a))*(d<.35?1.:0.);c=mix(c,vec3(.55,.33,.18),t*(big?.5:.3)*(inn&&uMode==0?.4:1.));}
+ float aa=max(length(M.yz)/k/uS*.8,.004),wet=1.-smoothstep(.5-aa,.5+aa,M.x);
+ vec3 sea=mix(vec3(.43,.63,.73),vec3(.68,.83,.86),smoothstep(.02,.5,M.x));sea=mix(sea,vec3(.25,.45,.56),(1.-smoothstep(.0,3.*aa,abs(M.x-.5)))*.55);
+ c=mix(c,sea,wet);
+ if(!inn){float y=dot(c,vec3(.3,.6,.1));c=mix(mix(c,vec3(y),.45),vec3(.88,.88,.84),.38);}
+ o=vec4(c,1);}`;
+
+class Atlas {
+  constructor(gl, top) {
+    this.el = gl; this.top = top; this.x = top.getContext("2d");
+    const g = this.g = gl.getContext("webgl2", {antialias: false, preserveDrawingBuffer: true});
+    if (!g) throw Error("This page needs WebGL 2, which this browser has turned off.");
+    const pr = this.pr = g.createProgram();
+    for (const [t, s] of [[g.VERTEX_SHADER, VERT], [g.FRAGMENT_SHADER, FRAG]]) {
+      const h = g.createShader(t); g.shaderSource(h, s); g.compileShader(h);
+      if (!g.getShaderParameter(h, g.COMPILE_STATUS)) throw Error(g.getShaderInfoLog(h));
+      g.attachShader(pr, h);
+    }
+    g.linkProgram(pr); g.useProgram(pr);
+    g.bindBuffer(g.ARRAY_BUFFER, g.createBuffer()); g.bufferData(g.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), g.STATIC_DRAW);
+    const a = g.getAttribLocation(pr, "a"); g.enableVertexAttribArray(a); g.vertexAttribPointer(a, 2, g.FLOAT, false, 0, 0);
+    g.pixelStorei(g.UNPACK_ALIGNMENT, 1);
+    this.tex = {}; ["uElev", "uLand", "uCE", "uCL", "uCol", "uTree", "uCover"].forEach((n, i) => { this.tex[n] = [i, g.createTexture()]; g.uniform1i(g.getUniformLocation(pr, n), i); });
+    this.u = n => g.getUniformLocation(pr, n);
+    this.cam = {x: 0, y: 0, s: 1}; this.show = {rivers: true, names: true, contours: true, relief: true, cells: false};
+    this.mode = 0; this.marks = () => {};
+  }
+  put(n, w, h, kind, data, smooth) {
+    const g = this.g, [i, t] = this.tex[n], F = {f: [g.R32F, g.RED, g.FLOAT], r: [g.R8, g.RED, g.UNSIGNED_BYTE], rg: [g.RG8, g.RG, g.UNSIGNED_BYTE], c: [g.RGBA8, g.RGBA, g.UNSIGNED_BYTE]}[kind];
+    g.activeTexture(g.TEXTURE0 + i); g.bindTexture(g.TEXTURE_2D, t);
+    g.texImage2D(g.TEXTURE_2D, 0, F[0], w, h, 0, F[1], F[2], data);
+    const q = smooth ? g.LINEAR : g.NEAREST;
+    for (const [k, v] of [[g.TEXTURE_MIN_FILTER, q], [g.TEXTURE_MAG_FILTER, q], [g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE], [g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE]]) g.texParameteri(g.TEXTURE_2D, k, v);
+  }
+  world({nx, ny, cell, elev, land, around, rivers, names, origin}) {
+    Object.assign(this, {nx, ny, cell, W: nx * cell, H: ny * cell, elev, around, origin, names: names || []});
+    this.put("uElev", nx, ny, "f", elev); this.put("uLand", nx, ny, "r", land);
+    if (around) { this.put("uCE", around.nx, around.ny, "f", around.elev); this.put("uCL", around.nx, around.ny, "r", around.land); }
+    const s = []; for (let y = 1; y < ny - 1; y += 2) for (let x = 1; x < nx - 1; x += 2) { const i = y * nx + x; if (land[i] > 127) s.push(Math.hypot(elev[i + 1] - elev[i - 1], elev[i + nx] - elev[i - nx]) / 2 / cell); }
+    s.sort((a, b) => a - b); this.ex = Math.max(1, Math.min(12, .32 / Math.max(.01, s[s.length * .9 | 0] || .1)));
+    const ox = around ? around.x : 0, oy = around ? around.y : 0, bins = new Map(), long = new Map();
+    for (const r of rivers || []) {
+      const p = r.p; if (r.n) { const l = long.get(r.n), d = Math.hypot(p[0] - p[p.length - 2], p[1] - p[p.length - 1]); if (!l || d > l.d) long.set(r.n, {n: r.n, d, km: r.km, x: (p[0] + p[p.length - 2]) / 2 - ox, y: (p[1] + p[p.length - 1]) / 2 - oy, a: Math.atan2(p[p.length - 1] - p[1], p[p.length - 2] - p[0])}); }
+      if (r.lake) continue;
+      const b = Math.max(0, Math.round(Math.log2(Math.max(r.km, .5)) * 1.5)); let q = bins.get(b); if (!q) bins.set(b, q = new Path2D());
+      q.moveTo(p[0] - ox, p[1] - oy); for (let i = 2; i < p.length; i += 2) q.lineTo(p[i] - ox, p[i + 1] - oy);
+    }
+    this.rivers = [...bins].sort((a, b) => a[0] - b[0]).map(([b, path]) => ({km: 2 ** (b / 1.5), path}));
+    this.riverNames = [...long.values()].sort((a, b) => b.km - a.km);
+    this.fit();
+  }
+  size() { const r = Math.min(2, devicePixelRatio || 1), w = this.el.clientWidth, h = this.el.clientHeight; for (const c of [this.el, this.top]) if (c.width !== Math.round(w * r) || c.height !== Math.round(h * r)) { c.width = Math.round(w * r); c.height = Math.round(h * r); } return {r, w, h}; }
+  fit() { const w = this.el.clientWidth, h = this.el.clientHeight; this.min = Math.min(w / this.W, h / this.H) * (this.around ? .62 : .5); this.cam = {x: this.W / 2, y: this.H / 2, s: Math.min(w / this.W, h / this.H) * .94}; this.draw(); }
+  toMap(px, py) { const c = this.cam; return [c.x + (px - this.el.clientWidth / 2) / c.s, c.y + (py - this.el.clientHeight / 2) / c.s]; }
+  toPx(x, y) { const c = this.cam; return [(x - c.x) * c.s + this.el.clientWidth / 2, (y - c.y) * c.s + this.el.clientHeight / 2]; }
+  zoom(f, px, py) { const [x, y] = this.toMap(px, py), c = this.cam, s = Math.max(this.min, Math.min(3, c.s * f)); c.x = x - (px - this.el.clientWidth / 2) / s; c.y = y - (py - this.el.clientHeight / 2) / s; c.s = s; this.clamp(); this.draw(); }
+  clamp() { const c = this.cam; c.x = Math.max(0, Math.min(this.W, c.x)); c.y = Math.max(0, Math.min(this.H, c.y)); }
+  cellAt(px, py) { const [x, y] = this.toMap(px, py); return x < 0 || y < 0 || x >= this.W || y >= this.H ? null : {x: x / this.cell | 0, y: y / this.cell | 0, mx: x, my: y}; }
+  draw() { if (!this.due) { this.due = true; requestAnimationFrame(() => { this.due = false; this.now(); }); } }
+  now() {
+    if (!this.nx) return;
+    const {r, w, h} = this.size(), g = this.g, u = this.u, c = this.cam;
+    g.viewport(0, 0, this.el.width, this.el.height);
+    g.uniform2f(u("uC"), c.x, c.y); g.uniform2f(u("uRes"), this.el.width, this.el.height); g.uniform2f(u("uSize"), this.W, this.H); g.uniform1f(u("uS"), c.s * r); g.uniform1f(u("uCell"), this.cell);
+    g.uniform1f(u("uEx"), this.ex); g.uniform1f(u("uRelief"), this.show.relief ? 1 : 0); g.uniform1i(u("uMode"), this.mode); g.uniform1i(u("uSmooth"), this.show.cells ? 0 : 1); g.uniform1i(u("uHas"), this.around ? 1 : 0);
+    g.uniform2f(u("uCtx"), this.around ? this.around.x : 0, this.around ? this.around.y : 0);
+    const st = [5, 10, 25, 50, 100, 250].find(v => v * this.ex * c.s > 1.3 * Math.sqrt(this.ex)) || 250; this.step = st; g.uniform1f(u("uStep"), this.show.contours ? st : 0);
+    g.drawArrays(g.TRIANGLES, 0, 3);
+    const x = this.x; x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, this.top.width, this.top.height); x.lineJoin = x.lineCap = "round";
+    if (this.show.rivers) {
+      const kx = r * c.s; x.setTransform(kx, 0, 0, kx, (w / 2 - c.x * c.s) * r, (h / 2 - c.y * c.s) * r);
+      const least = .35 / c.s / 25, z = Math.min(1.6, .75 + c.s * 6);
+      for (const b of this.rivers) { if (b.km < least) continue; x.lineWidth = Math.min(7, .45 + .42 * b.km ** .38) * z / c.s; x.strokeStyle = b.km < 6 ? "#3f82a8b0" : b.km > 1500 ? "#6ea1ba" : "#33789f"; x.stroke(b.path); }
+    }
+    x.setTransform(r, 0, 0, r, 0, 0);
+    const [l, t] = this.toPx(0, 0), S = [this.W * c.s, this.H * c.s];
+    x.strokeStyle = "#f7f6f0"; x.lineWidth = 4; x.strokeRect(l, t, ...S); x.strokeStyle = "#1c2733"; x.lineWidth = 1.25; x.strokeRect(l, t, ...S);
+    this.ticks(x, l, t, S); if (this.show.names) this.labels(x, w, h); this.marks(x);
+  }
+  ticks(x, l, t, S) {
+    if (!this.origin) return; const c = this.cam, d = [1, 2, 5, 10].find(k => k * 1000 * c.s > 54) || 10; x.font = "500 10px 'Avenir Next Condensed',sans-serif"; x.fillStyle = "#1c2733"; x.lineWidth = 1; x.beginPath();
+    const [E0, N0] = this.origin, lab = v => String(Math.round(v / 1000) % 100).padStart(2, "0"); x.textAlign = "center";
+    for (let e = Math.ceil(E0 / 1000 / d) * d * 1000; e <= E0 + this.W; e += d * 1000) { const q = l + (e - E0) * c.s; x.moveTo(q, t); x.lineTo(q, t - 5); x.moveTo(q, t + S[1]); x.lineTo(q, t + S[1] + 5); x.fillText(lab(e), q, t - 8); x.fillText(lab(e), q, t + S[1] + 15); }
+    x.textAlign = "right"; for (let n = Math.floor(N0 / 1000 / d) * d * 1000; n >= N0 - this.H; n -= d * 1000) { const q = t + (N0 - n) * c.s; x.moveTo(l, q); x.lineTo(l - 5, q); x.moveTo(l + S[0], q); x.lineTo(l + S[0] + 5, q); x.fillText(lab(n), l - 8, q + 3.5); x.textAlign = "left"; x.fillText(lab(n), l + S[0] + 8, q + 3.5); x.textAlign = "right"; }
+    x.stroke(); x.textAlign = "left";
+  }
+  labels(x, w, h) {
+    const box = [...document.querySelectorAll('section.p,#scale')].map(e => e.getBoundingClientRect()).filter(q => q.width).map(q => [q.x, q.y, q.width, q.height]), c = this.cam, ox = this.around ? this.around.x : 0, oy = this.around ? this.around.y : 0;
+    const free = (a, b, W, H) => { if (a < 4 || b < 4 || a + W > w - 4 || b + H > h - 4) return false; for (const q of box) if (a < q[0] + q[2] && q[0] < a + W && b < q[1] + q[3] && q[1] < b + H) return false; box.push([a, b, W, H]); return true; };
+    const F = {town: "600 12px 'Gill Sans','Gill Sans MT',sans-serif", hill: "11.5px 'Gill Sans','Gill Sans MT',sans-serif", water: "italic 13.5px Baskerville,'Hoefler Text',Georgia,serif", wood: "italic 11.5px Baskerville,Georgia,serif"}, C = {town: "#1c2733", hill: "#5a3b22", water: "#1f5f86", wood: "#2f5a33"};
+    x.lineWidth = 3; x.strokeStyle = "#f7f6f0d0"; let left = 60; const least = c.s > .12 ? 1 : c.s > .045 ? 2 : 3;
+    for (const n of this.names) {
+      if (left <= 0) break; if (n.r < least || (n.k === "water" && n.s * c.s < 34) || (n.k === "wood" && n.s * c.s < 60)) continue;
+      const [a, b] = this.toPx(n.x - ox, n.y - oy); if (a < 0 || b < 0 || a > w || b > h) continue;
+      x.font = n.k === "town" && n.r > 3 ? "600 14px 'Gill Sans','Gill Sans MT',sans-serif" : F[n.k]; const m = x.measureText(n.n).width, hill = n.k === "hill"; x.fillStyle = C[n.k];
+      const q = hill ? a + 7 : a - m / 2; if (!free(q - 8, b - 12, m + 16, 22)) continue; left--;
+      if (hill) { x.beginPath(); x.moveTo(a, b - 4); x.lineTo(a + 4, b + 3); x.lineTo(a - 4, b + 3); x.closePath(); x.stroke(); x.fill(); }
+      x.strokeText(n.n, q, b + 4); x.fillText(n.n, q, b + 4);
+    }
+    if (!this.show.rivers) return; x.font = F.water; x.fillStyle = C.water; let k = 26;
+    for (const v of this.riverNames) {
+      if (k <= 0) break; const [a, b] = this.toPx(v.x, v.y), m = x.measureText(v.n).width; if (v.km < 1.2 / c.s / 25 || a < 0 || b < 0 || a > w || b > h || !free(a - m / 2 - 6, b - m * .3 - 8, m + 12, m * .6 + 16)) continue; k--;
+      let q = v.a; if (q > Math.PI / 2) q -= Math.PI; if (q < -Math.PI / 2) q += Math.PI; x.save(); x.translate(a, b); x.rotate(q); x.strokeText(v.n, -m / 2, -6); x.fillText(v.n, -m / 2, -6); x.restore();
+    }
+  }
+}
