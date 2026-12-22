@@ -28,7 +28,9 @@ to live, and planting stops at 10,000 stems a hectare. What is painted at year 0
 watered by rain alone: rivers and groundwater do not reach roots yet, so alder fails on most lowland rivers.
 
 **Seed from outside.** *Seed* sets which species blow in from beyond the map, how much, and from where: the same everywhere, or from a wood along any of the four
-edges. The usual is 0.02 seeds per m² a year of each species everywhere, which is assumed. There is no wind yet, so an edge is only a place, not a direction.
+edges. The usual is 0.02 seeds per m² a year, which is assumed, of each species native to the place.
+Beech comes in only in south-east England and south-east Wales, lime in England and Wales, pine in the Highlands, all others everywhere (Plant Atlas 2020, by
+broad region, soft over 25 km each way). Ranges are today's: pine once grew further south. Untick *Only species native here* for every species. Planting is not limited. There is no wind yet, so an edge is only a place, not a direction.
 
 **Map.** Layers for forest, water, climate and ground, each with its unit and whether it is measured, derived, assumed or
 invented. Climate layers show the year or one month. Missing geology is hatched, although the trees get a neutral value there. Click a
@@ -57,6 +59,7 @@ up to a hectare with straight sides. The page blends dots across cell edges; *Sh
 | `world.py` | the loop, log, replay, save and load |
 | `commands.py`, `actors.py` | commands, rules and prices; views and the scripted clearer |
 | `models/` | the only code that knows weald and wold |
+| `models/native.py` | where each species is native in Britain, with sources; needs numpy only |
 | `models/layers.py`, `models/scenery.py` | map layers and their status; rivers, names and backdrop |
 | `models/cuts.py`, `models/places.py` | ground cut on demand; finding a place by name |
 | `session.py`, `server.py` | packets, local server |
