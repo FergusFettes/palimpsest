@@ -65,7 +65,7 @@ class World:
     def _post(self, p: Process, fields: Fields):
         if set(fields) != set(p.writes):
             raise ValueError(f"{p.name} published {sorted(fields)}, declared {sorted(p.writes)}")
-        self.board.post(self.t, fields)
+        self.board.post(self.t, fields, p.events)
 
     # ---- time ------------------------------------------------------------------------------------
 

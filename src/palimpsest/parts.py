@@ -104,6 +104,7 @@ class Process:
     exchange = YEAR
     reads: dict[str, str] = {}
     writes: tuple[str, ...] = ()
+    events: tuple[str, ...] = ()  # written fields that are zero unless something happened
     visible: tuple[str, ...] = ()  # written fields an actor may see
     handles: tuple[str, ...] = ()  # command kinds that change this process
     knobs: tuple[dict, ...] = ()  # experimenter settings: key, label, min, max, step, value, unit
@@ -169,11 +170,13 @@ class Board:
     def __init__(self):
         self.past: dict[str, list[tuple[int, np.ndarray]]] = {}
 
-    def post(self, t: int, fields: Fields) -> None:
+    def post(self, t: int, fields: Fields, events: tuple[str, ...] = ()) -> None:
         for k, v in fields.items():
             v = np.array(v)
             v.flags.writeable = False
             h = self.past.setdefault(k, [])
+            if h and k in events and not v.any() and not h[-1][1].any():
+                continue  # still nothing: readers need not stop for it
             if h and h[-1][0] == t:
                 h.pop()
             h.append((t, v))

@@ -268,6 +268,7 @@ class Fire(Process):
     step = exchange = YEAR
     reads = {k: "last" for k in ("elevation", "tas", "pr", "dtr", "site_fraction", "cover_needle", "cover_broad")}
     writes = ("burned", "fire_intensity")
+    events = writes
     visible = ()
     knobs = (dict(key="starts", label="Fires started, by people or lightning", min=0, max=100, step=0.5, unit="per 100 km² a year"),)
 
