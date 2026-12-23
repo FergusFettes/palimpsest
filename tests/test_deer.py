@@ -1,5 +1,6 @@
 """wights' red deer on the trees' ground."""
 
+import hashlib
 import json
 
 import numpy as np
@@ -8,7 +9,7 @@ import pytest
 from palimpsest.build import build, load, replay
 from palimpsest.commands import Experiment
 from palimpsest.models.ground import STORE
-from palimpsest.models.scenery import LINES, rivers
+from palimpsest.models.scenery import LINES, checked, rivers
 from palimpsest.parts import YEAR
 from palimpsest.session import Live
 
@@ -96,6 +97,23 @@ def test_the_page_is_sent_every_season():
         last = np.frombuffer(raw[-6 * shots[-1][-1] :], "<u2").reshape(3, -1)
         assert shots[-1][-1] == head["deer"]["all"] and s.world.grid.land.ravel()[last[2]].all()
         assert (np.bincount(last[0] & 3, minlength=3) == [head["deer"][k] for k in ("hinds", "stags", "calves")]).all()
+
+
+def test_the_rivers_are_kept_and_outlive_a_broken_original(tmp_path):
+    """Expect a wrong file refused and not kept, a right one copied, and the copy used once the original is a link to itself."""
+    a, home = tmp_path / "a.npz", tmp_path / "home"
+    a.write_bytes(b"wrong")
+    want = hashlib.sha256(b"right").hexdigest()
+    with pytest.raises(ValueError, match="not the river network"):
+        checked(a, want, home)
+    assert not any((home / "rivers").iterdir())
+    a.write_bytes(b"right")
+    assert checked(a, want, home).read_bytes() == b"right"
+    a.unlink()
+    a.symlink_to(a)
+    assert checked(a, want, home).read_bytes() == b"right"
+    with pytest.raises(FileNotFoundError):
+        checked(a, want, tmp_path / "none")
 
 
 @pytest.mark.skipif(not LINES.exists(), reason="no wold rivers on this machine")

@@ -7,11 +7,15 @@ import csv
 import hashlib
 import io
 import re
+import shutil
+import uuid
 import zipfile
 from functools import lru_cache
 from pathlib import Path
 
 import numpy as np
+
+from .cuts import HOME
 
 RAW = Path("raw").expanduser()
 RIVERS, NAMES = "os_open_rivers/oprvrs_gpkg_gb.zip", "os_open_names/opname_csv_gb.zip"
@@ -60,12 +64,28 @@ def _rivers(raw: Path):
 
 
 @lru_cache(maxsize=1)
-def checked(path: Path) -> Path:
-    """The national rivers, if they are the ones this version was tested with. wold keeps them outside git."""
+def _is(path: Path, want: str) -> bool:
     with open(path, "rb") as f:
-        if hashlib.file_digest(f, "sha256").hexdigest() != LINES_SUM:
+        return hashlib.file_digest(f, "sha256").hexdigest() == want
+
+
+def checked(path: Path, want: str = LINES_SUM, home: Path = HOME) -> Path:
+    """The national rivers this version was tested with, from a copy of our own. wold keeps them outside git, where they have been overwritten."""
+    mine = home / "rivers" / f"{want[:12]}.npz"
+    if mine.exists() and _is(mine, want):
+        return mine
+    if not path.exists():
+        raise FileNotFoundError(f"{path} is missing or broken")
+    mine.parent.mkdir(parents=True, exist_ok=True)
+    part = mine.with_name(f".part-{uuid.uuid4().hex[:8]}")
+    try:
+        shutil.copyfile(path, part)
+        if not _is(part, want):
             raise ValueError(f"{path} is not the river network this version was tested with")
-    return path
+        part.rename(mine)
+    finally:
+        part.unlink(missing_ok=True)
+    return mine
 
 
 @lru_cache(maxsize=1)
@@ -86,9 +106,12 @@ def flows(line, km) -> np.ndarray:
     """Mean flow (m3/s) of each river line, `km` of river above it, from wold's national rivers. 0 where wold has none."""
     import shapely
 
-    if not LINES.exists() or not len(line):
+    if not len(line):
+        return np.zeros(0)
+    try:
+        cell, q, *_ = _lines(LINES)
+    except FileNotFoundError:
         return np.zeros(len(line))
-    cell, q, *_ = _lines(LINES)
     at = shapely.get_coordinates(shapely.line_interpolate_point(np.asarray(line)[:, None], [0.1, 0.3, 0.5, 0.7, 0.9], normalized=True))
     r, c = ((NORTH - at[:, 1]) // LINE_M).astype(int), (at[:, 0] // LINE_M).astype(int)
     big, own, most, least = np.repeat(km > 200, 5), np.zeros(len(at)), np.zeros(len(at)), np.full(len(at), np.inf)
