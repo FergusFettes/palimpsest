@@ -4,6 +4,7 @@ never reads any of it. Rivers and names are Ordnance Survey open data that wold 
 from __future__ import annotations
 
 import csv
+import hashlib
 import io
 import re
 import zipfile
@@ -14,7 +15,8 @@ import numpy as np
 
 RAW = Path("raw").expanduser()
 RIVERS, NAMES = "os_open_rivers/oprvrs_gpkg_gb.zip", "os_open_names/opname_csv_gb.zip"
-LINES = Path("britain-terrain.npz").expanduser()
+LINES = Path("britain-280331b6.npz").expanduser()
+LINES_SUM = "c7d918bdb336daac4c690a849fa6c0b48e63fd343069921ec2251fc2550d4122"
 LINE_M, NORTH, ACROSS = 50, 1_230_000, 13_200  # wold's river lines: their pixels, and their grid
 KINDS = {"City": ("town", 5), "Town": ("town", 4), "Village": ("town", 2), "Hamlet": ("town", 1), "Hill Or Mountain": ("hill", 3), "Inland Water": ("water", 4),
          "Tidal Water": ("water", 4), "Bay": ("water", 3), "Valley": ("hill", 2), "Woodland Or Forest": ("wood", 1)}
@@ -58,10 +60,19 @@ def _rivers(raw: Path):
 
 
 @lru_cache(maxsize=1)
+def checked(path: Path) -> Path:
+    """The national rivers, if they are the ones this version was tested with. wold keeps them outside git."""
+    with open(path, "rb") as f:
+        if hashlib.file_digest(f, "sha256").hexdigest() != LINES_SUM:
+            raise ValueError(f"{path} is not the river network this version was tested with")
+    return path
+
+
+@lru_cache(maxsize=1)
 def _lines(path: Path):
     from wold.rivers import PARAMS
 
-    with np.load(path) as z:
+    with np.load(checked(path)) as z:
         cell, q = z["cell"], z["flow"].mean(1)
     order = np.argsort(cell)
     return cell[order], q[order], PARAMS["width_at_mean"][0], PARAMS["width_exp"][0]
@@ -92,7 +103,9 @@ def flows(line, km) -> np.ndarray:
                 own = v
     own = np.where(own > 0, own, np.where(np.isfinite(least), least, 0))
     pick = np.where(big & (own < LEAST_FLOW * np.repeat(km, 5)), most, own).reshape(-1, 5)
-    out = np.where(km > 200, np.median(pick, 1), pick.min(1))  # of a stream the least, for its last steps lie in the pixels of the river it joins
+    fits = pick >= LEAST_FLOW * km[:, None]
+    low = np.where(fits.any(1), np.where(fits, pick, np.inf).min(1), 0)
+    out = np.where(km > 200, np.median(pick, 1), low)  # of a stream the least, for its last steps lie in the pixels of the river it joins
     out = np.where(shapely.length(line) < 150, np.minimum(out, 0.4 * (km + 0.5)), out)
     return np.where(out < LEAST_FLOW * km, 0, out)
 

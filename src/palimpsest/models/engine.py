@@ -14,10 +14,10 @@ from weald.processes import water as rules
 
 from .cuts import HOME, RAW
 from .ground import STORE
+from .scenery import LINES, checked
 
 DRY_M = 10.0  # stands for no water within reach of roots
 STREAMS = ("limited", "river")  # lend at most what they carry that month to the land they reach, or without limit to all of it
-LINES = STORE.parents[1] / "rivers/britain-terrain.npz"
 MEMORY = 10  # years over which `usual` forgets
 WEATHER = ("recorded", "average")
 
@@ -66,7 +66,7 @@ class Water:
             self.record = record if weather == "recorded" else None
         if streams != "river":
             try:
-                self.stream = limits(places, box, (box[2] - box[0]) / land.shape[1], *np.nonzero(self.land), record, LINES, STORE, raw, cache=HOME / "streams")
+                self.stream = limits(places, box, (box[2] - box[0]) / land.shape[1], *np.nonzero(self.land), record, checked(LINES), STORE, raw, cache=HOME / "streams")
                 places.near = self.stream.near
             except (FileNotFoundError, MissingRaw):
                 if streams:
