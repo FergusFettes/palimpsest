@@ -75,13 +75,13 @@ class Trees(Process):
     drifts = True
     blows = True
 
-    def __init__(self, classes, model="light", exchange_years=5, precision="float64", seed=None, native=None, water=None, disturbance="reset", storm_adapt=0.0):
+    def __init__(self, classes, model="light", exchange_years=5, precision="float64", seed=None, native=None, water=None, wet=False, disturbance="reset", storm_adapt=0.0):
         """native: a function from species names to how native each is in each cell, or None for a world that is nowhere.
         disturbance: "reset" is weald's own stand-in for storms and fire, a stand wiped once in 300 years. Under anything else it is off.
         storm_adapt: how far trees are used to the wind of their place, 0 to 1. At 0 a gust fells as many on a hilltop as in a sheltered lowland."""
         self.exchange = exchange_years * YEAR
         self.precision = precision
-        self.classes, self.cfg, self.outside = classes, MODELS[model], seed or None
+        self.classes, self.cfg, self.outside = classes, MODELS[model] | {"wet_rule": "limits" if wet else "weald"}, seed or None
         self.native, self.water = native, water
         self.filming, self._film = False, []
         self.disturbance = disturbance

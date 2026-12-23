@@ -552,9 +552,9 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "numpy", specifier = ">=2.5.5" },
-    { name = "weald", git = "file://weald?rev=692cd3553068354bc3ee9fa8fbab248777a06cac" },
-    { name = "wights", git = "file://wights?rev=43c514e65f4dca4b023e07c8e9a320c951455ba6" },
-    { name = "wold", git = "file://wold?rev=61cb71b35783b55193503d443b11e430f80fe839" },
+    { name = "weald", git = "file://weald?rev=05e0cb386b7e95acf763acd5fe6a92c581a6a79c" },
+    { name = "wights", git = "file://wights?rev=519779fc388621edfee1e4df6584efb4ef6980a1" },
+    { name = "wold", git = "file://wold?rev=edab6d0b188479b79ec49e4c7eadb1ab591d2c36" },
 ]
 
 [package.metadata.requires-dev]
@@ -1120,7 +1120,7 @@ wheels = [
 [[package]]
 name = "weald"
 version = "0.1.0"
-source = { git = "file://weald?rev=692cd3553068354bc3ee9fa8fbab248777a06cac#692cd3553068354bc3ee9fa8fbab248777a06cac" }
+source = { git = "file://weald?rev=05e0cb386b7e95acf763acd5fe6a92c581a6a79c#05e0cb386b7e95acf763acd5fe6a92c581a6a79c" }
 dependencies = [
     { name = "jax" },
     { name = "numpy" },
@@ -1132,7 +1132,7 @@ dependencies = [
 [[package]]
 name = "wights"
 version = "0.1.0"
-source = { git = "file://wights?rev=43c514e65f4dca4b023e07c8e9a320c951455ba6#43c514e65f4dca4b023e07c8e9a320c951455ba6" }
+source = { git = "file://wights?rev=519779fc388621edfee1e4df6584efb4ef6980a1#519779fc388621edfee1e4df6584efb4ef6980a1" }
 dependencies = [
     { name = "numba" },
     { name = "numpy" },
@@ -1141,7 +1141,7 @@ dependencies = [
 [[package]]
 name = "wold"
 version = "0.1.0"
-source = { git = "file://wold?rev=61cb71b35783b55193503d443b11e430f80fe839#61cb71b35783b55193503d443b11e430f80fe839" }
+source = { git = "file://wold?rev=edab6d0b188479b79ec49e4c7eadb1ab591d2c36#edab6d0b188479b79ec49e4c7eadb1ab591d2c36" }
 dependencies = [
     { name = "geopandas" },
     { name = "h5netcdf" },

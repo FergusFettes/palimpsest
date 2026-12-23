@@ -42,7 +42,7 @@ def test_weald_grows_through_the_loop_as_it_does_alone():
     w.advance(20 * YEAR)
     ground, trees = w.parts[:2]
     alone = make(recipe.load("forclim-like"), BoardGround(w.grid, ground.classes, {k: w.board.now(k) for k in trees.reads}),
-                 chunk=10, observe="stand", seed_rain=0.02, dispersal="two_dt", support_m=360.0, n_bins=20)
+                 chunk=10, observe="stand", seed_rain=0.02, dispersal="two_dt", support_m=360.0, n_bins=20, wet_rule="weald")
     state, raw, _ = alone.run(range(20), seed=1)
     assert all(np.array_equal(state[k], trees.trees[k]) for k in state)
     assert raw[-1][..., RAW.index("stems")].sum() > 0

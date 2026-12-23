@@ -15,7 +15,7 @@ from weald.processes import water as rules
 from .cuts import HOME, RAW
 from .ground import STORE
 
-LEVELS = dict(soil="simple", canopy="on")  # as wold benches it
+DRY_M = 10.0  # stands for no water within reach of roots
 STREAMS = ("limited", "river")  # lend at most what they carry that month to the land they reach, or without limit to all of it
 LINES = STORE.parents[1] / "rivers/britain.npz"
 MEMORY = 10  # years over which `usual` forgets
@@ -39,9 +39,10 @@ def nearest(box) -> tuple[float, float, float]:
 class Water:
     """`year(y, climate)` gives the trees their water for year y; `accept(cover)` hears of the crowns that stood at its end."""
 
-    def __init__(self, root, box, land, share, classes, seed: int, weather: str = "recorded", streams: str = ""):
-        """streams: one of STREAMS, or "" for the first if wold's river lines are on this disk and the second if not."""
-        from wold.engine import Engine, Record
+    def __init__(self, root, box, land, share, classes, seed: int, weather: str = "recorded", streams: str = "", wet: bool = True):
+        """streams: one of STREAMS, or "" for the first if wold's river lines are on this disk and the second if not.
+        wet: wold's rules of 23 December 2026: grass between crowns, floodplain soil that holds its water, fens, and a floor at sea level. Not wet: as before."""
+        from wold.engine import DRY_GROUND, Engine, Record
         from wold.engine.site import read_cells
         from wold.engine.stream import limits
         from wold.sources import MissingRaw, Raw
@@ -52,7 +53,7 @@ class Water:
         if streams not in ("", *STREAMS):
             raise ValueError(f"streams must be one of {', '.join(STREAMS)}")
         self.land = land & (share[..., [not c.treeless for c in classes]].sum(-1) > 0)  # a cell that is all lake has no soil to follow
-        self.seed, self.weather = seed, weather
+        self.seed, self.weather, self.wet = seed, weather, wet
         self.shape = (*land.shape, len(classes))
         places, _ = read_cells(root, box, *np.nonzero(self.land))
         if list(places.habitats) != [c.name for c in classes]:
@@ -71,8 +72,8 @@ class Water:
                 if streams:
                     raise
         self.streams = "limited" if self.stream else "river"
-        self.engine = Engine(places, [LEVELS["soil"]], [self.streams], [LEVELS["canopy"]])
-        self.usual = None  # index and wetness, a mean that forgets
+        self.engine = Engine(places, ["simple"], [self.streams], ["on" if wet else "bare"], **({} if wet else DRY_GROUND))
+        self.usual = None  # index, wetness and depth to water, a mean that forgets
 
     def _pick(self, y: int) -> int:
         from wold.engine import draw
@@ -100,6 +101,9 @@ class Water:
             months["flow"] = self.stream.flow[self._pick(y) if self.record else -1][self.stream.index][None]
         out = self.engine.year(months)
         new = {k: self._map(out[k], f) for k, f in (("index", 1.0), ("wetness", 0.0))}
+        if self.wet:
+            new["depth"] = np.full((*self.shape, 12), DRY_M)
+            new["depth"][self.land] = np.where(self.ground[..., None], np.minimum(np.nan_to_num(out["water_depth"][0], nan=DRY_M), DRY_M), DRY_M)
         self.usual = new if self.usual is None else {k: v + (new[k] - v) / MEMORY for k, v in self.usual.items()}
         return c | {"gdd55": (np.maximum(c["tas"] - rules.TM_DTT, 0.0) * MONTH_DAYS).sum(-1)} | self.given(new)
 
@@ -107,7 +111,7 @@ class Water:
         """The index and wetness as weald's fields."""
         part = np.zeros(self.shape)
         part[self.land] = self.engine.places.area
-        return {"aet_pet_tm": now["index"], "wetness": now["wetness"], "moisture": (now["index"] * part).sum(-1)}
+        return {"aet_pet_tm": now["index"], "wetness": now["wetness"], "moisture": (now["index"] * part).sum(-1)} | ({"water_depth": now["depth"]} if self.wet else {})
 
     def accept(self, cover):
         self.engine.accept(np.asarray(cover, float)[self.land][None])
@@ -121,7 +125,7 @@ class Water:
         e = self.engine
         e.state = {k: np.ascontiguousarray(state[f"water/{k}"]).copy() for k in e.state}
         e.seen, e.books = np.array(state["water/seen"]), np.array(state["water/books"])
-        self.usual = {k: np.array(state[f"water/usual/{k}"]) for k in ("index", "wetness")} if "water/usual/index" in state else None
+        self.usual = {k: np.array(state[f"water/usual/{k}"]) for k in ("index", "wetness", *(["depth"] if self.wet else []))} if "water/usual/index" in state else None
 
     def maps(self) -> dict:
         """Cell means over the last years, 0 to 1: thirst met, and growing months with roots in water. None before the first year."""
@@ -129,7 +133,7 @@ class Water:
             return {}
         a = np.zeros(self.shape)
         a[self.land] = self.engine.places.area
-        return {k: np.where(self.land, (v * a).sum(-1) / np.maximum(a.sum(-1), 1e-9), 0.0) for k, v in self.usual.items()}
+        return {k: np.where(self.land, (v * a).sum(-1) / np.maximum(a.sum(-1), 1e-9), 0.0) for k, v in self.usual.items() if k != "depth"}
 
     def note(self) -> dict:
         return dict(what="Water", status="modelled", text="wold's engine, year by year: soil, snow and a water table in every habitat, and the trees' own shade and thirst. "

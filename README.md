@@ -23,7 +23,7 @@ on the island `light` also drops the mix of dry and wet ground inside a cell.
 **Water.** On real ground wold's engine follows soil water, snow and a water table in every habitat, year by year. The crowns of the year before shade the ground and drink,
 and the trees get back how far their thirst was met and how long their roots stood in water. Years are dealt in runs of five from the record kept nearest the square, as departures from the
 square's own average year; *Info* says how far off that record is. A stream lends the ground it reaches what it carries that
-month; all streams have their dry months together, and what one square kilometre takes is not missed by the next. Low ground is likely too dry. `--streams river` lends without limit. `--water bucket`
+month; all streams have their dry months together, and what one square kilometre takes is not missed by the next. Low ground is likely too dry. `--ground wet`, the usual, has grass between crowns, floodplain soil that holds its water, fens, a floor at sea level and weald's limits on wet roots; `--ground dry` is the ground before 23 December 2026. No water comes from springs, uphill or floods. `--streams river` lends without limit. `--water bucket`
 gives weald's older monthly bucket on the average year, which the island and runs saved before 23 December 2026 keep. The engine costs about 45 % more time a year.
 
 **Deer.** The Deer tool lets go red deer from [wights](../wights), each with its own sex, age, weight, fat and calf, stepped by the month. The map shows where every one stands each season at one

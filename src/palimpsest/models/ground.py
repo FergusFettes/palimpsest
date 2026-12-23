@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
@@ -269,6 +270,13 @@ class WoldGround(GroundPart):
         self.unmapped = int((~np.isfinite(tile.fields["base_status"]))[self.grid.land].sum())
         self.latitude = tile.grid.latitudes()
         self.root, self.box, self.raw_tile = Path(root), box, tile
+
+    def flood(self, wet: bool):
+        """Days a year the floodplain is under water: wold's middle of English gauges, or the 10 it assumed before 23 December 2026. A store
+        cut before then holds the 10 in its manifest."""
+        from wold.habitat import GAUGED_FLOOD_DAYS
+
+        self.classes = tuple(replace(c, flood_days=GAUGED_FLOOD_DAYS if wet else 10.0) if c.name == "floodplain" else c for c in self.classes)
 
     def national(self):
         c, (ny, nx) = self.grid.cell_m, self.grid.shape
