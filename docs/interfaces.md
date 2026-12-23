@@ -65,6 +65,9 @@ the field inside its runner.
 **A fire lit by hand** (`Light(time, place, how)`) is an experiment too. `how` holds `month`, `dry_days`, `wind` in m/s, `source` (the bearing it blows from) and `hours`.
 The part with `lights = True` runs it to its end, and every part with `burns = True` gets `burn(event)` at once.
 
+**A storm sent by hand** (`Blow(time, how)`) is an experiment. `how` holds `gust` in m/s, the same over open ground everywhere. The part with `blows = True` takes it at once and
+answers with stems and basal area felled, and stems standing and felled by height. Trees that fall count as `died`.
+
 ## Fire (a proposal to weald and wold)
 
 `disturbance` chooses what kills whole stands: `reset` (weald's own, 1 in 300 years, the default), `none` or `fire`. Only one can be on, because the reset already

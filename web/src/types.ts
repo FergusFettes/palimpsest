@@ -12,7 +12,7 @@ export type Head = {
   detail: { labels: string[]; colours: string[]; per: number };
   layers: { key: string; type: string; label: string; unit: string; per: number; max: number; group?: string; ramp?: string; none?: number; text?: string }[];
   tools: Tool[]; choices?: { plant?: string[] }; knobs: Knob[]; notes: Note[]; habitats?: Habitat[]; names?: Record<string, string[]>;
-  work_max?: number; can_paint?: boolean; can_drift?: boolean; can_light?: boolean; drift?: Drift; usual_drift?: Drift; native?: Record<string, number> | null; painted?: number;
+  work_max?: number; can_paint?: boolean; can_drift?: boolean; can_light?: boolean; can_blow?: boolean; drift?: Drift; usual_drift?: Drift; native?: Record<string, number> | null; painted?: number;
 };
 export type World = Head & { c: number; land: Uint8Array; elev: Uint16Array; rgb: number[][] };
 

@@ -52,7 +52,7 @@ class Storm(Process):
                      "Which trees fall follows weald: the wind's load on the crown, less what taller neighbours shelter, against the roots' hold. Which species fall first is not to be trusted yet.")]
 
     def look(self) -> list:
-        return [dict(key="gust", group="Storms", label="Strongest gust of the year", type="ramp", ramp="wind", status="modelled", unit="m/s", per=0.25, max=60, text="Over open ground. The harder it blows and the taller the tree, the likelier it falls."),
+        return [dict(key="gust", group="Storms", label="Strongest gust of the year", type="ramp", ramp="wind", status="modelled", unit="m/s", per=0.25, max=60, text="Over open ground. The harder it blows and the more slender the tree, the likelier it falls; short trees stand."),
                 dict(key="gust50", group="Storms", label="Gust once in 50 years", type="ramp", ramp="wind", status="modelled", unit="m/s", per=0.25, max=60, text="From region and height above the sea alone. A sheltered glen comes out too windy.")]
 
     def pixels(self) -> dict:

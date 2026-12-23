@@ -50,7 +50,7 @@ class App {
   year = $derived(this.F ? Math.floor(this.F.t / 12) : 0);
   recorded = $derived(this.W?.kind === "recorded");
   layer = $derived(this.G && (this.G.layers.find((l) => l.key === this.view) ?? this.G.layers[0]));
-  tools = $derived(!this.W ? [] : ["look", ...this.W.tools.map((t) => t.kind), ...(this.W.can_paint ? ["paint"] : []), ...(this.W.can_drift ? ["seed"] : []), ...(this.W.can_light ? ["fire"] : [])]);
+  tools = $derived(!this.W ? [] : ["look", ...this.W.tools.map((t) => t.kind), ...(this.W.can_paint ? ["paint"] : []), ...(this.W.can_drift ? ["seed"] : []), ...(this.W.can_light ? ["fire"] : []), ...(this.W.can_blow ? ["storm"] : [])]);
   actor = $derived(this.E?.h.actors.find((a) => a.name === this.me));
   radius = $derived(this.tool === "look" ? this.brush.look : this.brush.act); // metres; 0 when inspecting is one cell
   least = $derived(this.tool === "look" && this.W ? 0.6 * this.W.cell_m : SMALLEST); // the smallest brush the slider gives above none

@@ -245,6 +245,24 @@ class Light:
         return {"time": self.time, "place": list(self.place), "how": self.how}
 
 
+@dataclass(frozen=True)
+class Blow:
+    """An experimenter sends one storm over the whole map. Not a command: nobody in the world did it."""
+
+    time: int
+    how: dict  # gust: m/s, 3 seconds, 10 m over open ground, the same everywhere
+
+    @classmethod
+    def from_dict(cls, d: dict) -> Blow:
+        how = d.get("how")
+        if not isinstance(how, dict) or set(how) != {"gust"}:
+            raise ValueError("a storm needs a gust")
+        return cls(int(d["time"]), {"gust": _number(how["gust"], "gust", 0, 80)})
+
+    def as_dict(self) -> dict:
+        return asdict(self)
+
+
 class Refused(Exception):
     pass
 

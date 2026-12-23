@@ -12,7 +12,7 @@ import zlib
 from pathlib import Path
 
 from .build import build, load, settle, title
-from .commands import RULES, WORK_MAX, Command, Drift, Experiment, Light, Paint
+from .commands import RULES, WORK_MAX, Blow, Command, Drift, Experiment, Light, Paint
 from .parts import YEAR
 
 
@@ -59,7 +59,7 @@ class Live:
                     size=title(self.settings), painted=len(self.start()), notes=[n for p in w.parts for n in p.notes()],
                     can_paint=not w.scientific and any(p.paints for p in w.parts), knobs=[] if w.scientific else knobs, work_max=WORK_MAX, can_drift=not w.scientific and any(p.drifts for p in w.parts), drift=self.trees.outside, usual_drift=self.trees.usual, native=self.trees.natives(),
                     tools=[dict(kind=k, min=r.min_size, max=r.max_size, per_ha=r.per_ha) for k, r in RULES.items() if k in kinds],
-                    can_light=not w.scientific and any(p.lights for p in w.parts), **self._look()), [g.land.astype("u1"), elev.clip(0, 65535).astype("<u2")]
+                    can_light=not w.scientific and any(p.lights for p in w.parts), can_blow=not w.scientific and any(p.blows for p in w.parts), **self._look()), [g.land.astype("u1"), elev.clip(0, 65535).astype("<u2")]
 
     def _look(self) -> dict:
         look = self.trees.look()
@@ -134,6 +134,8 @@ class Live:
                 r = {k: r.get(k) for k in ("ok", "did", "reason")} | {"undo": w.can_undo(), "painted": len(self.start())}
             elif what == "light":
                 r = w.light(Light.from_dict(q | {"time": w.t}))
+            elif what == "blow":
+                r = w.blow(Blow.from_dict(q | {"time": w.t}))
             elif what == "drift":
                 r = w.drift(Drift.from_dict(q | {"time": w.t}))
                 r = r | {"notes": [n for p in w.parts for n in p.notes()]}

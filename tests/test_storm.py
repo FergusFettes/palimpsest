@@ -80,3 +80,36 @@ def test_the_page_gets_the_gust_of_the_year_shown():
     film = parts(s.world)["storm"]
     keys = [m["key"] for m in s.head()[0]["layers"]]
     assert "gust" in keys and film.pixels()["gust"].max() == np.round(4 * film.gone.max())
+
+
+def test_a_storm_sent_by_hand(tmp_path):
+    """Expect nothing from still air, more from a harder gust, trees under 10 m to stand, and the same again from the log.
+    Not the tallest hit hardest: weald's are stout, and slender ones of 15 to 20 m fall first."""
+    from palimpsest.commands import Blow
+    from palimpsest.session import Live
+
+    w = build(ISLAND)
+    w.advance(60 * YEAR)
+    w.save(tmp_path / "grown")
+
+    def blow(gust):
+        w = load(tmp_path / "grown")
+        t = parts(w)["trees"]
+        died, stems = t.ledger["died"].sum(), np.asarray(t.trees["n"]).sum()
+        did = w.blow(Blow.from_dict(dict(time=w.t, how={"gust": gust})))["did"]
+        assert np.asarray(t.trees["n"]).sum() == stems - did["stems felled"] == stems - (t.ledger["died"].sum() - died)
+        assert all(np.isfinite(np.asarray(v)).all() for v in t.trees.values())
+        return w, did
+
+    still, mild, hard = blow(0)[1], blow(35)[1], blow(50)[1]
+    assert still["stems felled"] == 0 and 0 < mild["basal area felled %"] < hard["basal area felled %"]
+    part = {b["above"]: b["fell"] / b["stood"] for b in hard["by height"] if b["stood"]}
+    assert part[0] == part[5] == 0 and max(part.values()) > 0.1
+
+    w, _ = blow(50)
+    w.advance(65 * YEAR)
+    w.save(tmp_path / "after")
+    assert load(tmp_path / "after").digest() == w.digest() and replay(tmp_path / "after")[1]
+    assert Live(ISLAND).head()[0]["can_blow"] and not Live(dict(world="island", size=32)).head()[0]["can_blow"]
+    with pytest.raises(ValueError, match="gust must be between"):
+        Blow.from_dict(dict(time=0, how={"gust": 99}))
