@@ -67,6 +67,9 @@ def _lines(path: Path):
     return cell[order], q[order], PARAMS["width_at_mean"][0], PARAMS["width_exp"][0]
 
 
+LEAST_FLOW = 0.004  # m3/s for each km of river above: less, and the line has missed wold's river
+
+
 def flows(line, km) -> np.ndarray:
     """Mean flow (m3/s) of each river line, `km` of river above it, from wold's national rivers. 0 where wold has none."""
     import shapely
@@ -88,11 +91,10 @@ def flows(line, km) -> np.ndarray:
             if a == b == 0:
                 own = v
     own = np.where(own > 0, own, np.where(np.isfinite(least), least, 0))
-    pick = np.where(big, most, own).reshape(-1, 5)
+    pick = np.where(big & (own < LEAST_FLOW * np.repeat(km, 5)), most, own).reshape(-1, 5)
     out = np.where(km > 200, np.median(pick, 1), pick.min(1))  # of a stream the least, for its last steps lie in the pixels of the river it joins
     out = np.where(shapely.length(line) < 150, np.minimum(out, 0.4 * (km + 0.5)), out)
-    lost = (out < 0.004 * km) | ((km > 200) & (out > 0.2 * km))
-    return np.where(lost, 0, out)  # far from what its length can carry: wold sends the lower Trent (61cb71b) round by the Don
+    return np.where(out < LEAST_FLOW * km, 0, out)
 
 
 def rivers(box, raw=RAW) -> list[dict]:
