@@ -107,7 +107,7 @@ def title(s: dict) -> str:
 
 def build(given: dict | None = None) -> World:
     from .models.cuts import ground as cut_ground
-    from .models.ground import STORE, Island, WoldGround, land_in
+    from .models.ground import FINE_BOXES, STORE, Island, WoldGround, land_in
     from .models.native import share
     from .models.trees import Trees
 
@@ -119,8 +119,11 @@ def build(given: dict | None = None) -> World:
             raise ValueError("there is no land there that the Ordnance Survey maps")
         root = STORE if s["size"] == 1000 else cut_ground(s["box"], s["size"], VERSIONS["wold"])
         ground = WoldGround(root, tuple(s["box"]), title(s))
+    elif s["world"] in FINE_BOXES:
+        name, box = FINE_BOXES[s["world"]]
+        ground = WoldGround(cut_ground(box, s["size"], VERSIONS["wold"]), box, f"{name} at {s['size']} m")
     else:
-        ground = WoldGround.square(s["square"], s["size"]) if s["world"] == "britain" else WoldGround.fine(s["world"], s["size"])
+        ground = WoldGround.square(s["square"], s["size"])
     knobs = {k["key"]: k for k in ground.knobs}
     for k, v in s["climate"].items():
         if k not in knobs or not knobs[k]["min"] <= float(v) <= knobs[k]["max"]:
