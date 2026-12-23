@@ -64,6 +64,18 @@ def test_the_page_is_told_the_weather_of_every_year():
 
 
 @have
+def test_rain_swings_as_the_met_office_grid_has_it_and_old_runs_keep_theirs():
+    """Expect drier dry summers from the grid, the same average, warmth and thirst of the air, and TerraClimate for a run saved before."""
+    new, old = (trees(build(SQUARE | {"rain": k})).water.record for k in ("", "terraclimate"))
+    assert np.array_equal(new.years, old.years) and np.array_equal(new.tas, old.tas) and np.array_equal(new.pet, old.pet)
+    summer = [v.pr[:, 0, 5:8].mean(1) for v in (new, old)]
+    assert np.allclose(new.pr.mean(0), 1) and summer[0].std() > 1.1 * summer[1].std() and np.corrcoef(*summer)[0, 1] > 0.8
+    assert settle(SQUARE)["rain"] == "haduk" and settle(OLD | SQUARE)["rain"] == "terraclimate"
+    with pytest.raises(ValueError, match="rain"):
+        settle(SQUARE | {"weather": "average", "rain": "haduk"})
+
+
+@have
 def test_the_water_hears_of_trees_felled_by_hand():
     w = build(SQUARE)
     w.join("ann")
