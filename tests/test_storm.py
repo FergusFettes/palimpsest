@@ -89,3 +89,14 @@ def test_storms_on_real_ground_give_numbers():
     w = build(dict(world="lakes_fine", size=250, precision="float32", disturbance="storm"))
     w.advance(10 * YEAR)
     assert all(np.isfinite(np.asarray(v)).all() for v in parts(w)["trees"].trees.values())
+
+
+@pytest.mark.skipif(not FINE.exists(), reason="no fine wold stores on this machine")
+def test_hills_catch_the_wind():
+    """Expect flat land to share one gust, and in the Lakes the upper slopes to get more than the valley floor, none less than flat land."""
+    assert np.ptp(parts(build(ISLAND))["storm"].fifty) == 0
+    w = build(dict(world="lakes_fine", size=250, precision="float32", disturbance="storm"))
+    s, t, share = parts(w)["storm"], parts(w)["trees"], w.board.now("site_fraction")
+    names = [c.name for c in t.classes]
+    gust = {n: np.average(s.fifty[..., i], weights=share[..., i]) for i, n in enumerate(names) if share[..., i].any()}
+    assert gust["upper_slope"] > 1.05 * gust["valley_floor"] and s.fifty.min() > 0.97 * gust["valley_floor"]

@@ -40,9 +40,9 @@ Rivers, names and the land outside the square are pictures: the model never read
 files in `wold/data/raw/`, and are left out if those are absent.
 
 **Storms.** Off unless chosen when a world is made (`--disturbance storm`, or `storm+fire`); they then replace weald's random reset. wold gives each year's strongest gust,
-one draw for the whole map, scaled by the ground's usual wind. weald fells stems by the load on the crown, less what taller neighbours shelter, against the roots' hold (after ForestGALES). Edges of a wood get no extra wind yet, and which species fall first is not to be trusted.
-`--storm-adapt` says how far trees are used to the wind of their place: 0 unless set. wold's gusts are 14 to 47 % too strong on hills, so storm
-results on hills mean nothing until that is mended.
+one draw for the whole map, stronger where the land stands into the wind. weald fells stems by the load on the crown, less what taller neighbours shelter, against the roots' hold (after ForestGALES). Edges of a wood get no extra wind yet, and which species fall first is not to be trusted.
+`--storm-adapt` says how far trees are used to the wind of their place: 0 unless set. wold's rule for hills passed on German hills and is
+untried on British ones, and its lowland gusts run 10 to 13 % calm at three stations.
 
 **Fire.** Off unless chosen as *Fire* or *Storms and fire* (`--disturbance fire`, `storm+fire`); it too replaces the reset. A set number
 of fires is started each year (1 per 100 km², assumed; a slider changes it). Most fail to take. The rest spread by fuel, dryness, wind and slope for a few hours. The map shows

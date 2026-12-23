@@ -66,6 +66,10 @@ class GroundPart(Process):
         """x and y of the middle of each cell on the British National Grid, m. The island has none and takes the wind of the Midlands."""
         return np.full(self.grid.shape, 450_000.0), np.full(self.grid.shape, 300_000.0)
 
+    def lift(self) -> np.ndarray:
+        """How far each habitat stands into the wind, (ny, nx, habitat). The island counts as flat."""
+        return np.zeros((*self.grid.shape, len(self.classes)))
+
     def daily_range(self) -> np.ndarray:
         """Mean daily high less mean daily low by month, °C."""
         return np.full((*self.grid.shape, 12), 7.0)
@@ -291,6 +295,11 @@ class WoldGround(GroundPart):
 
     def steepness(self):
         return np.nan_to_num(self.raw_tile.fields["slope"])
+
+    def lift(self):
+        if "hill_lift[class]" not in self.raw_tile.fields:
+            raise ValueError("this ground was cut before wold knew hill winds, so storms cannot run on it")
+        return np.nan_to_num(self.raw_tile.fields["hill_lift[class]"].astype(float))
 
     def daily_range(self):
         return np.nan_to_num(self.raw_tile.fields["dtr"].astype(float), nan=7.0)
