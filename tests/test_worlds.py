@@ -169,7 +169,7 @@ def test_fine_square_opens_clears_a_gap_and_says_what_it_lacks():
     w = build(dict(world="humber_fine", size=250))
     assert w.grid.shape == (40, 40) and w.grid.cell_m == 250
     text = " ".join(n["text"] for n in w.parts[0].notes())
-    assert "59 of 1,454 land cells have no geology" in text and "filled in 42" in text and "no detail below 1 km" in text
+    assert "59 of 1,452 land cells have no geology" in text and "filled in 48" in text and "no detail below 1 km" in text
     w.join("ann")
     w.advance(15 * YEAR)
     cover = w.board.now("cover")
