@@ -25,7 +25,7 @@ build-backend = "uv_build"
 module-name = "palimpsest"
 
 [tool.uv.sources]
-weald = { git = "file://weald", rev = "05e0cb386b7e95acf763acd5fe6a92c581a6a79c" }
+weald = { git = "file://weald", rev = "1a805069dbaea8395ad93b34175bb847520443e7" }
 wold = { git = "file://wold", rev = "edab6d0b188479b79ec49e4c7eadb1ab591d2c36" }
 wights = { git = "file://wights", rev = "519779fc388621edfee1e4df6584efb4ef6980a1" }
 
