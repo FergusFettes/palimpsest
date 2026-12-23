@@ -91,7 +91,8 @@ def flows(line, km) -> np.ndarray:
     pick = np.where(big, most, own).reshape(-1, 5)
     out = np.where(km > 200, np.median(pick, 1), pick.min(1))  # of a stream the least, for its last steps lie in the pixels of the river it joins
     out = np.where(shapely.length(line) < 150, np.minimum(out, 0.4 * (km + 0.5)), out)
-    return np.where(out < 0.004 * km, 0, out)  # far too little for its length: wold's river runs elsewhere, as the Trent does below Gainsborough
+    lost = (out < 0.004 * km) | ((km > 200) & (out > 0.2 * km))
+    return np.where(lost, 0, out)  # far from what its length can carry: wold sends the lower Trent (61cb71b) round by the Don
 
 
 def rivers(box, raw=RAW) -> list[dict]:
