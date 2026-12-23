@@ -554,7 +554,7 @@ requires-dist = [
     { name = "numpy", specifier = ">=2.5.5" },
     { name = "weald", git = "file://weald?rev=1c78ec0bd36f7e403c8e726987f231681e608491" },
     { name = "wights", git = "file://wights?rev=7844f88638b24c13e83c753da3cc91c6eec24a94" },
-    { name = "wold", git = "file://wold?rev=4b54a1ba44327e0ac1a8ed3b0a92a093c21f6000" },
+    { name = "wold", git = "file://wold?rev=42a66268358b2a62a6cf0be607f5f24b9a6dff7b" },
 ]
 
 [package.metadata.requires-dev]
@@ -1141,7 +1141,7 @@ dependencies = [
 [[package]]
 name = "wold"
 version = "0.1.0"
-source = { git = "file://wold?rev=4b54a1ba44327e0ac1a8ed3b0a92a093c21f6000#4b54a1ba44327e0ac1a8ed3b0a92a093c21f6000" }
+source = { git = "file://wold?rev=42a66268358b2a62a6cf0be607f5f24b9a6dff7b#42a66268358b2a62a6cf0be607f5f24b9a6dff7b" }
 dependencies = [
     { name = "geopandas" },
     { name = "h5netcdf" },
