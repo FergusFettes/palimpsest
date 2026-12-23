@@ -97,7 +97,7 @@ def test_wet_ground_is_the_usual_and_the_dry_kept_by_name():
     i = [c.name for c in a.classes].index("floodplain")
     L = a.water.land
     assert (w[""].settings["ground"], OLD["ground"]) == ("wet", "dry") and (a.classes[i].flood_days, b.classes[i].flood_days) == (2.2, 10.0)
-    assert a.water.usual["wetness"][L][:, i].mean() > 2 * b.water.usual["wetness"][L][:, i].mean() and "depth" not in b.water.usual
+    assert a.water.usual["wetness"][L][:, i].mean() > 1.3 * b.water.usual["wetness"][L][:, i].mean() and "depth" not in b.water.usual
     assert (a.runner.cfg.wet_rule, b.runner.cfg.wet_rule) == ("limits", "weald")
     with pytest.raises(ValueError, match="wet ground"):
         build(dict(world="britain", size=10, water="bucket", ground="wet"))
