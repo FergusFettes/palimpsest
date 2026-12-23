@@ -79,6 +79,7 @@ def _lines(path: Path):
 
 
 LEAST_FLOW = 0.004  # m3/s for each km of river above: less, and the line has missed wold's river
+MOST_FLOW = 0.2  # more, and it is a larger river beside it; the wettest hills give about 0.1
 
 
 def flows(line, km) -> np.ndarray:
@@ -103,10 +104,10 @@ def flows(line, km) -> np.ndarray:
                 own = v
     own = np.where(own > 0, own, np.where(np.isfinite(least), least, 0))
     pick = np.where(big & (own < LEAST_FLOW * np.repeat(km, 5)), most, own).reshape(-1, 5)
-    fits = pick >= LEAST_FLOW * km[:, None]
+    fits = (pick > 0) & (pick >= LEAST_FLOW * km[:, None]) & (pick <= MOST_FLOW * (km[:, None] + 0.5))
     low = np.where(fits.any(1), np.where(fits, pick, np.inf).min(1), 0)
     out = np.where(km > 200, np.median(pick, 1), low)  # of a stream the least, for its last steps lie in the pixels of the river it joins
-    out = np.where(shapely.length(line) < 150, np.minimum(out, 0.4 * (km + 0.5)), out)
+    out = np.where(shapely.length(line) < 150, np.minimum(out, MOST_FLOW * (km + 0.5)), out)
     return np.where(out < LEAST_FLOW * km, 0, out)
 
 

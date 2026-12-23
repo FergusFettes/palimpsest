@@ -85,7 +85,7 @@ export class Atlas {
     const ox = around ? around.x : 0, oy = around ? around.y : 0, bins = new Map(), long = new Map();
     for (const r of rivers || []) {
       const p = r.p; if (r.n) { const l = long.get(r.n), d = Math.hypot(p[0] - p[p.length - 2], p[1] - p[p.length - 1]); if (!l || d > l.d) long.set(r.n, {n: r.n, d, km: r.km, x: (p[0] + p[p.length - 2]) / 2 - ox, y: (p[1] + p[p.length - 1]) / 2 - oy, a: Math.atan2(p[p.length - 1] - p[1], p[p.length - 2] - p[0])}); }
-      if (r.lake) continue;
+      if (r.lake || (!r.w && r.km > 1000)) continue; // a side channel of a great river, with no flow of its own
       const wide = r.w || 1.3 * Math.max(r.km, .5) ** .45, b = Math.round(Math.log2(Math.max(wide, .7)) * 3); let q = bins.get(b); if (!q) bins.set(b, q = new Path2D());
       q.moveTo(p[0] - ox, p[1] - oy); for (let i = 2; i < p.length; i += 2) q.lineTo(p[i] - ox, p[i + 1] - oy);
     }
