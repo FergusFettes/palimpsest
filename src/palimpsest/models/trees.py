@@ -407,7 +407,7 @@ class Trees(Process):
                 dict(key="taxon", label="Species", type="class", labels=self.taxa, colours=cols, weight="cover"),
                 dict(key="height", label="Height", type="ramp", max=40, unit="m", per=0.2, colours=ramp),
                 dict(key="cover", label="Cover", type="ramp", max=100, unit="%", per=100 / 255, colours=ramp),
-                dict(key="blown", group="Storms", label="Felled by your last storm", type="ramp", ramp="dry", status="modelled", unit="%", per=100 / 255, max=100, text="Share of each cell's basal area felled by the last storm sent by hand. An experiment: weald's storm rule is new, and which species fall first is not to be trusted."),
+                dict(key="blown", group="Storms", label="Felled by your last storm", type="ramp", ramp="dry", status="modelled", unit="%", per=100 / 255, max=25, text="Share of each cell's basal area felled by the last storm sent by hand. Full colour is a quarter or more. An experiment: weald's storm rule is new, and which species fall first is not to be trusted."),
                 *([dict(key="thirst", group="Water", label="Thirst met", type="ramp", ramp="wet", status="modelled", unit="%", per=100 / 255, max=100, text="Water the trees' ground gave over what they wanted, over about the last ten years, by wold's engine."),
                    dict(key="soaked", group="Water", label="Roots in water", type="ramp", ramp="wet", status="modelled", unit="%", per=100 / 255, max=100, text="Share of the root zone under water in the growing months, over about the last ten years, by wold's engine. Low ground is likely too dry.")] if self.water else []),
             ],
