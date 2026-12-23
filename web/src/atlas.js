@@ -63,7 +63,7 @@ export class Atlas {
     g.pixelStorei(g.UNPACK_ALIGNMENT, 1);
     this.tex = {}; ["uElev", "uLand", "uCE", "uCL", "uCol", "uTree", "uCover", "uTree0", "uCover0"].forEach((n, i) => { this.tex[n] = [i, g.createTexture()]; g.uniform1i(g.getUniformLocation(pr, n), i); });
     this.u = n => g.getUniformLocation(pr, n);
-    this.cam = {x: 0, y: 0, s: 1}; this.show = {rivers: true, names: true, contours: true, relief: true, cells: false};
+    this.cam = {x: 0, y: 0, s: 1}; this.show = {rivers: true, names: true, contours: true, relief: true, cells: false}; this.moving = false;
     this.mode = 0; this.fade = {uCover: 1, uTree: 1}; this.marks = () => {};
   }
   put(n, w, h, kind, data, smooth) {
@@ -86,10 +86,11 @@ export class Atlas {
     for (const r of rivers || []) {
       const p = r.p; if (r.n) { const l = long.get(r.n), d = Math.hypot(p[0] - p[p.length - 2], p[1] - p[p.length - 1]); if (!l || d > l.d) long.set(r.n, {n: r.n, d, km: r.km, x: (p[0] + p[p.length - 2]) / 2 - ox, y: (p[1] + p[p.length - 1]) / 2 - oy, a: Math.atan2(p[p.length - 1] - p[1], p[p.length - 2] - p[0])}); }
       if (r.lake) continue;
-      const b = Math.max(0, Math.round(Math.log2(Math.max(r.km, .5)) * 1.5)); let q = bins.get(b); if (!q) bins.set(b, q = new Path2D());
+      const wide = r.w || 1.3 * Math.max(r.km, .5) ** .45, b = Math.round(Math.log2(Math.max(wide, .7)) * 3); let q = bins.get(b); if (!q) bins.set(b, q = new Path2D());
       q.moveTo(p[0] - ox, p[1] - oy); for (let i = 2; i < p.length; i += 2) q.lineTo(p[i] - ox, p[i + 1] - oy);
     }
-    this.rivers = [...bins].sort((a, b) => a[0] - b[0]).map(([b, path]) => ({km: 2 ** (b / 1.5), path}));
+    this.rivers = [...bins].sort((a, b) => a[0] - b[0]).map(([b, path]) => ({w: 2 ** (b / 3), path}));
+    this.links = (rivers || []).filter(r => !r.lake).map(r => { const p = r.p.map((v, i) => v - (i % 2 ? oy : ox)), X = p.filter((_, i) => !(i % 2)), Y = p.filter((_, i) => i % 2); return {r, p, a: Math.min(...X), b: Math.max(...X), c: Math.min(...Y), d: Math.max(...Y)}; });
     this.riverNames = [...long.values()].sort((a, b) => b.km - a.km);
     this.fit();
   }
@@ -100,6 +101,14 @@ export class Atlas {
   zoom(f, px, py) { const [x, y] = this.toMap(px, py), c = this.cam, s = Math.max(this.min, Math.min(3, c.s * f)); c.x = x - (px - this.el.clientWidth / 2) / s; c.y = y - (py - this.el.clientHeight / 2) / s; c.s = s; this.clamp(); this.draw(); }
   clamp() { const c = this.cam; c.x = Math.max(0, Math.min(this.W, c.x)); c.y = Math.max(0, Math.min(this.H, c.y)); }
   cellAt(px, py) { const [x, y] = this.toMap(px, py); return x < 0 || y < 0 || x >= this.W || y >= this.H ? null : {x: x / this.cell | 0, y: y / this.cell | 0, mx: x, my: y}; }
+  riverAt(px, py) {
+    const [x, y] = this.toMap(px, py), near = 5 / this.cam.s; let best = near, hit = null;
+    for (const l of this.links || []) {
+      const w = (l.r.w || 0) / 2, k = near + w; if (x < l.a - k || x > l.b + k || y < l.c - k || y > l.d + k) continue;
+      for (let i = 2; i < l.p.length; i += 2) { const a = l.p[i - 2], b = l.p[i - 1], u = l.p[i] - a, v = l.p[i + 1] - b, t = Math.max(0, Math.min(1, ((x - a) * u + (y - b) * v) / (u * u + v * v || 1))), d = Math.hypot(x - a - t * u, y - b - t * v) - w; if (d < best) { best = d; hit = l.r; } }
+    }
+    return hit;
+  }
   draw() { if (!this.due) { this.due = true; requestAnimationFrame(() => { this.due = false; this.now(); }); } }
   now() {
     if (!this.nx) return;
@@ -113,8 +122,13 @@ export class Atlas {
     const x = this.x; x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, this.top.width, this.top.height); x.lineJoin = x.lineCap = "round";
     if (this.show.rivers) {
       const kx = r * c.s; x.setTransform(kx, 0, 0, kx, (w / 2 - c.x * c.s) * r, (h / 2 - c.y * c.s) * r);
-      const least = .35 / c.s / 25, z = Math.min(1.6, .75 + c.s * 6);
-      for (const b of this.rivers) { if (b.km < least) continue; x.lineWidth = Math.min(7, .45 + .42 * b.km ** .38) * z / c.s; x.strokeStyle = b.km < 6 ? "#3f82a8b0" : b.km > 1500 ? "#6ea1ba" : "#33789f"; x.stroke(b.path); }
+      const least = 1.3 * (.35 / c.s / 25) ** .45, z = Math.min(1.6, .75 + c.s * 6);
+      for (const b of this.rivers) { if (b.w < least) continue; x.lineWidth = Math.max(Math.min(7, .45 + .34 * b.w ** .8) * z / c.s, b.w); x.strokeStyle = b.w < 3 ? "#3f82a8b0" : b.w > 60 ? "#6ea1ba" : "#33789f"; x.stroke(b.path); }
+      if (this.moving) { // the water runs while time does
+        x.strokeStyle = "#e9f6fb90"; x.lineCap = "butt"; x.setLineDash([7 / c.s, 26 / c.s]); x.lineDashOffset = -performance.now() / 40 % 33 / c.s;
+        for (const b of this.rivers) if (b.w > 6 && b.w > least) { x.lineWidth = Math.max(1 / c.s, b.w * .3); x.stroke(b.path); }
+        x.setLineDash([]); x.lineCap = "round";
+      }
     }
     x.setTransform(r, 0, 0, r, 0, 0);
     const [l, t] = this.toPx(0, 0), S = [this.W * c.s, this.H * c.s];

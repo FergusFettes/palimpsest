@@ -14,6 +14,8 @@ import numpy as np
 
 RAW = Path("raw").expanduser()
 RIVERS, NAMES = "os_open_rivers/oprvrs_gpkg_gb.zip", "os_open_names/opname_csv_gb.zip"
+LINES = Path("britain.npz").expanduser()
+LINE_M, NORTH, ACROSS = 50, 1_230_000, 13_200  # wold's river lines: their pixels, and their grid
 KINDS = {"City": ("town", 5), "Town": ("town", 4), "Village": ("town", 2), "Hamlet": ("town", 1), "Hill Or Mountain": ("hill", 3), "Inland Water": ("water", 4),
          "Tidal Water": ("water", 4), "Bay": ("water", 3), "Valley": ("hill", 2), "Woodland Or Forest": ("wood", 1)}
 
@@ -55,8 +57,47 @@ def _rivers(raw: Path):
     return shapely.STRtree(line[keep]), name.to_numpy(str)[keep], km[keep], (form == "lake").to_numpy(bool)[keep]
 
 
+@lru_cache(maxsize=1)
+def _lines(path: Path):
+    from wold.rivers import PARAMS
+
+    with np.load(path) as z:
+        cell, q = z["cell"], z["flow"].mean(1)
+    order = np.argsort(cell)
+    return cell[order], q[order], PARAMS["width_at_mean"][0], PARAMS["width_exp"][0]
+
+
+def flows(line, km) -> np.ndarray:
+    """Mean flow (m3/s) of each river line, `km` of river above it, from wold's national rivers. 0 where wold has none."""
+    import shapely
+
+    if not LINES.exists() or not len(line):
+        return np.zeros(len(line))
+    cell, q, *_ = _lines(LINES)
+    at = shapely.get_coordinates(shapely.line_interpolate_point(np.asarray(line)[:, None], [0.1, 0.3, 0.5, 0.7, 0.9], normalized=True))
+    r, c = ((NORTH - at[:, 1]) // LINE_M).astype(int), (at[:, 0] // LINE_M).astype(int)
+    big, own, most, least = np.repeat(km > 200, 5), np.zeros(len(at)), np.zeros(len(at)), np.full(len(at), np.inf)
+    for a in range(-4, 5):  # a wide river's line may lie 200 m from the mapped one
+        for b in range(-4, 5):
+            k = (r + a) * ACROSS + c + b
+            i = np.minimum(np.searchsorted(cell, k), len(cell) - 1)
+            v = np.where(cell[i] == k, q[i], 0)
+            most = np.maximum(most, v)
+            if max(abs(a), abs(b)) < 2:
+                least = np.where(v > 0, np.minimum(least, v), least)
+            if a == b == 0:
+                own = v
+    own = np.where(own > 0, own, np.where(np.isfinite(least), least, 0))
+    pick = np.where(big, most, own).reshape(-1, 5)
+    out = np.where(km > 200, np.median(pick, 1), pick.min(1))  # of a stream the least, for its last steps lie in the pixels of the river it joins
+    out = np.where(shapely.length(line) < 150, np.minimum(out, 0.4 * (km + 0.5)), out)
+    lost = (out < 0.004 * km) | ((km > 200) & (out > 0.2 * km))
+    return np.where(lost, 0, out)  # far from what its length can carry: wold sends the lower Trent (61cb71b) round by the Don
+
+
 def rivers(box, raw=RAW) -> list[dict]:
-    """Natural rivers in a box: points in metres from its top left corner, with the river length upstream."""
+    """Natural rivers in a box: points in metres from its top left corner, going downstream, with the river length upstream (km), and where wold
+    has them the mean flow (m3/s) and the width at that flow (m)."""
     import shapely
 
     if not (raw / RIVERS).exists():
@@ -64,11 +105,13 @@ def rivers(box, raw=RAW) -> list[dict]:
     tree, name, km, lake = _rivers(raw)
     x0, y0, x1, y1 = box
     tol = (x1 - x0) / 4000
-    out = []
-    for i in np.sort(tree.query(shapely.box(*box))):
+    out, found = [], np.sort(tree.query(shapely.box(*box)))
+    flow = flows(tree.geometries[found], km[found])
+    _, _, one, power = _lines(LINES) if flow.any() else (0, 0, 0, 0)
+    for i, q in zip(found, flow, strict=True):
         p = shapely.get_coordinates(shapely.simplify(tree.geometries[i], tol))
-        out.append(dict(n=name[i], km=round(float(km[i]), 1), lake=bool(lake[i]),
-                        p=np.round(np.stack([p[:, 0] - x0, y1 - p[:, 1]], -1)).astype(int).ravel().tolist()))
+        out.append(dict(n=str(name[i]), km=round(float(km[i]), 1), lake=bool(lake[i]),
+                        p=np.round(np.stack([p[:, 0] - x0, y1 - p[:, 1]], -1)).astype(int).ravel().tolist()) | (dict(q=float(f"{q:.3g}"), w=round(float(one * q**power), 1)) if q > 0 else {}))
     return sorted(out, key=lambda r: r["km"])
 
 

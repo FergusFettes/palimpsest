@@ -40,6 +40,9 @@ class Live:
         self.marks = [p for p in self.world.parts if p is not self.trees and hasattr(p, "pixels")]
         for p in (self.trees, *self.marks):
             p.filming = True
+        self.deer = next((p for p in self.world.parts if p.name == "deer"), None)
+        if self.deer:
+            self.deer.filming = True
         self.lock = threading.Lock()
         self.packets, self.used = list(packets), time.monotonic()
         self._still("start")
@@ -59,7 +62,7 @@ class Live:
                     size=title(self.settings), painted=len(self.start()), notes=[n for p in w.parts for n in p.notes()],
                     can_paint=not w.scientific and any(p.paints for p in w.parts), knobs=[] if w.scientific else knobs, work_max=WORK_MAX, can_drift=not w.scientific and any(p.drifts for p in w.parts), drift=self.trees.outside, usual_drift=self.trees.usual, native=self.trees.natives(),
                     tools=[dict(kind=k, min=r.min_size, max=r.max_size, per_ha=r.per_ha) for k, r in RULES.items() if k in kinds],
-                    can_light=not w.scientific and any(p.lights for p in w.parts), can_blow=not w.scientific and any(p.blows for p in w.parts), **self._look()), [g.land.astype("u1"), elev.clip(0, 65535).astype("<u2")]
+                    can_light=not w.scientific and any(p.lights for p in w.parts), can_blow=not w.scientific and any(p.blows for p in w.parts), can_deer=self.deer is not None and not w.scientific, **self._look()), [g.land.astype("u1"), elev.clip(0, 65535).astype("<u2")]
 
     def _look(self) -> dict:
         look = self.trees.look()
@@ -86,11 +89,19 @@ class Live:
         layers = list(frames[0][1])
         head = dict(times=[t for t, _ in frames], layers=layers, why=why, mean=d["mean"], stats=d["stats"], ms=round(ms),
                     actors=[dict(name=a.name, place=a.place, work=round(a.balance(w.t)), policy=a.policy, free=a.free) for a in w.accounts.values()])
-        self.packets.append(pack(head, [f[k] for k in layers for _, f in frames] + [d["total"], d["share"]]))
+        herd = []
+        if self.deer:
+            seen, ends = self.deer.film() or [(w.t, self.deer.places())], [-1, *(t for t, _ in frames)]
+            shots = [[p for t, p in seen if a < t <= b] for a, b in zip(ends, ends[1:], strict=False)]
+            herd = [p for s in shots for p in s]
+            head |= {"deer": self.deer.counts() | {"shots": [[p.shape[1] for p in s] for s in shots]}}
+        self.packets.append(pack(head, [f[k] for k in layers for _, f in frames] + [d["total"], d["share"], *herd]))
 
     def _still(self, why: str):
         """One picture of the world as it stands, so a command shows at once."""
         self._film()
+        if self.deer:
+            self.deer.film()
         now = {}
         for p in (self.trees, *self.marks):
             now |= p.pixels()
@@ -183,7 +194,7 @@ class Live:
             (part / GROUND).write_bytes(ground)
             head, arrays = self.head()
             with open(part / "frames.bin", "wb") as f:
-                for b in (pack(head | {"kind": "recorded", "tools": [], "knobs": [], "can_paint": False, "can_drift": False, "can_blow": False, "packets": len(self.packets)}, arrays), *self.packets):
+                for b in (pack(head | {"kind": "recorded", "tools": [], "knobs": [], "can_paint": False, "can_drift": False, "can_blow": False, "can_deer": False, "packets": len(self.packets)}, arrays), *self.packets):
                     f.write(len(b).to_bytes(4, "little") + b)
             part.rename(root / name)
         return {"name": name}

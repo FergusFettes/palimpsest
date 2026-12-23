@@ -10,6 +10,8 @@ import subprocess
 from importlib.metadata import distribution, version
 from pathlib import Path
 
+import numpy as np
+
 from .commands import Drift, Paint
 from .world import World, read_run
 
@@ -20,9 +22,9 @@ WATER = ("bucket", "engine")  # weald's monthly bucket on the average year, or w
 CELLS = (100, 250, 1000)  # metres, for a place anyone picks
 MOST_CELLS, LEAST_SIDE = 40_000, 10
 SIZES["place"] = {c: f"{c} m cells" for c in CELLS}
-DEFAULTS = {"world": "island", "size": 64, "square": "", "box": [], "name": "", "start": [], "model": "light", "precision": "float64", "seed": 1, "scientific": False, "exchange_years": 5, "climate": {}, "drift": {}, "water": "", "weather": "", "streams": "", "disturbance": "reset", "starts": 1.0, "storm_adapt": 0.0}
+DEFAULTS = {"world": "island", "size": 64, "square": "", "box": [], "name": "", "start": [], "model": "light", "precision": "float64", "seed": 1, "scientific": False, "exchange_years": 5, "climate": {}, "drift": {}, "water": "", "weather": "", "streams": "", "deer": None, "disturbance": "reset", "starts": 1.0, "storm_adapt": 0.0}
 DISTURBANCE = ("reset", "none", "fire", "storm", "storm+fire")
-OLD = {"water": "bucket", "weather": "average", "streams": "river"}  # what a run saved without a word on them was made with
+OLD = {"water": "bucket", "weather": "average", "streams": "river", "deer": -1}  # what a run saved without a word on them was made with
 
 
 def _git(*args) -> str | None:
@@ -37,7 +39,7 @@ def _git(*args) -> str | None:
 
 def _versions() -> dict:
     out = {k: version(k) for k in ("numpy", "jax", "jaxlib")} | {"python": platform.python_version(), "machine": platform.machine()}
-    for k in ("weald", "wold"):
+    for k in ("weald", "wold", "wights"):
         url = json.loads(distribution(k).read_text("direct_url.json") or "{}")
         out[k] = url.get("vcs_info", {}).get("commit_id") or UNKNOWN
     tracked = _git("ls-files", "--error-unmatch", "build.py")  # not some other repository around an install
@@ -164,9 +166,21 @@ def build(given: dict | None = None) -> World:
         parts.append(Fire(ground.classes, s["starts"]))
     if trees.windy:
         parts.append(Storm(*ground.national(), ground.lift(), ground.publish()["site_fraction"]))
+    from .models.deer import Deer
+
+    fits = Deer.fits(ground.grid.cell_m, ground.grid.land.size * ground.grid.cell_ha / 100)
+    if s["deer"] is None:
+        s["deer"] = 0 if fits else -1
+    if s["deer"] >= 0:
+        if not fits:
+            raise ValueError("deer need cells of 500 m or less and a place of 400 km² or less")
+        f = ground.publish()
+        parts.append(Deer(f["site_fraction"], np.array([c.wetness for c in ground.classes]), f["base_status"], np.array([c.treeless for c in ground.classes])))
     w = World(ground.grid, parts, s["seed"], s["scientific"], s | {"versions": VERSIONS | ({"ground_store": ground.store} if s["world"] != "island" else {})})
     for p in s["start"]:
         w.paint(Paint.from_dict(p), record=False)
+    if s["deer"] > 0:
+        parts[-1].turn("release", s["deer"])
     return w
 
 

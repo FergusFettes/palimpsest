@@ -1,6 +1,7 @@
 <script lang="ts">
   // The tools, the brush and the work they cost.
   import { app } from "./app.svelte";
+  import Deer from "./Deer.svelte";
   import Icon from "./Icon.svelte";
   import Blow from "./Blow.svelte";
   import Light from "./Light.svelte";
@@ -21,7 +22,7 @@
     if (costs) return `${h} for ${fmt(app.cost, app.cost < 10 ? 1 : 0)} work`;
     return !r ? "One cell" : `${r < 1000 ? `${fmt(r)} m` : `${fmt(r / 1000, 1)} km`} radius, ${h}`;
   });
-  const brush = $derived(app.tool !== "seed" && app.tool !== "fire" && app.tool !== "storm" && !(app.tool === "paint" && painter.shape !== "brush"));
+  const brush = $derived(app.tool !== "seed" && app.tool !== "fire" && app.tool !== "storm" && app.tool !== "deer" && !(app.tool === "paint" && painter.shape !== "brush"));
   const last = $derived(app.W!.packets - 1);
 </script>
 
@@ -34,6 +35,7 @@
     {/if}
     <div id="acts">{#each app.tools as k, i (k)}<button class="act" data-k={k} aria-pressed={app.tool === k} onclick={() => app.setTool(k)}><Icon name={k} />{NAMES[k] ?? cap(k)}<kbd>{i + 1}</kbd></button>{/each}</div>
     {#if app.tool === "fire"}<Light />{:else if app.tool === "storm"}<Blow />{/if}
+    {#if app.tool === "deer"}<Deer />{/if}
     {#if brush}
       <div id="brush">
         {#if app.tool === "plant"}<select id="what" aria-label="Species to plant" bind:value={app.planting}>{#each app.W!.choices?.plant ?? [] as t (t)}<option value={t}>{cap(t)}</option>{/each}</select>{/if}

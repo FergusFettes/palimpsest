@@ -1,0 +1,108 @@
+"""wights' red deer on the trees' ground."""
+
+import json
+
+import numpy as np
+import pytest
+
+from palimpsest.build import build, load, replay
+from palimpsest.commands import Experiment
+from palimpsest.models.ground import STORE
+from palimpsest.models.scenery import LINES, rivers
+from palimpsest.parts import YEAR
+from palimpsest.session import Live
+
+ISLAND = dict(world="island", size=32, precision="float32")
+
+
+def deer(w):
+    return next(p for p in w.parts if p.name == "deer")
+
+
+def go(w, knob, n):
+    return w.experiment(Experiment(w.t, "deer", knob, n))
+
+
+def test_deer_live_and_a_saved_herd_goes_on(tmp_path):
+    """Expect births and deaths, no food or energy lost (wights checks both), the same bits after a save, and in a replay."""
+    w = build(ISLAND)
+    w.advance(20 * YEAR)
+    assert go(w, "release", 100)["ok"] and deer(w).herd.n == 100
+    w.advance(23 * YEAR)
+    c = deer(w).counts()
+    assert c["births"] > 0 and c["deaths"] > 0 and c["all"] == 100 + c["births"] - c["deaths"] == c["hinds"] + c["stags"] + c["calves"]
+    w.save(tmp_path / "s")
+    again = load(tmp_path / "s")
+    for x in (w, again):
+        x.advance(27 * YEAR)
+    assert again.digest() == w.digest()
+    go(w, "take", 1)
+    assert deer(w).herd.n == 0
+    w.advance(28 * YEAR)
+    w.save(tmp_path / "t")
+    assert replay(tmp_path / "t")[1]
+
+
+def test_trees_do_not_feel_the_deer():
+    a, b = build(ISLAND), build(ISLAND | dict(deer=100))
+    for w in (a, b):
+        w.advance(20 * YEAR)
+    A, B = ({k: v for k, v in w.parts[1].state().items()} for w in (a, b))
+    assert deer(b).herd.n and all(np.array_equal(A[k], B[k]) for k in A)
+
+
+def test_woods_leave_deer_less_to_eat():
+    w = build(ISLAND)
+    f, air = deer(w).food, deer(w).air
+    f.lay(np.zeros(w.grid.shape), air)
+    bare = f.standing(8).sum()
+    f.lay(np.ones(w.grid.shape), air)
+    assert f.standing(8).sum() < 0.7 * bare
+
+
+def test_no_deer_stand_in_the_sea_and_cells_must_be_small():
+    w = build(ISLAND | dict(deer=100))
+    w.advance(2 * YEAR)
+    assert w.grid.land.ravel()[deer(w).herd.a["cell"]].all()
+    if STORE.exists():
+        assert not any(p.name == "deer" for p in build(dict(world="britain", size=10)).parts)
+        with pytest.raises(ValueError, match="500 m"):
+            build(dict(world="britain", size=10, deer=10))
+
+
+def test_a_run_saved_before_deer_has_none(tmp_path):
+    w = build(ISLAND | dict(deer=-1))
+    w.advance(5 * YEAR)
+    w.save(tmp_path / "s")
+    f = tmp_path / "s/run.json"
+    meta = json.loads(f.read_text())
+    del meta["settings"]["deer"]
+    f.write_text(json.dumps(meta))
+    assert len(load(tmp_path / "s").parts) == 2
+
+
+def test_the_page_is_sent_every_season():
+    """Expect one picture at once, then four a year for five years, each naming living deer on land."""
+    import zlib
+
+    s = Live(ISLAND)
+    s.act("experiment", dict(part="deer", knob="release", value=60))
+    for i, seasons in ((len(s.packets) - 1, [1]), (len(s.packets), [4] * 5)):
+        raw = zlib.decompress(s.packet(i))
+        n = int.from_bytes(raw[:4], "little")
+        head = json.loads(raw[4 : 4 + n])
+        shots = head["deer"]["shots"]
+        assert [len(v) for v in shots] == seasons
+        last = np.frombuffer(raw[-6 * shots[-1][-1] :], "<u2").reshape(3, -1)
+        assert shots[-1][-1] == head["deer"]["all"] and s.world.grid.land.ravel()[last[2]].all()
+        assert (np.bincount(last[0] & 3, minlength=3) == [head["deer"][k] for k in ("hinds", "stags", "calves")]).all()
+
+
+@pytest.mark.skipif(not LINES.exists(), reason="no wold rivers on this machine")
+def test_rivers_have_width_and_a_stream_does_not_take_its_rivers():
+    """The Affric is a river of 5 to 20 m3/s. Expect small streams beside it to stay small, and widths by wold's rule."""
+    r = [v for v in rivers((209000, 812000, 231000, 834000)) if "q" in v]
+    affric = max(v["q"] for v in r if v["n"] == "River Affric")
+    small = [v["q"] for v in r if v["km"] < 2 and not v["n"].startswith("River")]
+    assert 5 < affric < 20 and np.mean(np.array(small) > 0.5) < 0.02
+    assert all(abs(v["w"] - 8.04 * v["q"] ** 0.458) < 0.2 + 0.01 * v["w"] for v in r)

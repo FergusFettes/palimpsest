@@ -1,5 +1,6 @@
 <script lang="ts">
   import { app } from "./app.svelte";
+  import { herder } from "./herder.svelte";
   import { inside, mean, species } from "./cells";
   import { values } from "./layers";
   import type { Cell } from "./types";
@@ -28,7 +29,10 @@
     return Number.isFinite(v) ? [`${fmt(v, l.digits || 0)} ${l.unit === "0 to 1" ? "" : l.unit}`, many ? " on average" : ""] : ["No data", ""];
   });
   const more = $derived((app.W!.land[first] ? `  ·  ${fmt(mean(cells, (i) => app.G!.elev[i]))} m up` : "") + (many ? `  ·  ${fmt(cells.length)} cells` : ""));
+  const river = $derived(app.show.rivers && app.tool === "look" && !app.radius ? app.map.riverAt(at.x, at.y) : null);
+  const deer = $derived(app.F && app.show.deer && herder.herd?.all ? herder.count(cells) : 0);
+  const water = $derived(!river ? "" : `${river.n || "Stream"}${river.w ? `, ${fmt(river.w, river.w < 10 ? 1 : 0)} m wide, ${fmt(river.q!, river.q! < 10 ? 1 : 0)} m³/s` : ""}  ·  `);
   const off = $derived(Math.max(14, Math.min(120, app.radius * app.map.cam.s) + 10));
 </script>
 
-<div id="tip" class="p" bind:offsetWidth={width} style:left="{Math.min(innerWidth - width - 8, at.x + off)}px" style:top="{Math.max(6, at.y - 34)}px"><b>{text[0]}</b>{text[1]}{more}</div>
+<div id="tip" class="p" bind:offsetWidth={width} style:left="{Math.min(innerWidth - width - 8, at.x + off)}px" style:top="{Math.max(6, at.y - 34)}px">{#if water}<b>{water}</b>{/if}<b>{text[0]}</b>{text[1]}{more}{deer ? `  ·  ${fmt(deer)} deer` : ""}</div>

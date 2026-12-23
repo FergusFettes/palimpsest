@@ -10,7 +10,7 @@
   <div id="year" aria-live="off"><small>Year</small><span id="y">{fmt(app.year)}</span></div>
   <button id="play" title="Play or pause (space)" onclick={() => app.togglePlay()}><Icon name={app.playing ? "pause" : "play"} /></button>
   <div id="rate" role="group" aria-label="Speed, years a second">
-    {#each [[5, "5"], [15, "15"], [60, "60"], [1000, "Max"]] as [v, t] (v)}<button aria-pressed={app.speed === v} title={+v > 60 ? "As fast as the model runs" : `At most ${v} years a second`} onclick={() => (app.speed = +v)}>{t}</button>{/each}
+    {#each [[1, "1"], [5, "5"], [15, "15"], [60, "60"], [1000, "Max"]] as [v, t] (v)}<button aria-pressed={app.speed === v} title={+v > 60 ? "As fast as the model runs" : `At most ${v} year${v === 1 ? "" : "s"} a second`} onclick={() => (app.speed = +v)}>{t}</button>{/each}
   </div>
   <button class="ib" id="bclim" title="Change the climate" disabled={app.recorded} onclick={() => (app.climate = !app.climate)}><Icon name="dial" /></button>
   <button class="ib" id="bsave" title="Save this run" disabled={app.recorded} onclick={save}><Icon name="save" /></button>

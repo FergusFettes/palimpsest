@@ -3,8 +3,8 @@
   import type { Show } from "./atlas.js";
   import { GROUPS, swatch } from "./layers";
   import { cap } from "./util";
-  const OVER: [keyof Show, string][] = [["rivers", "Rivers"], ["names", "Names"], ["contours", "Contours"], ["relief", "Relief"], ["cells", "Show cells"]];
-  const over = $derived(OVER.filter(([k]) => app.backdrop || (k !== "rivers" && k !== "names")));
+  const OVER: [keyof Show, string][] = [["rivers", "Rivers"], ["names", "Names"], ["contours", "Contours"], ["relief", "Relief"], ["cells", "Show cells"], ["deer", "Deer"]];
+  const over = $derived(OVER.filter(([k]) => app.backdrop || (k !== "rivers" && k !== "names")).filter(([k]) => k !== "deer" || app.W!.can_deer));
 </script>
 
 <section id="layers" class="p" aria-label="Map layers">

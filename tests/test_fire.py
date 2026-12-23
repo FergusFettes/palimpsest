@@ -152,7 +152,7 @@ def test_the_reset_and_fire_cannot_both_be_on():
 
 def test_off_means_off():
     w = build(dict(world="island", size=32))
-    assert [p.name for p in w.parts] == ["ground", "trees"] and not {"burned", "dtr", "cover_needle"} & set(w.board.past)
+    assert [p.name for p in w.parts] == ["ground", "trees", "deer"] and not {"burned", "dtr", "cover_needle"} & set(w.board.past)
     assert "burned" not in w.parts[1].ledger and "no fire" in spring_fire(w)["reason"]
 
 

@@ -4,6 +4,7 @@
   import { app } from "./app.svelte";
   import { Atlas } from "./atlas.js";
   import { cellRef } from "./cells";
+  import { herder } from "./herder.svelte";
   import { lighter } from "./lighter.svelte";
   import { painter } from "./painter.svelte";
   import { seeder } from "./seeder.svelte";
@@ -37,6 +38,7 @@
     if (!W || !E) return;
     const s = map.cam.s;
     if (tool === "paint") painter.dim(x);
+    if (app.show.deer) herder.marks(x, app.part);
     if (pick?.r) ring(x, ...map.toPx(pick.mx, pick.my), pick.r * s, "#b0134f");
     else if (pick) {
       const [a, b] = map.toPx(pick.x * W.cell_m, pick.y * W.cell_m), k = W.cell_m * s;
@@ -51,7 +53,7 @@
     }
     if (tool === "fire") lighter.marks(x);
     else if (tool === "seed") seeder.marks(x);
-    else if (tool !== "look" && tool !== "storm") painter.marks(x);
+    else if (tool !== "look" && tool !== "storm" && tool !== "deer") painter.marks(x);
     else if (tool === "look" && hover && app.radius && !app.dragging) ring(x, hover.x, hover.y, app.radius * s, "#1c2733");
     const k = [50, 100, 200, 500, 1000, 2000, 5000, 10000].findLast((k) => k * s < 130) ?? 50;
     if (scale.px !== k * s) scale = { px: k * s, text: k < 1000 ? `${k} m` : `${k / 1000} km` };
@@ -62,7 +64,7 @@
     if (!app.W || !app.E) return;
     const act = e.button === 0 && !e.shiftKey, at = app.map.toMap(e.clientX, e.clientY);
     if (app.tool === "fire" && act) return lighter.light(at);
-    if (app.tool !== "look" && app.tool !== "seed" && app.tool !== "storm" && act) painter.down(at);
+    if (app.tool !== "look" && app.tool !== "seed" && app.tool !== "storm" && app.tool !== "deer" && act) painter.down(at);
     else drag = { x: e.clientX, y: e.clientY, cx: app.map.cam.x, cy: app.map.cam.y };
     if (drag || painter.stroke) try { top.setPointerCapture(e.pointerId); } catch { /* the pointer is already gone */ }
   }
