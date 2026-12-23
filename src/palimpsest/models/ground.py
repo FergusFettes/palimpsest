@@ -251,7 +251,7 @@ class WoldGround(GroundPart):
             self.f[k] = np.where(lost, 0.5 if k == "base_status[class]" else 0.0, v)
         self.unmapped = int((~np.isfinite(tile.fields["base_status"]))[self.grid.land].sum())
         self.latitude = tile.grid.latitudes()
-        self.box, self.raw_tile = box, tile
+        self.root, self.box, self.raw_tile = Path(root), box, tile
 
     def national(self):
         c, (ny, nx) = self.grid.cell_m, self.grid.shape

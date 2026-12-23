@@ -1,0 +1,108 @@
+"""wold's water engine under the trees, year by year. The only module that runs it.
+
+Each year brings its own weather, the crowns of the year before catch and drink the rain, and the trees get back
+how far their thirst was met and how long their roots stood in water."""
+
+from __future__ import annotations
+
+import math
+from pathlib import Path
+
+import numpy as np
+from weald.ground.synthetic import MONTH_DAYS
+from weald.processes import water as rules
+
+from .cuts import RAW
+
+LEVELS = dict(soil="simple", table="river", canopy="on")  # as wold benches it, but for the stream, which here lends without limit
+MEMORY = 10  # years over which `usual` forgets
+WEATHER = ("recorded", "average")
+
+
+def nearest(box) -> tuple[float, float, float]:
+    """Longitude and latitude of the kept weather record nearest the middle of a box, and how far off it is, km. Nothing is downloaded."""
+    from pyproj import Transformer
+
+    x, y = (box[0] + box[2]) / 2, (box[1] + box[3]) / 2
+    lon, lat = Transformer.from_crs(27700, 4326, always_xy=True).transform(x, y)
+    far = lambda a, b: 111.2 * math.hypot(b - lat, (a - lon) * math.cos(math.radians(lat)))  # noqa: E731
+    kept = [tuple(float(v) for v in p.stem.split("_"))[::-1] for p in (RAW[0] / "terraclimate").glob("*_*.csv")]
+    if not kept:
+        raise ValueError("there is no weather record on this disk, so years cannot differ; choose the average weather")
+    a, b = min(kept, key=lambda p: far(*p))
+    return a, b, far(a, b)
+
+
+class Water:
+    """`year(y, climate)` gives the trees their water for year y; `accept(cover)` hears of the crowns that stood at its end."""
+
+    def __init__(self, root, box, land, classes, seed: int, weather: str = "recorded"):
+        from wold.engine import Engine, Record
+        from wold.engine.site import read_cells
+        from wold.sources import Raw
+        from wold.sources.records import terraclimate
+
+        if weather not in WEATHER:
+            raise ValueError(f"weather must be one of {', '.join(WEATHER)}")
+        self.land, self.seed, self.weather = land, seed, weather
+        self.shape = (*land.shape, len(classes))
+        places, _ = read_cells(root, box, *np.nonzero(land))
+        if list(places.habitats) != [c.name for c in classes]:
+            raise ValueError("wold's engine and the ground name their habitats differently")
+        self.ground = places.area > 0
+        self.engine = Engine(places, *([v] for v in LEVELS.values()))
+        self.record, self.off_km, self.picks = None, 0.0, np.zeros(0, int)
+        if weather == "recorded":
+            lon, lat, self.off_km = nearest(box)
+            self.record = Record.of([terraclimate(Raw(list(RAW), download=False), lon, lat)])
+        self.usual = None  # index and wetness, a mean that forgets
+
+    def _pick(self, y: int) -> int:
+        from wold.engine import draw
+
+        if y >= len(self.picks):
+            self.picks = draw(self.seed, len(self.record.years), max(2 * y, 1000))
+        return int(self.picks[y])
+
+    def climate(self, y: int, mean: dict) -> dict:
+        """Year y's months, (ny, nx, 12) each, from the average year's."""
+        if self.record is None:
+            return {k: mean[k] for k in ("tas", "pr", "pet")}
+        k, r = self._pick(y), self.record
+        return {"tas": mean["tas"] + r.tas[k, 0], "pr": mean["pr"] * r.pr[k, 0], "pet": mean["pet"] * r.pet[k, 0]}
+
+    def _map(self, v, fill):
+        out = np.full(self.shape, float(fill))
+        out[self.land] = np.where(self.ground, v[0], fill)
+        return out
+
+    def year(self, y: int, mean: dict) -> dict:
+        c = self.climate(y, mean)
+        out = self.engine.year({k: v[self.land][None] for k, v in c.items()})
+        new = {k: self._map(out[k], f) for k, f in (("index", 1.0), ("wetness", 0.0))}
+        self.usual = new if self.usual is None else {k: v + (new[k] - v) / MEMORY for k, v in self.usual.items()}
+        return c | {"gdd55": (np.maximum(c["tas"] - rules.TM_DTT, 0.0) * MONTH_DAYS).sum(-1)} | self.given(new)
+
+    def given(self, now: dict) -> dict:
+        """The index and wetness as weald's fields."""
+        part = np.zeros(self.shape)
+        part[self.land] = self.engine.places.area
+        return {"aet_pet_tm": now["index"], "wetness": now["wetness"], "moisture": (now["index"] * part).sum(-1)}
+
+    def accept(self, cover):
+        self.engine.accept(np.asarray(cover, float)[self.land][None])
+
+    def state(self) -> dict:
+        e = self.engine
+        return ({f"water/{k}": np.array(v) for k, v in e.state.items()} | {"water/seen": np.array(e.seen), "water/books": np.array(e.books)}
+                | ({f"water/usual/{k}": v for k, v in self.usual.items()} if self.usual else {}))
+
+    def load(self, state: dict):
+        e = self.engine
+        e.state = {k: np.ascontiguousarray(state[f"water/{k}"]).copy() for k in e.state}
+        e.seen, e.books = np.array(state["water/seen"]), np.array(state["water/books"])
+        self.usual = {k: np.array(state[f"water/usual/{k}"]) for k in ("index", "wetness")} if "water/usual/index" in state else None
+
+    def note(self) -> dict:
+        return dict(what="Water", status="modelled", text="wold's engine, year by year: soil, snow and a water table in every habitat, and the trees' own shade and thirst. Streams lend water without limit, so dry years beside them are too mild. "
+                    + (f"Years are dealt from {self.record.years[0]} to {self.record.years[-1]}, as departures recorded {self.off_km:.0f} km from here." if self.record else "Every year is the average year."))

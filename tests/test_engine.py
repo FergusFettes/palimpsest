@@ -1,0 +1,64 @@
+"""wold's water engine under the trees."""
+
+import numpy as np
+import pytest
+
+from palimpsest.build import build, load, replay
+from palimpsest.commands import Command
+from palimpsest.models.cuts import RAW
+from palimpsest.models.ground import STORE
+from palimpsest.parts import YEAR
+
+have = pytest.mark.skipif(not (STORE.exists() and (RAW[0] / "terraclimate").exists()), reason="no wold store or weather records on this machine")
+SQUARE = dict(world="britain", square="SE82", size=10, precision="float32", water="engine", weather="recorded")
+
+
+def trees(w):
+    return {p.name: p for p in w.parts}["trees"]
+
+
+def test_the_engine_needs_real_ground_and_the_bucket_one_weather():
+    with pytest.raises(ValueError, match="island"):
+        build(dict(world="island", size=32, water="engine"))
+    with pytest.raises(ValueError, match="average year"):
+        build(dict(world="britain", weather="recorded"))
+
+
+@have
+def test_years_differ_water_is_kept_and_a_saved_world_goes_on(tmp_path):
+    """Expect every year its own rain, no water lost or made, and the same bits after a save, with a felling in between, and in a replay."""
+    w = build(SQUARE)
+    w.join("ann")
+    w.set_free("ann", True)
+    w.advance(33 * YEAR)
+    water = trees(w).water
+    rain = [water.climate(y, trees(w).ground.now)["pr"][water.land].sum(-1).mean() for y in range(33)]
+    assert np.std(rain) > 0.05 * np.mean(rain) and np.abs(water.engine.residual()).max() < 1e-6
+    w.save(tmp_path / "s")
+    again = load(tmp_path / "s")
+    for x in (w, again):
+        assert x.submit(Command("ann", x.t, "clear", (5000.0, 5000.0), 3000.0))["ok"]
+        x.advance(47 * YEAR)
+    assert again.digest() == w.digest()
+    w.save(tmp_path / "t")
+    assert replay(tmp_path / "t")[1]
+
+
+@have
+def test_the_water_hears_of_trees_felled_by_hand():
+    w = build(SQUARE)
+    w.join("ann")
+    w.set_free("ann", True)
+    w.advance(40 * YEAR)
+    before = trees(w).water.engine.seen.sum()
+    w.submit(Command("ann", w.t, "clear", (5000.0, 5000.0), 8000.0))
+    assert trees(w).water.engine.seen.sum() < 0.1 * before
+
+
+@have
+def test_growth_shown_for_planting_does_not_move_the_water():
+    w = build(SQUARE)
+    w.advance(10 * YEAR)
+    before = w.digest()
+    trees(w).growth()
+    assert w.digest() == before
