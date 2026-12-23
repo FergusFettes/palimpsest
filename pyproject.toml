@@ -27,7 +27,7 @@ module-name = "palimpsest"
 [tool.uv.sources]
 weald = { git = "file://weald", rev = "1a805069dbaea8395ad93b34175bb847520443e7" }
 wold = { git = "file://wold", rev = "edab6d0b188479b79ec49e4c7eadb1ab591d2c36" }
-wights = { git = "file://wights", rev = "519779fc388621edfee1e4df6584efb4ef6980a1" }
+wights = { git = "file://wights", rev = "7844f88638b24c13e83c753da3cc91c6eec24a94" }
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

@@ -10,7 +10,7 @@ from ..parts import MONTH, YEAR, Process
 SEASON = 3  # months between the places shown
 LARGEST_CELL, LARGEST_KM2 = 500, 400  # wights' own limit, and what stays quick
 PER_KM2 = 40  # the most that can be let go at once
-ROUND_M = 1000.0  # how far round water a deer walks sooner than swim; wights has 3 km, which takes twice the time
+ROUND_M = 3000.0  # how far round water a deer walks sooner than swim, wights' own
 WADE = 0.5  # share of a cell under water from which it is water to a deer
 KIND = ("hinds", "stags", "calves")
 
@@ -172,4 +172,4 @@ class Deer(Process):
     def notes(self):
         return [dict(what="Red deer", status="prior", text="wights' deer: each with its own sex, age, weight, fat and calf. Their food is a stand-in, not measured here: grass, heath and wet ground by our soils, less under crowns. "
                      "They do not eat the trees, are not hunted and cannot leave. How many the land carries is not pinned down: the same rules end between 1 and over 100 a km², and herds swing about twice as far as Rum's did. "
-                     f"Lakes and sea put them off as fjords did collared Norwegian deer, but here they swim two to three times as often as by wights' own rule, which looks 3 km for a way round and not 1; a river narrower than about half a cell ({self.grid.cell_m / 2:g} m) does not.")]
+                     f"Lakes and sea put them off as fjords did collared Norwegian deer; a river narrower than about half a cell ({self.grid.cell_m / 2:g} m) does not.")]

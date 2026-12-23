@@ -553,7 +553,7 @@ dev = [
 requires-dist = [
     { name = "numpy", specifier = ">=2.5.5" },
     { name = "weald", git = "file://weald?rev=1a805069dbaea8395ad93b34175bb847520443e7" },
-    { name = "wights", git = "file://wights?rev=519779fc388621edfee1e4df6584efb4ef6980a1" },
+    { name = "wights", git = "file://wights?rev=7844f88638b24c13e83c753da3cc91c6eec24a94" },
     { name = "wold", git = "file://wold?rev=edab6d0b188479b79ec49e4c7eadb1ab591d2c36" },
 ]
 
@@ -1132,7 +1132,7 @@ dependencies = [
 [[package]]
 name = "wights"
 version = "0.1.0"
-source = { git = "file://wights?rev=519779fc388621edfee1e4df6584efb4ef6980a1#519779fc388621edfee1e4df6584efb4ef6980a1" }
+source = { git = "file://wights?rev=7844f88638b24c13e83c753da3cc91c6eec24a94#7844f88638b24c13e83c753da3cc91c6eec24a94" }
 dependencies = [
     { name = "numba" },
     { name = "numpy" },
