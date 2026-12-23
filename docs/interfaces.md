@@ -57,6 +57,9 @@ have a starting forest although it refuses painting.
 
 `native: "today"` in a Drift lets in only species native to each place today (`models/native.py`); it is the usual in Britain and cannot be set on the island.
 
+**A storm sent by hand** (`Blow(time, how)`) is an experiment too. `how` holds `gust` in m/s, the same over open ground everywhere. The part with `blows = True` takes it at once and
+answers with stems and basal area felled, and stems standing and felled by height. Trees that fall count as `died`.
+
 **Drift** (`Drift(time, how)`) sets the seed that comes from outside the map, for the one part with `drifts = True`, from its next whole step. It is free and logged with
 the experiments; a world's `drift` setting is the same thing from month 0. With no `edges` the amount is seeds per m² a year, the same everywhere. With edges it is the
 crown cover of a wood beyond them, whose seed comes in by weald's dispersal curve and seed numbers. weald only takes one number for all species, so `models/drift.py` adds
@@ -64,9 +67,6 @@ the field inside its runner.
 
 **A fire lit by hand** (`Light(time, place, how)`) is an experiment too. `how` holds `month`, `dry_days`, `wind` in m/s, `source` (the bearing it blows from) and `hours`.
 The part with `lights = True` runs it to its end, and every part with `burns = True` gets `burn(event)` at once.
-
-**A storm sent by hand** (`Blow(time, how)`) is an experiment. `how` holds `gust` in m/s, the same over open ground everywhere. The part with `blows = True` takes it at once and
-answers with stems and basal area felled, and stems standing and felled by height. Trees that fall count as `died`.
 
 ## Fire (a proposal to weald and wold)
 

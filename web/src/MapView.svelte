@@ -52,7 +52,7 @@
     if (tool === "fire") lighter.marks(x);
     else if (tool === "seed") seeder.marks(x);
     else if (tool !== "look" && tool !== "storm") painter.marks(x);
-    else if (hover && app.radius && !app.dragging) ring(x, hover.x, hover.y, app.radius * s, "#1c2733");
+    else if (tool === "look" && hover && app.radius && !app.dragging) ring(x, hover.x, hover.y, app.radius * s, "#1c2733");
     const k = [50, 100, 200, 500, 1000, 2000, 5000, 10000].findLast((k) => k * s < 130) ?? 50;
     if (scale.px !== k * s) scale = { px: k * s, text: k < 1000 ? `${k} m` : `${k / 1000} km` };
   }

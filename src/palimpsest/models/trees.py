@@ -62,6 +62,7 @@ class Trees(Process):
     visible = ("cover", "height")
     handles = ("clear", "plant")
     drifts = True
+    blows = True
 
     def __init__(self, classes, model="light", exchange_years=5, precision="float64", seed=None, native=None, disturbance="reset", storm_adapt=0.0):
         """native: a function from species names to how native each is in each cell, or None for a world that is nowhere.
@@ -73,8 +74,8 @@ class Trees(Process):
         self.native = native
         self.filming, self._film = False, []
         self.disturbance = disturbance
-        self.wind = {"storm_adapt": float(storm_adapt)} if self.blows else {}
-        if self.blows:
+        self.wind = {"storm_adapt": float(storm_adapt)} if self.windy else {}
+        if self.windy:
             self.reads = self.reads | {"gust": "last", "gust_50": "last"}
         if self.burns:
             self.reads = self.reads | {"burned": "last", "fire_intensity": "last"}
@@ -146,7 +147,8 @@ class Trees(Process):
         return "fire" in self.disturbance
 
     @property
-    def blows(self):
+    def windy(self):
+        """Storms come by themselves, year by year."""
         return "storm" in self.disturbance
 
     def burn(self, event):
@@ -379,7 +381,7 @@ class Trees(Process):
 
     def state(self):
         return ({k: np.asarray(v) for k, v in self.trees.items()} | {f"ledger/{k}": v for k, v in self.ledger.items()}
-                | {"acts": np.int64(self.acts)} | self._outside() | ({"storm/blown": self.blown} if self.blows else {}))
+                | {"acts": np.int64(self.acts)} | self._outside() | ({"storm/blown": self.blown} if self.blown.any() else {}))
 
     def _outside(self):
         """The seed from outside as arrays. Nothing when it is the usual, so older saves still match."""
@@ -433,7 +435,7 @@ class Trees(Process):
                 dict(key="taxon", label="Species", type="class", labels=self.taxa, colours=cols, weight="cover"),
                 dict(key="height", label="Height", type="ramp", max=40, unit="m", per=0.2, colours=ramp),
                 dict(key="cover", label="Cover", type="ramp", max=100, unit="%", per=100 / 255, colours=ramp),
-                *([dict(key="blown", group="Storms", label="Felled by your last storm", type="ramp", ramp="dry", status="modelled", unit="%", per=100 / 255, max=100, text="Share of each cell's basal area felled by the last storm sent by hand. Storms that come by themselves are not shown here.")] if self.blows else []),
+                dict(key="blown", group="Storms", label="Felled by your last storm", type="ramp", ramp="dry", status="modelled", unit="%", per=100 / 255, max=100, text="Share of each cell's basal area felled by the last storm sent by hand. An experiment: weald's storm rule is new, and which species fall first is not to be trusted."),
             ],
             "detail": dict(label="Basal area", unit="m²/ha", labels=self.taxa, colours=cols, per=0.5),
             "choices": {"plant": self.taxa},
@@ -450,7 +452,7 @@ class Trees(Process):
         s, land = self.seen, self.grid.land
         lead = np.where((s["ba"].sum(-1) > 0.5) & land, s["ba"].argmax(-1), 255)
         return dict(taxon=lead.astype("u1"), height=np.clip(np.round(s["height"] * 5), 0, 255).astype("u1"),
-                    cover=np.round(255 * s["cover"]).astype("u1"), **({"blown": np.ceil(255 * self.blown).astype("u1")} if self.blows else {}))
+                    cover=np.round(255 * s["cover"]).astype("u1"), blown=np.ceil(255 * self.blown).astype("u1"))
 
     def film(self) -> list:
         out, self._film = self._film, []

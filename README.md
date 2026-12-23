@@ -49,6 +49,9 @@ of fires is started each year (1 per 100 km², assumed; a slider changes it). Mo
 burned ground for that year, with layers for this year's fire and years since. *Light* starts one by hand in weather you choose, as an experiment. `tools/fire_record.py`
 compares it with Britain's fire records: sizes are about right on open ground, the season is too flat.
 
+**Storm** (an experiment) sends one gust over the whole map, as strong everywhere on open ground, and shows what fell. weald decides which trees: the wind's load on the crown, less what taller
+neighbours shelter, against the roots' hold (after ForestGALES). Its rule is new, and which species fall first is not to be trusted.
+
 **Precision.** The page starts worlds in 32-bit, for trying things; `record` and code use 64-bit, for runs to keep. 32-bit is up to 1.9 times faster and gives nearly the same forest: on one
 Humber square over 600 years shares moved by 0.003 points, where another seed moves them by 2.4. It is written in the run's settings
 and a scientific run refuses it.

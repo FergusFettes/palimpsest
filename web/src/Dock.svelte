@@ -25,7 +25,7 @@
   const last = $derived(app.W!.packets - 1);
 </script>
 
-<section id="dock" class={["p", { side, fires: app.W!.can_light || app.W!.can_blow, both: app.W!.can_light && app.W!.can_blow }]} aria-label="Act on the land">
+<section id="dock" class={["p", { side, wide: app.W!.can_blow, both: app.W!.can_light }]} aria-label="Act on the land">
   {#if app.recorded}
     <div id="tape"><b>Recorded</b><input id="seek" type="range" min="0" max={last} value={app.packet - 1} aria-label="Position in the run" onchange={(e) => app.seek(+e.currentTarget.value)}><span class="num">Year {fmt((app.E!.h.times.at(-1)! / 12) | 0)}</span></div>
   {:else}

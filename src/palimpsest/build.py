@@ -143,7 +143,7 @@ def build(given: dict | None = None) -> World:
     if trees.burns:
         ground.for_fire()
         parts.append(Fire(ground.classes, s["starts"]))
-    if trees.blows:
+    if trees.windy:
         parts.append(Storm(*ground.national(), ground.publish()["elevation"]))
     w = World(ground.grid, parts, s["seed"], s["scientific"], s | {"versions": VERSIONS | ({"ground_store": ground.store} if s["world"] != "island" else {})})
     for p in s["start"]:

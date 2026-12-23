@@ -183,7 +183,7 @@ class Live:
             (part / GROUND).write_bytes(ground)
             head, arrays = self.head()
             with open(part / "frames.bin", "wb") as f:
-                for b in (pack(head | {"kind": "recorded", "tools": [], "knobs": [], "can_paint": False, "can_drift": False, "packets": len(self.packets)}, arrays), *self.packets):
+                for b in (pack(head | {"kind": "recorded", "tools": [], "knobs": [], "can_paint": False, "can_drift": False, "can_blow": False, "packets": len(self.packets)}, arrays), *self.packets):
                     f.write(len(b).to_bytes(4, "little") + b)
             part.rename(root / name)
         return {"name": name}
