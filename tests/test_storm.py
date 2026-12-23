@@ -113,3 +113,17 @@ def test_yearly_storms_leave_a_map_of_what_they_felled(tmp_path):
     assert np.array_equal(again.fallen, t.fallen) and again.years == t.years == 120
     calm = parts(build(ISLAND | {"disturbance": "none"}))["trees"]
     assert "fallen" not in calm.pixels()
+
+
+@pytest.mark.skipif(not FINE.exists(), reason="no fine wold stores on this machine")
+def test_storms_fire_and_wolds_water_run_together(tmp_path):
+    """All of them on real ground. Expect trees felled, no water lost, and the same bits after a save."""
+    w = build(dict(world="lakes_fine", size=250, precision="float32", disturbance="storm+fire"))
+    w.advance(70 * YEAR)
+    t = parts(w)["trees"]
+    assert t.fallen.sum() > 0 and np.abs(t.water.engine.residual()).max() < 1e-6
+    w.save(tmp_path / "s")
+    again = load(tmp_path / "s")
+    w.advance(77 * YEAR)
+    again.advance(77 * YEAR)
+    assert again.digest() == w.digest()

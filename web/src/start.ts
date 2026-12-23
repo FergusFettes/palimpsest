@@ -2,7 +2,7 @@
 import { app } from "./app.svelte";
 import { ask } from "./server";
 
-export type Wanted = { world?: string; size?: number; model?: string; precision?: string; disturbance?: string; seed: number; box?: number[]; name?: string; from?: string };
+export type Wanted = { world?: string; size?: number; model?: string; precision?: string; disturbance?: string; water?: string; weather?: string; seed: number; box?: number[]; name?: string; from?: string };
 
 export function fresh(o: Wanted, then: "play" | "paint") {
   const cut = o.world === "place" && o.size! < 1000;

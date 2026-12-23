@@ -16,11 +16,13 @@ from .world import World, read_run
 SIZES = {"island": {32: "32 × 32, 240 m", 64: "64 × 64, 120 m", 128: "128 × 128, 60 m"},
          "britain": {10: "10 km, 10 × 10 cells", 40: "40 km, 40 × 40 cells"},
          **{k: {c: f"{name}, 10 km, {c} m cells" for c in (250, 100)} for k, name in (("humber_fine", "Humber"), ("lakes_fine", "Lake District"))}}
+WATER = ("bucket", "engine")  # weald's monthly bucket on the average year, or wold's engine year by year
 CELLS = (100, 250, 1000)  # metres, for a place anyone picks
 MOST_CELLS, LEAST_SIDE = 40_000, 10
 SIZES["place"] = {c: f"{c} m cells" for c in CELLS}
-DEFAULTS = {"world": "island", "size": 64, "square": "", "box": [], "name": "", "start": [], "model": "light", "precision": "float64", "seed": 1, "scientific": False, "exchange_years": 5, "climate": {}, "drift": {}, "disturbance": "reset", "starts": 1.0, "storm_adapt": 0.0}
+DEFAULTS = {"world": "island", "size": 64, "square": "", "box": [], "name": "", "start": [], "model": "light", "precision": "float64", "seed": 1, "scientific": False, "exchange_years": 5, "climate": {}, "drift": {}, "water": "", "weather": "", "disturbance": "reset", "starts": 1.0, "storm_adapt": 0.0}
 DISTURBANCE = ("reset", "none", "fire", "storm", "storm+fire")
+OLD = {"water": "bucket", "weather": "average"}  # what a run saved without a word on them was made with
 
 
 def _git(*args) -> str | None:
@@ -68,6 +70,14 @@ def settle(given: dict) -> dict:
         s["square"] = str(s["square"] or "SE82").replace(" ", "").upper()
     elif s["square"]:
         raise ValueError("only britain has grid squares")
+    s["water"] = s["water"] or ("bucket" if s["world"] == "island" else "engine")
+    s["weather"] = s["weather"] or ("recorded" if s["water"] == "engine" else "average")
+    if s["water"] not in WATER or s["weather"] not in ("average", "recorded"):
+        raise ValueError("water must be bucket or engine, and weather average or recorded")
+    if s["water"] == "bucket" and s["weather"] != "average":
+        raise ValueError("the bucket knows only the average year; choose water engine for recorded weather")
+    if s["water"] == "engine" and s["world"] == "island":
+        raise ValueError("wold's engine needs real ground, and the island is made up")
     s["name"] = " ".join(str(s["name"]).split())[:60]
     if (s["world"] == "place") != bool(s["box"]):
         raise ValueError("a place needs a box, and only a place has one")
@@ -141,7 +151,12 @@ def build(given: dict | None = None) -> World:
             raise ValueError(f"climate {k}={v} is not allowed here")
         ground.turn(k, float(v))
     native = None if s["world"] == "island" else lambda taxa: share(*ground.national(), taxa)
-    trees = Trees(ground.classes, s["model"], int(s["exchange_years"]), s["precision"], s["drift"], native, disturbance=s["disturbance"], storm_adapt=s["storm_adapt"])
+    water = None
+    if s["water"] == "engine":
+        from .models.engine import Water
+
+        water = Water(ground.root, ground.box, ground.grid.land, ground.publish()["site_fraction"], ground.classes, s["seed"], s["weather"])
+    trees = Trees(ground.classes, s["model"], int(s["exchange_years"]), s["precision"], s["drift"], native, water, disturbance=s["disturbance"], storm_adapt=s["storm_adapt"])
     parts = [ground, trees]
     if trees.burns:
         ground.for_fire()
@@ -155,12 +170,12 @@ def build(given: dict | None = None) -> World:
 
 
 def load(path) -> World:
-    return build(read_run(path)[0]["settings"]).restore(path)
+    return build(OLD | read_run(path)[0]["settings"]).restore(path)
 
 
 def replay(path) -> tuple[World, bool]:
     """Rebuild a saved run from its settings and log alone. True if it ends in the same state, bit for bit."""
     meta, (log, experiments) = read_run(path)
-    w = build(meta["settings"]).replay(log, experiments, meta["t"])
+    w = build(OLD | meta["settings"]).replay(log, experiments, meta["t"])
     w.waiting = []
     return w, w.digest() == meta["digest"]

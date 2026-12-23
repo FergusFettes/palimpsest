@@ -61,6 +61,7 @@ class GroundPart(Process):
     def for_fire(self):
         """Also publish the range between day and night, which a fire needs."""
         self.writes += ("dtr",)
+        self._made = None
 
     def national(self) -> tuple[np.ndarray, np.ndarray]:
         """x and y of the middle of each cell on the British National Grid, m. The island has none and takes the wind of the Midlands."""
@@ -267,7 +268,7 @@ class WoldGround(GroundPart):
             self.f[k] = np.where(lost, 0.5 if k == "base_status[class]" else 0.0, v)
         self.unmapped = int((~np.isfinite(tile.fields["base_status"]))[self.grid.land].sum())
         self.latitude = tile.grid.latitudes()
-        self.box, self.raw_tile = box, tile
+        self.root, self.box, self.raw_tile = Path(root), box, tile
 
     def national(self):
         c, (ny, nx) = self.grid.cell_m, self.grid.shape
