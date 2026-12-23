@@ -10,7 +10,7 @@ export function again() {
   app.during("Going back to year 0", async () => {
     const { id } = await ask<{ id: string }>(app.at("again"));
     app.open(id);
-    app.serial(() => app.say("Back at year 0. The browser's Back button returns to the world you left."));
+    app.serial(() => app.say("Year 0 again. Browser Back: the old world."));
   });
 }
 
