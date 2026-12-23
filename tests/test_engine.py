@@ -1,9 +1,11 @@
 """wold's water engine under the trees."""
 
+import json
+
 import numpy as np
 import pytest
 
-from palimpsest.build import build, load, replay
+from palimpsest.build import build, load, replay, settle
 from palimpsest.commands import Command
 from palimpsest.models.cuts import RAW
 from palimpsest.models.ground import FINE, STORE
@@ -21,7 +23,8 @@ def test_the_engine_needs_real_ground_and_the_bucket_one_weather():
     with pytest.raises(ValueError, match="island"):
         build(dict(world="island", size=32, water="engine"))
     with pytest.raises(ValueError, match="average year"):
-        build(dict(world="britain", weather="recorded"))
+        build(dict(world="britain", size=10, water="bucket", weather="recorded"))
+    assert settle(dict(world="britain", size=10))["water"] == "engine" and settle(dict(world="island"))["water"] == "bucket"
 
 
 @have
@@ -70,3 +73,15 @@ def test_a_cell_that_is_all_lake_is_left_out():
     w = build(dict(world="place", box=[215000, 818000, 225000, 828000], name="Glen Affric", size=250, precision="float32", water="engine", weather="recorded"))
     w.advance(5 * YEAR)
     assert 0 < trees(w).water.land.sum() < w.grid.land.sum() and trees(w).seen["stems"].sum() > 0
+
+
+@have
+def test_a_run_saved_before_the_engine_keeps_its_bucket(tmp_path):
+    w = build(SQUARE | dict(water="bucket", weather="average"))
+    w.advance(10 * YEAR)
+    w.save(tmp_path / "s")
+    f = tmp_path / "s/run.json"
+    meta = json.loads(f.read_text())
+    del meta["settings"]["water"], meta["settings"]["weather"]
+    f.write_text(json.dumps(meta))
+    assert trees(load(tmp_path / "s")).water is None and replay(tmp_path / "s")[1]

@@ -104,6 +104,14 @@ class Water:
         e.seen, e.books = np.array(state["water/seen"]), np.array(state["water/books"])
         self.usual = {k: np.array(state[f"water/usual/{k}"]) for k in ("index", "wetness")} if "water/usual/index" in state else None
 
+    def maps(self) -> dict:
+        """Cell means over the last years, 0 to 1: thirst met, and growing months with roots in water. None before the first year."""
+        if self.usual is None:
+            return {}
+        a = np.zeros(self.shape)
+        a[self.land] = self.engine.places.area
+        return {k: np.where(self.land, (v * a).sum(-1) / np.maximum(a.sum(-1), 1e-9), 0.0) for k, v in self.usual.items()}
+
     def note(self) -> dict:
         return dict(what="Water", status="modelled", text="wold's engine, year by year: soil, snow and a water table in every habitat, and the trees' own shade and thirst. Streams lend water without limit, so dry years beside them are too mild. "
                     + (f"Years are dealt from {self.record.years[0]} to {self.record.years[-1]}, as departures recorded {self.off_km:.0f} km from here." if self.record else "Every year is the average year."))

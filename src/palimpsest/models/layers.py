@@ -66,6 +66,6 @@ def shared(f, land, climate, ground):
         layer("t_cold", "Climate", "Coldest month", "°C", made, "heat", f["t_cold"], span=3, digits=1, text="Mean temperature of the coldest month."),
         layer("balance", "Water", "Water balance", "mm", made, "balance", f["pr"] - f["pet"], land=land, agg="sum", span=60, text="Rain less evaporation demand. Below zero, plants draw down the soil."),
         layer("soilwater", "Water", "Water held in soil", "mm", "assumed" if ground != "invented" else ground, "wet", soil_water(f, f["treeless"]), land=land, agg="mean", span=30,
-              text="weald's two-layer soil store at the start of the month. It rests on the assumed soil depth."),
+              text="weald's two-layer soil store at the start of the month, in the average year. The trees do not drink from it where wold's engine runs. It rests on the assumed soil depth."),
         layer("depth", "Ground", "Soil depth", "m", ground, "soil", f["cell_soil_depth"], land=land, span=0.5, digits=2, text="A rule from slope: thinner on steep ground."),
     ]

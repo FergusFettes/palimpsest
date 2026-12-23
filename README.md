@@ -17,15 +17,19 @@ uv run pytest
 40,000 of them. 1 km cells are read from ``. Finer ground is cut by wold when it is first asked for, in 10 to 40
 seconds and without the network, from the files in `wold/data/raw/` and `sim/data/raw/`. Cuts and the name index are kept in
 `~/.cache/palimpsest/` (`PALIMPSEST_CACHE`), which may be deleted. They use 50 m terrain, leave out reservoirs, drains and canals, and follow rivers 20 km outside
-the box, so a river that rises further away comes out too small. Climate has no detail below 1 km. The Lake District and Humber squares come from
-`wold/out/fine/` with 10 m terrain. The island is invented. **Models:** `light` has 20 diameter classes, `full` has 40, `height` has 20 height classes and weald's rules from before 22 December 2026;
+the box, so a river that rises further away comes out too small. Climate has no detail below 1 km. The island is invented. **Models:** `light` has 20 diameter classes, `full` has 40, `height` has 20 height classes and weald's rules from before 22 December 2026;
 on the island `light` also drops the mix of dry and wet ground inside a cell.
+
+**Water.** On real ground wold's engine follows soil water, snow and a water table in every habitat, year by year. The crowns of the year before shade the ground and drink,
+and the trees get back how far their thirst was met and how long their roots stood in water. Years are dealt in runs of five from the record kept nearest the square, as departures from the
+square's own average year; *Info* says how far off that record is. Streams lend water without limit, so dry years beside them are too mild, and low ground is likely too dry. `--water bucket`
+gives weald's older monthly bucket on the average year, which the island and runs saved before 23 December 2026 keep. The engine costs about 45 % more time a year.
 
 **Painting trees.** *Paint* sets down a mix of species, each with a share and a range of ages, by crown cover or by trees per hectare, with a brush, inside an
 outline or over the whole area. It can replace what grows there, fill the gaps or only clear, and keep to a range of height, slope or habitat. It is free and
 no actor can do it. weald has no ages: each age becomes the size that species reaches on that ground in full light. A species is left out where it grows too slowly
 to live, and planting stops at 10,000 stems a hectare. What is painted at year 0 can be kept as a starting forest, in `runs/starts/`, and used for new runs. Undo works until time passes. The list of species searches common and Latin names, and says what limits each one here: cold, dry or wet. Those limits are weald's, on ground
-watered by rain alone: rivers and groundwater do not reach roots yet, so alder fails on most lowland rivers.
+watered as in the last ten or so years.
 
 **Seed from outside.** *Seed* sets which species blow in from beyond the map, how much, and from where: the same everywhere, or from a wood along any of the four
 edges. The usual is 0.02 seeds per m² a year, which is assumed, of each species native to the place.

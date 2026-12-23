@@ -25,6 +25,8 @@ def main():
             p.add_argument("--square", default="", help="grid square for britain, like SE82")
             p.add_argument("--box", type=int, nargs=4, default=[], metavar=("WEST", "SOUTH", "EAST", "NORTH"), help="metres on the British grid, for --world place; --size is then the cell, 100, 250 or 1000")
             p.add_argument("--model", default="light")
+            p.add_argument("--water", default="", choices=["engine", "bucket"], help="wold's engine year by year (usual on real ground), or weald's older monthly bucket")
+            p.add_argument("--weather", default="", choices=["recorded", "average"], help="years as recorded, or the average year repeated")
             p.add_argument("--seed", type=int, default=1)
             p.add_argument("--years", type=int, default=200)
             p.add_argument("--float32", action="store_true", help="faster 32-bit numbers, for trying things")
@@ -46,7 +48,7 @@ def main():
     elif a.do == "record":
         from .session import Live
 
-        s = Live(dict(world=a.world, size=a.size, square=a.square, box=a.box, model=a.model, seed=a.seed, scientific=a.scientific, precision="float32" if a.float32 else "float64"))
+        s = Live(dict(world=a.world, size=a.size, square=a.square, box=a.box, model=a.model, seed=a.seed, scientific=a.scientific, water=a.water, weather=a.weather, precision="float32" if a.float32 else "float64"))
         if a.every_species:
             s.act("drift", {"how": s.trees.usual | {"native": ""}})
         if a.clearer:

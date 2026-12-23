@@ -408,6 +408,8 @@ class Trees(Process):
                 dict(key="height", label="Height", type="ramp", max=40, unit="m", per=0.2, colours=ramp),
                 dict(key="cover", label="Cover", type="ramp", max=100, unit="%", per=100 / 255, colours=ramp),
                 dict(key="blown", group="Storms", label="Felled by your last storm", type="ramp", ramp="dry", status="modelled", unit="%", per=100 / 255, max=100, text="Share of each cell's basal area felled by the last storm sent by hand. An experiment: weald's storm rule is new, and which species fall first is not to be trusted."),
+                *([dict(key="thirst", group="Water", label="Thirst met", type="ramp", ramp="wet", status="modelled", unit="%", per=100 / 255, max=100, text="Water the trees' ground gave over what they wanted, over about the last ten years, by wold's engine."),
+                   dict(key="soaked", group="Water", label="Roots in water", type="ramp", ramp="wet", status="modelled", unit="%", per=100 / 255, max=100, text="Share of the root zone under water in the growing months, over about the last ten years, by wold's engine. Low ground is likely too dry.")] if self.water else []),
             ],
             "detail": dict(label="Basal area", unit="m²/ha", labels=self.taxa, colours=cols, per=0.5),
             "choices": {"plant": self.taxa},
@@ -424,7 +426,13 @@ class Trees(Process):
         s, land = self.seen, self.grid.land
         lead = np.where((s["ba"].sum(-1) > 0.5) & land, s["ba"].argmax(-1), 255)
         return dict(taxon=lead.astype("u1"), height=np.clip(np.round(s["height"] * 5), 0, 255).astype("u1"),
-                    cover=np.round(255 * s["cover"]).astype("u1"), blown=np.ceil(255 * self.blown).astype("u1"))
+                    cover=np.round(255 * s["cover"]).astype("u1"), blown=np.ceil(255 * self.blown).astype("u1")) | self._wet()
+
+    def _wet(self):
+        if self.water is None:
+            return {}
+        m = self.water.maps()
+        return {k: np.round(255 * m[v]).astype("u1") if m else np.zeros(self.grid.shape, "u1") for k, v in (("thirst", "index"), ("soaked", "wetness"))}
 
     def film(self) -> list:
         out, self._film = self._film, []

@@ -20,7 +20,8 @@ WATER = ("bucket", "engine")  # weald's monthly bucket on the average year, or w
 CELLS = (100, 250, 1000)  # metres, for a place anyone picks
 MOST_CELLS, LEAST_SIDE = 40_000, 10
 SIZES["place"] = {c: f"{c} m cells" for c in CELLS}
-DEFAULTS = {"world": "island", "size": 64, "square": "", "box": [], "name": "", "start": [], "model": "light", "precision": "float64", "seed": 1, "scientific": False, "exchange_years": 5, "climate": {}, "drift": {}, "water": "bucket", "weather": "average"}
+DEFAULTS = {"world": "island", "size": 64, "square": "", "box": [], "name": "", "start": [], "model": "light", "precision": "float64", "seed": 1, "scientific": False, "exchange_years": 5, "climate": {}, "drift": {}, "water": "", "weather": ""}
+OLD = {"water": "bucket", "weather": "average"}  # what a run saved without a word on them was made with
 
 
 def _git(*args) -> str | None:
@@ -68,6 +69,8 @@ def settle(given: dict) -> dict:
         s["square"] = str(s["square"] or "SE82").replace(" ", "").upper()
     elif s["square"]:
         raise ValueError("only britain has grid squares")
+    s["water"] = s["water"] or ("bucket" if s["world"] == "island" else "engine")
+    s["weather"] = s["weather"] or ("recorded" if s["water"] == "engine" else "average")
     if s["water"] not in WATER or s["weather"] not in ("average", "recorded"):
         raise ValueError("water must be bucket or engine, and weather average or recorded")
     if s["water"] == "bucket" and s["weather"] != "average":
@@ -150,12 +153,12 @@ def build(given: dict | None = None) -> World:
 
 
 def load(path) -> World:
-    return build(read_run(path)[0]["settings"]).restore(path)
+    return build(OLD | read_run(path)[0]["settings"]).restore(path)
 
 
 def replay(path) -> tuple[World, bool]:
     """Rebuild a saved run from its settings and log alone. True if it ends in the same state, bit for bit."""
     meta, (log, experiments) = read_run(path)
-    w = build(meta["settings"]).replay(log, experiments, meta["t"])
+    w = build(OLD | meta["settings"]).replay(log, experiments, meta["t"])
     w.waiting = []
     return w, w.digest() == meta["digest"]
