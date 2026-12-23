@@ -5,7 +5,7 @@ import json
 import numpy as np
 import pytest
 
-from palimpsest.build import build, load, replay, settle
+from palimpsest.build import OLD, build, load, replay, settle
 from palimpsest.commands import Command
 from palimpsest.models.cuts import RAW
 from palimpsest.models.ground import FINE, STORE
@@ -76,12 +76,24 @@ def test_a_cell_that_is_all_lake_is_left_out():
 
 
 @have
+def test_streams_lend_no_more_than_they_carry():
+    """Expect less lent than without limit, no water lost, and a run saved before to keep the endless kind."""
+    w = {k: build(SQUARE | dict(streams=k)) for k in ("", "river")}
+    for x in w.values():
+        x.advance(40 * YEAR)  # small trees never draw the table below the stream
+    a, b = (trees(x).water for x in w.values())
+    assert (a.streams, w[""].settings["streams"], b.streams) == ("limited", "limited", "river") and OLD["streams"] == "river"
+    assert np.abs(a.engine.residual()).max() < 1e-6 and (a.usual["index"] <= b.usual["index"] + 0.02).all()
+    assert a.engine.books[..., 3].sum() > b.engine.books[..., 3].sum()  # more leaves by the river, so less was lent
+
+
+@have
 def test_a_run_saved_before_the_engine_keeps_its_bucket(tmp_path):
     w = build(SQUARE | dict(water="bucket", weather="average"))
     w.advance(10 * YEAR)
     w.save(tmp_path / "s")
     f = tmp_path / "s/run.json"
     meta = json.loads(f.read_text())
-    del meta["settings"]["water"], meta["settings"]["weather"]
+    del meta["settings"]["water"], meta["settings"]["weather"], meta["settings"]["streams"]
     f.write_text(json.dumps(meta))
     assert trees(load(tmp_path / "s")).water is None and replay(tmp_path / "s")[1]

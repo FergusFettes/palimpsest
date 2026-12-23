@@ -12,9 +12,12 @@ import numpy as np
 from weald.ground.synthetic import MONTH_DAYS
 from weald.processes import water as rules
 
-from .cuts import RAW
+from .cuts import HOME, RAW
+from .ground import STORE
 
-LEVELS = dict(soil="simple", table="river", canopy="on")  # as wold benches it, but for the stream, which here lends without limit
+LEVELS = dict(soil="simple", canopy="on")  # as wold benches it
+STREAMS = ("limited", "river")  # lend at most what they carry that month to the land they reach, or without limit to all of it
+LINES = STORE.parents[1] / "rivers/britain.npz"
 MEMORY = 10  # years over which `usual` forgets
 WEATHER = ("recorded", "average")
 
@@ -36,14 +39,18 @@ def nearest(box) -> tuple[float, float, float]:
 class Water:
     """`year(y, climate)` gives the trees their water for year y; `accept(cover)` hears of the crowns that stood at its end."""
 
-    def __init__(self, root, box, land, share, classes, seed: int, weather: str = "recorded"):
+    def __init__(self, root, box, land, share, classes, seed: int, weather: str = "recorded", streams: str = ""):
+        """streams: one of STREAMS, or "" for the first if wold's river lines are on this disk and the second if not."""
         from wold.engine import Engine, Record
         from wold.engine.site import read_cells
-        from wold.sources import Raw
+        from wold.engine.stream import limits
+        from wold.sources import MissingRaw, Raw
         from wold.sources.records import terraclimate
 
         if weather not in WEATHER:
             raise ValueError(f"weather must be one of {', '.join(WEATHER)}")
+        if streams not in ("", *STREAMS):
+            raise ValueError(f"streams must be one of {', '.join(STREAMS)}")
         self.land = land & (share[..., [not c.treeless for c in classes]].sum(-1) > 0)  # a cell that is all lake has no soil to follow
         self.seed, self.weather = seed, weather
         self.shape = (*land.shape, len(classes))
@@ -51,11 +58,20 @@ class Water:
         if list(places.habitats) != [c.name for c in classes]:
             raise ValueError("wold's engine and the ground name their habitats differently")
         self.ground = places.area > 0
-        self.engine = Engine(places, *([v] for v in LEVELS.values()))
-        self.record, self.off_km, self.picks = None, 0.0, np.zeros(0, int)
-        if weather == "recorded":
+        self.record, self.off_km, self.picks, self.stream, raw = None, 0.0, np.zeros(0, int), None, Raw(list(RAW), download=False)
+        if weather == "recorded" or streams != "river":
             lon, lat, self.off_km = nearest(box)
-            self.record = Record.of([terraclimate(Raw(list(RAW), download=False), lon, lat)])
+            record = Record.of([terraclimate(raw, lon, lat)])
+            self.record = record if weather == "recorded" else None
+        if streams != "river":
+            try:
+                self.stream = limits(places, box, (box[2] - box[0]) / land.shape[1], *np.nonzero(self.land), record, LINES, STORE, raw, cache=HOME / "streams")
+                places.near = self.stream.near
+            except (FileNotFoundError, MissingRaw):
+                if streams:
+                    raise
+        self.streams = "limited" if self.stream else "river"
+        self.engine = Engine(places, [LEVELS["soil"]], [self.streams], [LEVELS["canopy"]])
         self.usual = None  # index and wetness, a mean that forgets
 
     def _pick(self, y: int) -> int:
@@ -79,7 +95,10 @@ class Water:
 
     def year(self, y: int, mean: dict) -> dict:
         c = self.climate(y, mean)
-        out = self.engine.year({k: v[self.land][None] for k, v in c.items()})
+        months = {k: v[self.land][None] for k, v in c.items()}
+        if self.stream:
+            months["flow"] = self.stream.flow[self._pick(y) if self.record else -1][self.stream.index][None]
+        out = self.engine.year(months)
         new = {k: self._map(out[k], f) for k, f in (("index", 1.0), ("wetness", 0.0))}
         self.usual = new if self.usual is None else {k: v + (new[k] - v) / MEMORY for k, v in self.usual.items()}
         return c | {"gdd55": (np.maximum(c["tas"] - rules.TM_DTT, 0.0) * MONTH_DAYS).sum(-1)} | self.given(new)
@@ -113,5 +132,6 @@ class Water:
         return {k: np.where(self.land, (v * a).sum(-1) / np.maximum(a.sum(-1), 1e-9), 0.0) for k, v in self.usual.items()}
 
     def note(self) -> dict:
-        return dict(what="Water", status="modelled", text="wold's engine, year by year: soil, snow and a water table in every habitat, and the trees' own shade and thirst. Streams lend water without limit, so dry years beside them are too mild. "
+        return dict(what="Water", status="modelled", text="wold's engine, year by year: soil, snow and a water table in every habitat, and the trees' own shade and thirst. "
+                    + ("Streams lend what they carry that month, to the ground they reach; what one square kilometre takes is not missed by the next. " if self.stream else "Streams lend water without limit, so dry years beside them are too mild. ")
                     + (f"Years are dealt from {self.record.years[0]} to {self.record.years[-1]}, as departures recorded {self.off_km:.0f} km from here." if self.record else "Every year is the average year."))

@@ -22,7 +22,8 @@ on the island `light` also drops the mix of dry and wet ground inside a cell.
 
 **Water.** On real ground wold's engine follows soil water, snow and a water table in every habitat, year by year. The crowns of the year before shade the ground and drink,
 and the trees get back how far their thirst was met and how long their roots stood in water. Years are dealt in runs of five from the record kept nearest the square, as departures from the
-square's own average year; *Info* says how far off that record is. Streams lend water without limit, so dry years beside them are too mild, and low ground is likely too dry. `--water bucket`
+square's own average year; *Info* says how far off that record is. A stream lends the ground it reaches what it carries that
+month; all streams have their dry months together, and what one square kilometre takes is not missed by the next. Low ground is likely too dry. `--streams river` lends without limit. `--water bucket`
 gives weald's older monthly bucket on the average year, which the island and runs saved before 23 December 2026 keep. The engine costs about 45 % more time a year.
 
 **Painting trees.** *Paint* sets down a mix of species, each with a share and a range of ages, by crown cover or by trees per hectare, with a brush, inside an
