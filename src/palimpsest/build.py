@@ -118,6 +118,7 @@ def build(given: dict | None = None) -> World:
     from .models.cuts import ground as cut_ground
     from .models.ground import STORE, Island, WoldGround, land_in
     from .models.fire import Fire
+    from .models.native import share
     from .models.storm import Storm
     from .models.trees import Trees
 
@@ -136,7 +137,8 @@ def build(given: dict | None = None) -> World:
         if k not in knobs or not knobs[k]["min"] <= float(v) <= knobs[k]["max"]:
             raise ValueError(f"climate {k}={v} is not allowed here")
         ground.turn(k, float(v))
-    trees = Trees(ground.classes, s["model"], int(s["exchange_years"]), s["precision"], s["drift"], disturbance=s["disturbance"], storm_adapt=s["storm_adapt"])
+    native = None if s["world"] == "island" else lambda taxa: share(*ground.national(), taxa)
+    trees = Trees(ground.classes, s["model"], int(s["exchange_years"]), s["precision"], s["drift"], native, disturbance=s["disturbance"], storm_adapt=s["storm_adapt"])
     parts = [ground, trees]
     if trees.burns:
         ground.for_fire()

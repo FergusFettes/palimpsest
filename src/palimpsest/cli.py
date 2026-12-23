@@ -27,7 +27,8 @@ def main():
             p.add_argument("--model", default="light")
             p.add_argument("--seed", type=int, default=1)
             p.add_argument("--years", type=int, default=200)
-            p.add_argument("--float32", action="store_true", help="faster 32-bit numbers, for viewing only")
+            p.add_argument("--float32", action="store_true", help="faster 32-bit numbers, for trying things")
+            p.add_argument("--every-species", action="store_true", help="let in seed of every species, not only those native to the place today")
             p.add_argument("--clearer", action="store_true", help="add the scripted clearer")
             p.add_argument("--disturbance", default="reset", help="what kills whole stands: reset (weald's random one), none, fire, storm or storm+fire")
             p.add_argument("--storm-adapt", type=float, default=0.0, help="how far trees are used to the wind of their place, 0 to 1")
@@ -49,6 +50,8 @@ def main():
         from .session import Live
 
         s = Live(dict(world=a.world, size=a.size, square=a.square, box=a.box, model=a.model, seed=a.seed, scientific=a.scientific, disturbance=a.disturbance, starts=a.starts, storm_adapt=a.storm_adapt, precision="float32" if a.float32 else "float64"))
+        if a.every_species:
+            s.act("drift", {"how": s.trees.usual | {"native": ""}})
         if a.clearer:
             s.act("policy", {})
         t = time.perf_counter()

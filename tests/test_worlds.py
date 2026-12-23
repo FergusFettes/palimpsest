@@ -193,7 +193,7 @@ def test_32_bit_is_for_viewing_and_still_replays(tmp_path):
     book = trees.ledger
     assert np.array_equal(standing, book["recruited"] + book["planted"] - book["died"] - book["felled"])
     w.save(tmp_path / "a")
-    assert "for viewing only" in str(trees.notes()) and replay(tmp_path / "a")[1]
+    assert "for trying things" in str(trees.notes()) and replay(tmp_path / "a")[1]
     back = load(tmp_path / "a")
     for x in (w, back):
         x.submit(Command("ann", x.t, "clear", MIDDLE, 900.0))

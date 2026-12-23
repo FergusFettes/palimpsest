@@ -27,7 +27,7 @@ NAMES = {"birch": ("Betula pendula and pubescens", "silver downy"), "pine": ("Pi
          "lime": ("Tilia cordata", "small-leaved linden"), "ash": ("Fraxinus excelsior", "european"), "beech": ("Fagus sylvatica", "european"),
          "willow": ("Salix, from caprea and alba", "goat white sallow"), "juniper": ("Juniperus communis", "common"), "aspen": ("Populus tremula", "poplar"),
          "yew": ("Taxus baccata", "english"), "holly": ("Ilex aquifolium", "european"), "rowan": ("Sorbus aucuparia", "mountain ash")}
-HEIGHT = dict(establishment="weald", growth_state="height", canopy="weald", light_curve="weald", bin_axis="height", bin_flux="centre")  # weald's rules before 22 December 2026
+HEIGHT = dict(establishment="weald", gdd_scale="forclim", growth_state="height", canopy="weald", light_curve="weald", bin_axis="height", bin_flux="centre")  # weald's rules before 22 December 2026
 MODELS = {"light": dict(n_bins=20), "full": dict(n_bins=40), "height": dict(n_bins=20) | HEIGHT}
 PLANTED_PER_HA = 2500.0
 MOST_STEMS_HA = 10_000.0  # young trees have small crowns: without a limit, 80% cover of seedlings is a million stems
@@ -63,12 +63,14 @@ class Trees(Process):
     handles = ("clear", "plant")
     drifts = True
 
-    def __init__(self, classes, model="light", exchange_years=5, precision="float64", seed=None, disturbance="reset", storm_adapt=0.0):
-        """disturbance: "reset" is weald's own stand-in for storms and fire, a stand wiped once in 300 years. Under anything else it is off.
+    def __init__(self, classes, model="light", exchange_years=5, precision="float64", seed=None, native=None, disturbance="reset", storm_adapt=0.0):
+        """native: a function from species names to how native each is in each cell, or None for a world that is nowhere.
+        disturbance: "reset" is weald's own stand-in for storms and fire, a stand wiped once in 300 years. Under anything else it is off.
         storm_adapt: how far trees are used to the wind of their place, 0 to 1. At 0 a gust fells as many on a hilltop as in a sheltered lowland."""
         self.exchange = exchange_years * YEAR
         self.precision = precision
         self.classes, self.cfg, self.outside = classes, MODELS[model], seed or None
+        self.native = native
         self.filming, self._film = False, []
         self.disturbance = disturbance
         self.wind = {"storm_adapt": float(storm_adapt)} if self.blows else {}
@@ -88,7 +90,9 @@ class Trees(Process):
                            dispersal="two_dt", support_m=max(300.0, 1.5 * self.grid.cell_m), disturbance=self.disturbance, **self.wind, **self.cfg)
         self.taxa = list(self.runner.lib.names)
         drift.attach(self.runner, lambda: self.arriving)
-        self.drift(self.outside or drift.usual(self.taxa))
+        self.native = self.native and self.native(self.taxa)
+        self.usual = drift.usual(self.taxa, "" if self.native is None else "today")
+        self.drift(self.outside or self.usual)
         self.trees = self.runner.init_state(0)
         self.acts = 0
         # stems since year 0, by taxon: standing = recruited + planted - died - felled
@@ -96,10 +100,14 @@ class Trees(Process):
         self._look = jax.jit(self._observe)
         self.seen = self._see()
 
+    def natives(self) -> dict | None:
+        """Share of the land where each species is native. None for a world that is nowhere."""
+        return None if self.native is None else {t: round(float(self.native[self.grid.land][..., i].mean()), 3) if self.grid.land.any() else 0.0 for i, t in enumerate(self.taxa)}
+
     def drift(self, how):
         """Set the seed that comes from outside the map."""
         lib = self.runner.lib.arrays(("disp_m", "seed_m2"))
-        self.arriving = drift.arriving(self.grid, self.taxa, lib["disp_m"], lib["seed_m2"], how)
+        self.arriving = drift.arriving(self.grid, self.taxa, lib["disp_m"], lib["seed_m2"], how, self.native)
         self.outside = how
 
     def run(self, t0, t1, fields):
@@ -350,9 +358,9 @@ class Trees(Process):
     def _outside(self):
         """The seed from outside as arrays. Nothing when it is the usual, so older saves still match."""
         how = self.outside
-        if how == drift.usual(self.taxa):
+        if how == self.usual:
             return {}
-        return {"drift/mix": np.array([how["mix"].get(t, 0.0) for t in self.taxa]), "drift/amount": np.float64(next(iter(how["amount"].values()))),
+        return {"drift/native": np.bool_(how.get("native") == "today"), "drift/mix": np.array([how["mix"].get(t, 0.0) for t in self.taxa]), "drift/amount": np.float64(next(iter(how["amount"].values()))),
                 "drift/edges": np.array([e in how["edges"] for e in EDGES])}
 
     def load(self, state):
@@ -363,21 +371,28 @@ class Trees(Process):
         self.trees = {k: jnp.asarray(v) for k, v in state.items() if k != "acts" and not k.startswith(("ledger/", "drift/"))}
         if "drift/mix" in state:
             edges = [e for e, on in zip(EDGES, state["drift/edges"], strict=True) if on]
-            self.drift({"edges": edges, "amount": {"cover" if edges else "seeds": float(state["drift/amount"])}, "mix": dict(zip(self.taxa, state["drift/mix"].tolist(), strict=True))})
+            self.drift({"native": "today" if state.get("drift/native", False) else "", "edges": edges, "amount": {"cover" if edges else "seeds": float(state["drift/amount"])}, "mix": dict(zip(self.taxa, state["drift/mix"].tolist(), strict=True))})
         else:
-            self.drift(drift.usual(self.taxa))
+            self.drift(self.usual)
         self.seen = self._see()
 
     def notes(self):
         return [dict(what="Trees", status="prior", text=f"weald, {self.cfg['n_bins']} {'height' if self.runner.model.fixed_h else 'diameter'} classes. {self._seed_note()}"
-                     + (" Run in 32-bit numbers, for viewing only." if self.precision == "float32" else "")),
+                     + (" Run in 32-bit numbers, for trying things." if self.precision == "float32" else "")),
                 dict(what="Work costs", status="invented", text="Game rules. They describe nobody.")]
 
     def _seed_note(self):
-        how, n = self.outside, sum(v > 0 for v in self.outside["mix"].values())
+        how, sent = self.outside, {k for k, v in self.outside["mix"].items() if v > 0}
+        only = ""
+        if how.get("native"):
+            kept = {t for i, t in enumerate(self.taxa) if self.native[self.grid.land][..., i].any()}
+            out = sorted(sent - kept)
+            only = " Only species native here today come in" + (f", so not {', '.join(out)}" if out else "") + "; ranges are mostly from the Plant Atlas 2020, by broad region."
+            sent &= kept
+        n = len(sent)
         if not how["edges"]:
-            return f"Seed from outside falls everywhere, {how['amount']['seeds']:g} per m² a year over {n} species, which is assumed."
-        return f"Seed from outside comes from a wood with {how['amount']['cover']:g}% cover and {n} species beyond the {' and '.join(how['edges'])} edge{'s' * (len(how['edges']) > 1)}, which is assumed. It spreads by weald's own seed numbers."
+            return f"Seed from outside falls everywhere, {how['amount']['seeds']:g} per m² a year over {len(how['mix'])} species, which is assumed.{only}"
+        return f"Seed from outside comes from a wood with {how['amount']['cover']:g}% cover and {n} species beyond the {' and '.join(how['edges'])} edge{'s' * (len(how['edges']) > 1)}, which is assumed. It spreads by weald's own seed numbers.{only}"
 
     # ---- pictures ------------------------------------------------------------------------------------
 

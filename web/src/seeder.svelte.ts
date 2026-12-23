@@ -7,16 +7,20 @@ export const EDGES: Edge[] = ["north", "east", "south", "west"];
 type Unit = "cover" | "seeds";
 
 class Seeder {
+  native = $state(false); // only species native to the place
   edges = $state<Edge[]>([]);
   amounts = $state<Record<Unit, number>>({ seeds: 0.3, cover: 60 }); // the last used each way
   mix = $state<Record<string, number>>({}); // the largest share is 100, so a slider can be moved against the rest
 
   unit = $derived<Unit>(this.edges.length ? "cover" : "seeds");
   amount = $derived(this.amounts[this.unit]);
-  total = $derived(sum(Object.values(this.mix)));
+  /** Share of the land where a species' seed can come in, 0 to 1. */
+  let = (t: string) => (this.native ? (app.W!.native?.[t] ?? 1) : 1);
+  total = $derived(sum(Object.entries(this.mix).map(([t, v]) => v * this.let(t))));
 
   #take(d: Drift) {
     const most = Math.max(...Object.values(d.mix), 0) || 1;
+    this.native = d.native === "today";
     this.edges = [...d.edges];
     this.amounts[this.unit] = d.amount[this.unit];
     this.mix = Object.fromEntries(Object.entries(d.mix).map(([k, v]) => [k, (v * 100) / most]));
@@ -24,7 +28,7 @@ class Seeder {
 
   world() { if (app.drift) this.#take(app.drift); }
 
-  send(how: Drift = { edges: $state.snapshot(this.edges), amount: { [this.unit]: this.amount }, mix: $state.snapshot(this.mix) }) {
+  send(how: Drift = { native: this.native ? "today" : "", edges: $state.snapshot(this.edges), amount: { [this.unit]: this.amount }, mix: $state.snapshot(this.mix) }) {
     if (!sum(Object.values(how.mix))) return;
     app.serial(async () => {
       const r = await app.send<{ notes: Note[] }>("drift", { how });
@@ -42,12 +46,12 @@ class Seeder {
   slide(v: number) { this.amounts[this.unit] = this.unit === "cover" ? v : v && +(0.01 * 10 ** (v / 25)).toPrecision(2); }
 
   setMix(f: (t: string, i: number) => number) {
-    this.#take({ edges: this.edges, amount: { [this.unit]: this.amount }, mix: Object.fromEntries(app.W!.detail.labels.map((t, i) => [t, f(t, i)])) });
+    this.#take({ native: this.native ? "today" : "", edges: this.edges, amount: { [this.unit]: this.amount }, mix: Object.fromEntries(app.W!.detail.labels.map((t, i) => [t, f(t, i)])) });
     this.send();
   }
 
   usual() {
-    const T = app.W!.detail.labels, d: Drift = { edges: [], amount: { seeds: +(0.02 * T.length).toFixed(6) }, mix: Object.fromEntries(T.map((t) => [t, 1])) };
+    const d = app.W!.usual_drift!;
     this.#take(d);
     this.send(d);
   }

@@ -55,6 +55,8 @@ cell inside `area` and asks every part's `within(where)` which cells to keep; a 
 something else happens, and leave no trace in the log. A world's `start` setting is a list of them, done before month 0 and not logged, so a scientific run may
 have a starting forest although it refuses painting.
 
+`native: "today"` in a Drift lets in only species native to each place today (`models/native.py`); it is the usual in Britain and cannot be set on the island.
+
 **Drift** (`Drift(time, how)`) sets the seed that comes from outside the map, for the one part with `drifts = True`, from its next whole step. It is free and logged with
 the experiments; a world's `drift` setting is the same thing from month 0. With no `edges` the amount is seeds per m² a year, the same everywhere. With edges it is the
 crown cover of a wood beyond them, whose seed comes in by weald's dispersal curve and seed numbers. weald only takes one number for all species, so `models/drift.py` adds

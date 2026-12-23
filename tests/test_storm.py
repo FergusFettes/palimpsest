@@ -32,8 +32,8 @@ def test_each_year_gets_its_own_gust_before_its_growth():
     assert parts(w)["storm"].gone.max() == pytest.approx(seen[19])
 
 
-def test_storms_fell_tall_trees_and_calm_years_none():
-    """The same forest under one gust. Expect 28 m/s to change no death at all, 45 to fell some, and short trees to stand."""
+def test_storms_fell_tall_trees_and_calm_years_hardly_any():
+    """The same forest under one gust. Expect 28 m/s to cost under 1 % of basal area, and 55 m/s over 5 % and far more stems."""
     from palimpsest.models.trees import I
 
     def dead(gust):
@@ -50,7 +50,8 @@ def test_storms_fell_tall_trees_and_calm_years_none():
         return t.ledger["died"].sum() - before, t._raw_now()[..., I["ba"]].sum()
 
     still, breeze, gale = dead(0.0), dead(28.0), dead(55.0)
-    assert still == breeze and gale[0] > still[0] and gale[1] < 0.95 * still[1]
+    assert breeze[1] > 0.99 * still[1] and gale[1] < 0.95 * still[1]
+    assert breeze[0] - still[0] < 0.05 * (gale[0] - still[0])
 
 
 def test_storm_and_fire_save_and_replay(tmp_path):

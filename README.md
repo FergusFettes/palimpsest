@@ -28,7 +28,9 @@ to live, and planting stops at 10,000 stems a hectare. What is painted at year 0
 watered by rain alone: rivers and groundwater do not reach roots yet, so alder fails on most lowland rivers.
 
 **Seed from outside.** *Seed* sets which species blow in from beyond the map, how much, and from where: the same everywhere, or from a wood along any of the four
-edges. The usual is 0.02 seeds per m² a year of each species everywhere, which is assumed. There is no wind yet, so an edge is only a place, not a direction.
+edges. The usual is 0.02 seeds per m² a year, which is assumed, of each species native to the place.
+Beech comes in only in south-east England and south-east Wales, lime and yew in England and Wales, pine in the Highlands, all others everywhere (Plant
+Atlas 2020; yew in Scotland is disputed; by broad region, soft over 25 km each way). Ranges are today's: pine once grew further south. Untick *Only species native here today* for every species. Planting is not limited. There is no wind yet, so an edge is only a place, not a direction.
 
 **Map.** Layers for forest, water, climate and ground, each with its unit and whether it is measured, derived, assumed or
 invented. Climate layers show the year or one month. Missing geology is hatched, although the trees get a neutral value there. Click a
@@ -38,7 +40,7 @@ Rivers, names and the land outside the square are pictures: the model never read
 files in `wold/data/raw/`, and are left out if those are absent.
 
 **Storms.** Off unless chosen when a world is made (`--disturbance storm`, or `storm+fire`); they then replace weald's random reset. wold gives each year's strongest gust,
-one draw for the whole map, scaled by the ground's usual wind. weald fells single tall stems by it; it cannot yet blow a patch flat, and that favours trees that grow in shade.
+one draw for the whole map, scaled by the ground's usual wind. weald fells stems by the load on the crown, less what taller neighbours shelter, against the roots' hold (after ForestGALES). Edges of a wood get no extra wind yet, and which species fall first is not to be trusted.
 `--storm-adapt` says how far trees are used to the wind of their place: 0 unless set. wold's gusts are 14 to 47 % too strong on hills, so storm
 results on hills mean nothing until that is mended.
 
@@ -47,7 +49,8 @@ of fires is started each year (1 per 100 km², assumed; a slider changes it). Mo
 burned ground for that year, with layers for this year's fire and years since. *Light* starts one by hand in weather you choose, as an experiment. `tools/fire_record.py`
 compares it with Britain's fire records: sizes are about right on open ground, the season is too flat.
 
-**Precision.** 64-bit by default. 32-bit is up to 1.9 times faster and for viewing only: it is written in the run's settings
+**Precision.** The page starts worlds in 32-bit, for trying things; `record` and code use 64-bit, for runs to keep. 32-bit is up to 1.9 times faster and gives nearly the same forest: on one
+Humber square over 600 years shares moved by 0.003 points, where another seed moves them by 2.4. It is written in the run's settings
 and a scientific run refuses it.
 
 **Tabs.** A saved run can be played back or carried on. Each tab starts its own world. To share one, open its link or join it from the list. The server keeps the
@@ -68,6 +71,7 @@ up to a hectare with straight sides. The page blends dots across cell edges; *Sh
 | `models/` | the only code that knows weald and wold |
 | `models/storm.py` | the year's strongest gust from wold; weald says which trees it fells |
 | `models/fire.py` | where fire starts and spreads, and how hard it burns; weald says which trees it kills |
+| `models/native.py` | where each species is native in Britain, with sources; needs numpy only |
 | `models/layers.py`, `models/scenery.py` | map layers and their status; rivers, names and backdrop |
 | `models/cuts.py`, `models/places.py` | ground cut on demand; finding a place by name |
 | `session.py`, `server.py` | packets, local server |

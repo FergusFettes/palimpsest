@@ -12,8 +12,9 @@ from ..commands import Refused
 USUAL = 0.02  # seeds per m² a year of every species, everywhere; assumed
 
 
-def usual(taxa) -> dict:
-    return {"edges": [], "amount": {"seeds": round(USUAL * len(taxa), 6)}, "mix": dict.fromkeys(taxa, 1.0)}
+def usual(taxa, native: str = "") -> dict:
+    """native: "today" for only what is native there today, as `native.py` has it; "" for every species. Off where a world is nowhere in Britain."""
+    return {"native": native, "edges": [], "amount": {"seeds": round(USUAL * len(taxa), 6)}, "mix": dict.fromkeys(taxa, 1.0)}
 
 
 def beyond(n: int, cell: float, u: np.ndarray) -> np.ndarray:
@@ -24,8 +25,12 @@ def beyond(n: int, cell: float, u: np.ndarray) -> np.ndarray:
     return np.diff(0.5 * (d - np.sqrt(u**2 + d**2)), axis=0) / cell
 
 
-def arriving(grid, taxa, disp, seed_m2, how) -> np.ndarray:
-    """Seeds per m² a year, (ny, nx, species)."""
+def arriving(grid, taxa, disp, seed_m2, how, native=None) -> np.ndarray:
+    """Seeds per m² a year, (ny, nx, species). native: how native each species is in each cell, 0 to 1."""
+    if how.get("native"):
+        if native is None:
+            raise Refused("this world is nowhere in Britain, so no species is native to it")
+        return arriving(grid, taxa, disp, seed_m2, how | {"native": ""}) * native
     if bad := set(how["mix"]) - set(taxa):
         raise Refused(f"no species called {', '.join(sorted(bad))}")
     out = np.zeros((*grid.shape, len(taxa)))

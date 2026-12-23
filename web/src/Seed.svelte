@@ -22,17 +22,18 @@
     <div class="ph"><b id="sdhow">{edges ? "How dense the wood beyond is" : "How much falls, a year"}</b></div>
     <div class="sl"><input type="range" id="sdr" min="0" max="100" step="1" aria-labelledby="sdhow" value={s.slider} oninput={(e) => s.slide(+e.currentTarget.value)} onchange={() => s.send()}><output id="sdo">{amount}</output></div>
     <small id="sdtext">{edges ? `As if a wood of this mix stood along the ${s.edges.join(" and ")} edge${s.edges.length > 1 ? "s" : ""}. Each species sheds and spreads its own way: birch in clouds, oak in handfuls. Most lands within a few hundred metres.` : "The same on every hectare, wherever the trees are. The mix is counted in seeds."}</small>
+    {#if app.W!.native}<label id="sdnative" class="ck" title="Native range today, from the Plant Atlas 2020, by broad region"><input type="checkbox" checked={s.native} onchange={(e) => { s.native = e.currentTarget.checked; s.send(); }}>Only species native here today</label>{/if}
     <div class="ph"><b>Mix</b><button class="b sm" id="sdsame" onclick={() => s.setMix(() => 1)}>All alike</button><button class="b sm" id="sdmap" title="Use the shares of the trees now on the map" onclick={asMap}>As on the map</button><button class="b sm" id="sdnone" onclick={() => (s.mix = {})}>None</button></div>
-    <MixBar parts={labels.map((t) => [t, s.mix[t] || 0])} />
+    <MixBar parts={labels.map((t) => [t, (s.mix[t] || 0) * s.let(t)])} />
     <div class="find"><input class="txt" id="sdq" type="search" autocomplete="off" spellcheck="false" aria-label="Search species" placeholder="Search {labels.length} species" bind:value={text}>
       <div id="sdlist">
         {#each hits as t (t)}
           {const v = $derived(s.mix[t] || 0)}
-          <label data-t={t} class={{ off: !v }} title={app.W!.names?.[t]?.[0]}><i style:background={colour(t)}></i>{cap(t)}<input type="range" min="0" max="100" step="1" aria-label="Share of {t}" value={v} oninput={(e) => (s.mix[t] = +e.currentTarget.value)} onchange={() => s.send()}><output>{share(v)}</output></label>
+          <label data-t={t} class={{ off: !v || !s.let(t) }} title={(app.W!.names?.[t]?.[0] ?? "") + (s.let(t) ? "" : ", not native here")}><i style:background={colour(t)}></i>{cap(t)}<input type="range" min="0" max="100" step="1" aria-label="Share of {t}" value={v} oninput={(e) => (s.mix[t] = +e.currentTarget.value)} onchange={() => s.send()}><output>{s.let(t) ? share(v * s.let(t)) : "away"}</output></label>
         {:else}<p>No species by that name.</p>{/each}
       </div>
     </div>
-    <small id="sdnote">{s.total ? "" : "Give at least one species a share. Until then nothing changes."}</small>
+    <small id="sdnote">{s.total ? "" : "Give at least one species that can come in a share."}</small>
   </div>
   <footer><button class="b sm" id="sdreset" onclick={() => s.usual()}>Back to the usual seed</button></footer>
 </section>
