@@ -36,7 +36,7 @@ class Blower {
 
   blow() {
     const gust = this.gust, world = app.W;
-    app.serial(async () => {
+    app.during("The storm is blowing", async () => {
       const r = await app.send<{ did: Toll }>("blow", { how: { gust } });
       if (!r) return;
       this.last = { world, gust, year: r.year, did: r.did };

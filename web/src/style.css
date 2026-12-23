@@ -76,6 +76,7 @@ td{padding:0 8px 0 0;height:23px}td.n{text-align:right;font-size:14px}td:first-c
 select,.txt{background:#fff;border:1px solid #9aa3a3;border-radius:2px;padding:4px 7px}
 #tape{padding:10px 12px;display:flex;gap:12px;align-items:center}#tape input{flex:1}
 #say{left:50%;top:var(--gap);transform:translateX(-50%);max-width:min(440px,calc(100vw - 860px));min-width:240px;padding:9px 14px;border-left:4px solid var(--hot)}
+#doing{left:50%;top:calc(var(--gap) + 48px);transform:translateX(-50%);display:flex;gap:10px;align-items:center;padding:9px 14px;font-weight:600;pointer-events:none}#doing i{width:16px;height:16px;border:2.5px solid #1c273330;border-top-color:var(--hot);border-radius:50%;animation:turn .8s linear infinite}@keyframes turn{to{transform:rotate(360deg)}}
 #tip{pointer-events:none;z-index:1;padding:5px 9px;font-size:12.5px;white-space:nowrap;box-shadow:0 2px 8px #1c273340}#tip b{font-weight:700}
 #scale{right:var(--gap);bottom:var(--gap);display:flex;gap:12px;align-items:end;padding:5px 10px}#scale i{display:block;height:5px;border:solid var(--ink);border-width:0 1.5px 1.5px}
 .pop{right:var(--gap);top:68px;width:300px;padding:12px;z-index:5}.pop label{display:flex;justify-content:space-between;margin-top:10px}.pop input{width:100%}.pop p{margin:4px 0 0;color:var(--mute);font-size:12px}

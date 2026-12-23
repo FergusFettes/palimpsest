@@ -75,6 +75,9 @@ class Hub:
         if what == "packet":
             b = s.packet(int(q["i"]))
             return (b, "bin") if b is not None else js({"end": True})
+        if what == "hurry":
+            s.hurry = True  # without the lock, which the packet holds
+            return js({"ok": True})
         if what == "save":
             return js(s.save(self.root, str(q.get("name", ""))))
         if what == "keep-start":

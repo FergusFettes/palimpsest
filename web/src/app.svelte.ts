@@ -32,6 +32,7 @@ class App {
   playing = $state(false);
   speed = $state(15);
   rate = $state(0);
+  doing = $state(""); // what the page waits for, said in a corner
   message = $state("");
   waiting = $state.raw<{ title: string; text: string } | null>({ title: "Opening the world", text: "" });
 
@@ -65,6 +66,8 @@ class App {
   #queue: Frame[] = [];
   #ended = false;
   #busy = false;
+  #waits = 0;
+  #dry = 0; // since when play has had no year to show
   #since = 0;
   #flow = 0; // years a second that really reach this page
   #last = 0;
@@ -205,6 +208,8 @@ class App {
 
   setPlay(on: boolean) {
     this.playing = on;
+    if (!on && !this.#waits) this.doing = "";
+    this.#dry = performance.now();
     if (this.map) this.map.moving = on;
     if (on) return this.#pump();
     this.map.fade = { uCover: 1, uTree: 1 };
@@ -249,11 +254,21 @@ class App {
         this.#pump();
       }
       map.fade.uCover = this.part;
+      if (this.part < 1 || this.#queue.length || this.#ended) this.#dry = now;
+      if (!this.#waits) { const text = now - this.#dry > 600 ? "Working out the next years" : ""; if (this.doing !== text) this.doing = text; }
       if (forest || herder.herd?.all) map.draw();
       if (this.#ended && !this.#queue.length && this.part >= 1) { this.setPlay(false); this.say("End of the recorded run."); }
     }
     requestAnimationFrame(this.tick);
   };
+
+  /** Run `f` in its turn, and say what is going on while it takes long. The model stops at the end of its year for it. */
+  during(text: string, f: () => Promise<unknown>) {
+    this.#waits++;
+    const slow = setTimeout(() => (this.doing = text), 200);
+    if (this.#busy) ask(this.at("hurry")).catch(() => {});
+    return this.serial(async () => { try { await f(); } finally { clearTimeout(slow); this.#waits--; if (!this.#waits) this.doing = ""; } });
+  }
 
   // ---- acting ----------------------------------------------------------------------------------------------
 

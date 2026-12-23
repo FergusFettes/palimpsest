@@ -70,6 +70,7 @@
 {/if}
 <Time about={() => (about = true)} save={() => (saving = true)} />
 {#if app.message}<div id="say" class="p" role="status">{app.message}</div>{/if}
+{#if app.doing}<div id="doing" class="p" role="status"><i></i>{app.doing}…</div>{/if}
 {#if app.waiting}<div id="wait"><div><b>{app.waiting.title}</b><br><small>{app.waiting.text}</small><i></i></div></div>{/if}
 
 <Worlds />

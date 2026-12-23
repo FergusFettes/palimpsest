@@ -21,7 +21,7 @@ import numpy as np
 
 from .actors import POLICIES, view_of
 from .commands import Account, Blow, Command, Drift, Experiment, Paint, Refused, judge
-from .parts import Board, Fields, Grid, Process, painted
+from .parts import YEAR, Board, Fields, Grid, Process, painted
 
 
 class World:
@@ -95,7 +95,8 @@ class World:
         times += [c.time for c in self.waiting]
         return min(times, default=self.t + 1)
 
-    def advance(self, until: int) -> None:
+    def advance(self, until: int, stop=None) -> None:
+        """stop: asked at the end of each year; when it says so the world stands still there, every part up to date."""
         if until < self.t:
             raise ValueError(f"the world is already at month {self.t}")
         while (t := self._next()) <= until:
@@ -111,6 +112,8 @@ class World:
             self.waiting = [c for c in self.waiting if c.time > t]
             for c in due:
                 self._carry_out(c)
+            if stop and t < until and t % YEAR == 0 and stop():
+                return self._catch_up()
         self.t = until
 
     # ---- actors, commands, experiments -----------------------------------------------------------
