@@ -18,6 +18,7 @@ class Herder {
   many = $state(500);
   herd = $derived(app.E?.h.deer ?? null);
   #from: Frame | null = null;
+  #slow = true; // settled once a year: changed half way through one, every deer would jump
   #last: Shot = new Map();
   #shots: Shot[] = [];
   #walk = new Map<number, Walk>();
@@ -35,6 +36,7 @@ class Herder {
     this.#last = this.#shots.at(-1) ?? new Map();
     if (!this.#from || f.t < this.#from.t) this.#last = new Map();
     this.#from = f;
+    this.#slow = app.pace < SLOW || !app.playing;
     this.#shots = (f.deer ?? []).map(Herder.read);
     this.#walk.clear();
   }
@@ -61,7 +63,7 @@ class Herder {
   marks(x: CanvasRenderingContext2D, part: number) {
     const n = this.#shots.length;
     if (!n || !app.W) return;
-    const slow = app.pace < SLOW || !app.playing, at = part * n, k = Math.min(n - 1, Math.floor(at));
+    const slow = this.#slow, at = part * n, k = Math.min(n - 1, Math.floor(at));
     const w = slow ? this.#between(k - 1, k) : this.#between(-1, n - 1), t = slow ? Math.min(1, at - k) : part, e = t * t * (3 - 2 * t);
     const map = app.map, s = map.cam.s, size = Math.max(7, Math.min(44, 6 + 60 * s)), W = map.el.clientWidth, H = map.el.clientHeight;
     for (let i = 0; i < w.n; i++) {

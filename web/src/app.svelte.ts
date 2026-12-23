@@ -163,7 +163,7 @@ class App {
     const h = r.h, n = h.times.length;
     if (!h.why) {
       const now = performance.now(), v = (n * 1000) / Math.max(1, now - this.#since);
-      this.#flow = this.#flow ? 0.7 * this.#flow + 0.3 * v : v;
+      this.#flow = v < this.#flow || !this.#flow ? v : 0.7 * this.#flow + 0.3 * v; // slow down at once, or the years run out and the picture stops
     }
     if (h.why !== "paint" && h.why !== "undo") painter.undo = 0;
     const frames = h.times.map((t) => ({ t }) as Frame);
