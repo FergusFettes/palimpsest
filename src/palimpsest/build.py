@@ -22,8 +22,8 @@ WATER = ("bucket", "engine")  # weald's monthly bucket on the average year, or w
 CELLS = (100, 250, 1000)  # metres, for a place anyone picks
 MOST_CELLS, LEAST_SIDE = 40_000, 10
 SIZES["place"] = {c: f"{c} m cells" for c in CELLS}
-DEFAULTS = {"world": "island", "size": 64, "square": "", "box": [], "name": "", "start": [], "model": "light", "precision": "float64", "seed": 1, "scientific": False, "exchange_years": 5, "climate": {}, "drift": {}, "water": "", "weather": "", "streams": "", "deer": None}
-OLD = {"water": "bucket", "weather": "average", "streams": "river", "deer": -1}  # what a run saved without a word on them was made with
+DEFAULTS = {"world": "island", "size": 64, "square": "", "box": [], "name": "", "start": [], "model": "light", "precision": "float64", "seed": 1, "scientific": False, "exchange_years": 5, "climate": {}, "drift": {}, "water": "", "weather": "", "streams": "", "ground": "", "deer": None}
+OLD = {"water": "bucket", "weather": "average", "streams": "river", "ground": "dry", "deer": -1}  # what a run saved without a word on them was made with
 
 
 def _git(*args) -> str | None:
@@ -73,6 +73,9 @@ def settle(given: dict) -> dict:
         raise ValueError("only britain has grid squares")
     s["water"] = s["water"] or ("bucket" if s["world"] == "island" else "engine")
     s["weather"] = s["weather"] or ("recorded" if s["water"] == "engine" else "average")
+    s["ground"] = s["ground"] or ("wet" if s["water"] == "engine" else "dry")
+    if s["ground"] not in ("wet", "dry") or (s["ground"] == "wet" and s["water"] != "engine"):
+        raise ValueError("ground must be wet or dry, and only wold's engine knows wet ground")
     if s["water"] not in WATER or s["weather"] not in ("average", "recorded"):
         raise ValueError("water must be bucket or engine, and weather average or recorded")
     if s["water"] == "bucket" and s["weather"] != "average":
@@ -141,14 +144,16 @@ def build(given: dict | None = None) -> World:
         if k not in knobs or not knobs[k]["min"] <= float(v) <= knobs[k]["max"]:
             raise ValueError(f"climate {k}={v} is not allowed here")
         ground.turn(k, float(v))
+    if s["world"] != "island":
+        ground.flood(s["ground"] == "wet")
     native = None if s["world"] == "island" else lambda taxa: share(*ground.national(), taxa)
     water = None
     if s["water"] == "engine":
         from .models.engine import Water
 
-        water = Water(ground.root, ground.box, ground.grid.land, ground.publish()["site_fraction"], ground.classes, s["seed"], s["weather"], s["streams"])
+        water = Water(ground.root, ground.box, ground.grid.land, ground.publish()["site_fraction"], ground.classes, s["seed"], s["weather"], s["streams"], s["ground"] == "wet")
         s["streams"] = water.streams
-    trees = Trees(ground.classes, s["model"], int(s["exchange_years"]), s["precision"], s["drift"], native, water)
+    trees = Trees(ground.classes, s["model"], int(s["exchange_years"]), s["precision"], s["drift"], native, water, wet=s["ground"] == "wet")
     parts = [ground, trees]
     from .models.deer import Deer
 

@@ -88,12 +88,28 @@ def test_streams_lend_no_more_than_they_carry():
 
 
 @have
+def test_wet_ground_is_the_usual_and_the_dry_kept_by_name():
+    """SE82 is three quarters floodplain. Expect its water nearer the surface with the wet rules, for years on end, and the wet limits only then."""
+    w = {k: build(SQUARE | dict(ground=k)) for k in ("", "dry")}
+    for x in w.values():
+        x.advance(10 * YEAR)
+    a, b = (trees(x) for x in w.values())
+    i = [c.name for c in a.classes].index("floodplain")
+    L = a.water.land
+    assert (w[""].settings["ground"], OLD["ground"]) == ("wet", "dry") and (a.classes[i].flood_days, b.classes[i].flood_days) == (2.2, 10.0)
+    assert a.water.usual["wetness"][L][:, i].mean() > 2 * b.water.usual["wetness"][L][:, i].mean() and "depth" not in b.water.usual
+    assert (a.runner.cfg.wet_rule, b.runner.cfg.wet_rule) == ("limits", "weald")
+    with pytest.raises(ValueError, match="wet ground"):
+        build(dict(world="britain", size=10, water="bucket", ground="wet"))
+
+
+@have
 def test_a_run_saved_before_the_engine_keeps_its_bucket(tmp_path):
     w = build(SQUARE | dict(water="bucket", weather="average"))
     w.advance(10 * YEAR)
     w.save(tmp_path / "s")
     f = tmp_path / "s/run.json"
     meta = json.loads(f.read_text())
-    del meta["settings"]["water"], meta["settings"]["weather"], meta["settings"]["streams"]
+    del meta["settings"]["water"], meta["settings"]["weather"], meta["settings"]["streams"], meta["settings"]["ground"]
     f.write_text(json.dumps(meta))
     assert trees(load(tmp_path / "s")).water is None and replay(tmp_path / "s")[1]

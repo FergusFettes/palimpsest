@@ -73,11 +73,11 @@ class Trees(Process):
     drifts = True
     blows = True
 
-    def __init__(self, classes, model="light", exchange_years=5, precision="float64", seed=None, native=None, water=None):
+    def __init__(self, classes, model="light", exchange_years=5, precision="float64", seed=None, native=None, water=None, wet=False):
         """native: a function from species names to how native each is in each cell, or None for a world that is nowhere."""
         self.exchange = exchange_years * YEAR
         self.precision = precision
-        self.classes, self.cfg, self.outside = classes, MODELS[model], seed or None
+        self.classes, self.cfg, self.outside = classes, MODELS[model] | {"wet_rule": "limits" if wet else "weald"}, seed or None
         self.native, self.water = native, water
         self.filming, self._film = False, []
 
