@@ -12,8 +12,10 @@ export type Head = {
   detail: { labels: string[]; colours: string[]; per: number };
   layers: { key: string; type: string; label: string; unit: string; per: number; max: number; group?: string; ramp?: string; text?: string }[];
   tools: Tool[]; choices?: { plant?: string[] }; knobs: Knob[]; notes: Note[]; habitats?: Habitat[]; names?: Record<string, string[]>;
-  work_max?: number; can_paint?: boolean; can_drift?: boolean; can_blow?: boolean; drift?: Drift; usual_drift?: Drift; native?: Record<string, number> | null; painted?: number;
+  work_max?: number; can_paint?: boolean; can_drift?: boolean; can_blow?: boolean; can_deer?: boolean; drift?: Drift; usual_drift?: Drift; native?: Record<string, number> | null; painted?: number;
 };
+/** The deer at the end of a packet, and how many each season shows. */
+export type Herd = { all: number; most: number; hinds: number; stags: number; calves: number; births: number; deaths: number; shots: number[][] };
 export type World = Head & { c: number; land: Uint8Array; elev: Uint16Array; rgb: number[][] };
 
 export type Layer = {
@@ -25,9 +27,9 @@ export type Layer = {
 export type Ground = { layers: Layer[]; elev: Float32Array };
 
 export type Actor = { name: string; policy: string | null; free: boolean; work: number; place: [number, number] };
-export type PacketHead = { why?: string; times: number[]; layers: string[]; ms?: number; mean: number[]; stats: string[]; actors: Actor[] };
+export type PacketHead = { why?: string; times: number[]; layers: string[]; ms?: number; mean: number[]; stats: string[]; actors: Actor[]; deer?: Herd };
 /** One year as drawn: a byte a cell for each picture. */
-export type Frame = { t: number; cover: Uint8Array; height: Uint8Array; taxon: Uint8Array; end?: End };
+export type Frame = { t: number; cover: Uint8Array; height: Uint8Array; taxon: Uint8Array; end?: End; deer?: Uint16Array[] };
 /** The last year of a packet, which also says what every species has. */
 export type End = { h: PacketHead; frame: Frame; total: Uint8Array; share: Uint8Array; drawn?: boolean };
 

@@ -26,6 +26,13 @@ square's own average year; *Info* says how far off that record is. A stream lend
 month; all streams have their dry months together, and what one square kilometre takes is not missed by the next. Low ground is likely too dry. `--streams river` lends without limit. `--water bucket`
 gives weald's older monthly bucket on the average year, which the island and runs saved before 23 December 2026 keep. The engine costs about 45 % more time a year.
 
+**Deer.** The Deer tool lets go red deer from [wights](../wights), each with its own sex, age, weight, fat and calf, stepped by the month. The map shows where every one stands each season at one
+year a second, and each year when faster. The forest shades their food and shelters them; they do not eat the trees, because wights does not trust its browsing yet. Their food is wights' stand-in laid on our
+habitats, so how many the land carries is not a finding: numbers boom and crash. Lochs and sea put them off as fjords did collared Norwegian deer. Cells up to 500 m and places up to 400 km². A thousand
+deer cost about half a second a year. `deer: 500` in a world's settings starts with some.
+
+**Rivers** are the Ordnance Survey's lines at the width wold gives their mean flow; point at one for its name, width and flow. Where wold's flow is far too small for the river, as on the lower Trent, none is shown.
+
 **Painting trees.** *Paint* sets down a mix of species, each with a share and a range of ages, by crown cover or by trees per hectare, with a brush, inside an
 outline or over the whole area. It can replace what grows there, fill the gaps or only clear, and keep to a range of height, slope or habitat. It is free and
 no actor can do it. weald has no ages: each age becomes the size that species reaches on that ground in full light. A species is left out where it grows too slowly
