@@ -33,9 +33,9 @@ export function values(l: Layer): Float32Array {
 
 /** Lowest and highest value of the colours, so that every month is drawn on one scale. */
 export function range(l: Layer): [number, number] {
-  if (l.live === "blown") { // fitted, so a mild storm shows
+  if (l.live === "blown" || l.live === "fallen") { // fitted, so a mild storm shows
     const most = values(l).reduce((m, v) => (v > m ? v : m), 0);
-    return [0, [2, 5, 10, 20, 50].find((v) => v >= most) ?? 100];
+    return [0, [2, 5, 10, 20, 50, 100, 200].find((v) => v >= most) ?? l.max!];
   }
   if (l.live) return [0, l.live === "basal" && app.solo !== null ? Math.max(5, l.max! / 2) : l.max!];
   const k = l.months && app.month >= 0 ? "month" : "year", spans = (l.spans ??= {});

@@ -32,6 +32,7 @@ MODELS = {"light": dict(n_bins=20), "full": dict(n_bins=40), "height": dict(n_bi
 PLANTED_PER_HA = 2500.0
 MOST_STEMS_HA = 10_000.0  # young trees have small crowns: without a limit, 80% cover of seedlings is a million stems
 NEEDLES = ("pine", "juniper", "yew")
+FALLEN_PER = 2.0  # stems per ha a century to one step of the map of storm-felled trees
 AGES = 8  # ages drawn from a range
 LONGEST = 800  # years a growth curve runs
 I = {k: i for i, k in enumerate(RAW)}
@@ -99,6 +100,7 @@ class Trees(Process):
         # stems since year 0, by taxon: standing = recruited + planted - died - felled
         self.ledger = {k: np.zeros(len(self.taxa)) for k in ("recruited", "died", "planted", "felled", *(["burned"] if self.burns else []))}
         self.blown = np.zeros(self.grid.shape)  # share of basal area felled by the last storm sent by hand
+        self.fallen, self.years = np.zeros(self.grid.shape), 0  # stems felled by the yearly storms, over how many years
         self._look = jax.jit(self._observe)
         self.seen = self._see()
 
@@ -125,6 +127,8 @@ class Trees(Process):
             for k, col in (("recruited", "recruits"), ("died", "deaths")):
                 self.ledger[k] += raw[..., I[col]].sum((0, 1, 2, 3), dtype=float)
             for i in range(n):
+                self.fallen = self.fallen + raw[i][..., I["felled"]].sum((2, 3), dtype=float)
+                self.years += 1
                 if self.filming or y + i + 1 == end:
                     self.seen = self._reduce(raw[i], area[i])
                 if self.filming:
@@ -161,21 +165,17 @@ class Trees(Process):
     BANDS = (0, 5, 10, 15, 20, 25, 30)  # heights in m that a storm's toll is counted by; the last is open
 
     def blow(self, how):
-        """One storm sent by hand, now, by weald's rule, with shelter from the cells around. TEMPORARY: weald has no public call
-        for a storm between years, as it has for a fire."""
+        """One storm sent by hand, now, by weald's rule, with shelter from the cells around."""
         m, before = self.runner.model, self._raw_now()[..., I["ba"]].sum((2, 3))
         draw = np.random.SeedSequence([self.seed, 0x5708, self.acts]).generate_state(1)[0]
         with jax.enable_x64(self.precision == "float64"):
             p = m.live(self.runner.params)
             h, n, _, _ = m._elements(self.trees, p)
-            gust = jnp.full(self.grid.shape, how["gust"], h.dtype)
-            new, _ = m._blow(self.trees, gust, None, p, self.runner.gcell, jnp.uint32(draw), jnp.uint32(0), None, {"h_nb": m.neighbour_canopy(self.trees, p)})
-            left, self.trees = new["n"], new
-            gone = m._per_taxon(self.trees, n - left)
-        h, n, left = (np.asarray(v, float) for v in (h, n, left))
+        self.trees, gone = self.runner.blow(self.trees, how["gust"], seed=draw)
+        h, n, left = (np.asarray(v, float) for v in (h, n, self.trees["n"]))
         after = self._raw_now()[..., I["ba"]].sum((2, 3))
         self.blown = np.where(before > 0, 1 - after / np.maximum(before, 1e-12), 0.0).clip(0, 1)
-        self.ledger["died"] += np.asarray(gone, float).sum((0, 1, 2))
+        self.ledger["died"] += gone.sum((0, 1, 2), dtype=float)
         self.acts += 1
         self.seen = self._see()
         band = np.searchsorted(self.BANDS, h, side="right") - 1
@@ -187,7 +187,7 @@ class Trees(Process):
         m = self.runner.model
         area = state["frac"] * m.cell_area
         none = jnp.zeros((*area.shape, m.T))
-        return m.observe(state, self.runner.params, none, none, area)
+        return m.observe(state, self.runner.params, none, {"deaths": none}, area)
 
     def _see(self):
         """The trees as they stand, from the state alone, so a loaded world answers a command as the first one did."""
@@ -381,7 +381,8 @@ class Trees(Process):
 
     def state(self):
         return ({k: np.asarray(v) for k, v in self.trees.items()} | {f"ledger/{k}": v for k, v in self.ledger.items()}
-                | {"acts": np.int64(self.acts)} | self._outside() | ({"storm/blown": self.blown} if self.blown.any() else {}))
+                | {"acts": np.int64(self.acts)} | self._outside() | ({"storm/blown": self.blown} if self.blown.any() else {})
+                | ({"storm/fallen": self.fallen, "storm/years": np.int64(self.years)} if self.windy else {}))
 
     def _outside(self):
         """The seed from outside as arrays. Nothing when it is the usual, so older saves still match."""
@@ -398,6 +399,7 @@ class Trees(Process):
             raise ValueError(f"this run was saved under other growth rules of weald's and cannot go on; it can still be watched (it lacks {', '.join(sorted(missing))})")
         self.trees = {k: jnp.asarray(v) for k, v in state.items() if k != "acts" and not k.startswith(("ledger/", "drift/", "storm/"))}
         self.blown = np.array(state.get("storm/blown", self.blown))
+        self.fallen, self.years = np.array(state.get("storm/fallen", self.fallen)), int(state.get("storm/years", 0))
         if "drift/mix" in state:
             edges = [e for e, on in zip(EDGES, state["drift/edges"], strict=True) if on]
             self.drift({"native": "today" if state.get("drift/native", False) else "", "edges": edges, "amount": {"cover" if edges else "seeds": float(state["drift/amount"])}, "mix": dict(zip(self.taxa, state["drift/mix"].tolist(), strict=True))})
@@ -436,6 +438,7 @@ class Trees(Process):
                 dict(key="height", label="Height", type="ramp", max=40, unit="m", per=0.2, colours=ramp),
                 dict(key="cover", label="Cover", type="ramp", max=100, unit="%", per=100 / 255, colours=ramp),
                 dict(key="blown", group="Storms", label="Felled by your last storm", type="ramp", ramp="dry", status="modelled", unit="%", per=100 / 255, max=100, text="Share of each cell's basal area felled by the last storm sent by hand. An experiment: weald's storm rule is new, and which species fall first is not to be trusted."),
+                *([dict(key="fallen", group="Storms", label="Felled by yearly storms", type="ramp", ramp="dry", status="modelled", unit="stems/ha a century", per=FALLEN_PER, max=255 * FALLEN_PER, text="Trees felled by the yearly storms, per hectare in a century, averaged over the run so far. An experiment: weald's storm rule is new, and wold's hill winds are untried in Britain.")] if self.windy else []),
             ],
             "detail": dict(label="Basal area", unit="m²/ha", labels=self.taxa, colours=cols, per=0.5),
             "choices": {"plant": self.taxa},
@@ -452,7 +455,8 @@ class Trees(Process):
         s, land = self.seen, self.grid.land
         lead = np.where((s["ba"].sum(-1) > 0.5) & land, s["ba"].argmax(-1), 255)
         return dict(taxon=lead.astype("u1"), height=np.clip(np.round(s["height"] * 5), 0, 255).astype("u1"),
-                    cover=np.round(255 * s["cover"]).astype("u1"), blown=np.ceil(255 * self.blown).astype("u1"))
+                    cover=np.round(255 * s["cover"]).astype("u1"), blown=np.ceil(255 * self.blown).astype("u1"),
+                    **({"fallen": np.clip(np.round(self.fallen * 100 / max(self.years, 1) / self.grid.cell_ha / FALLEN_PER), 0, 255).astype("u1")} if self.windy else {}))
 
     def film(self) -> list:
         out, self._film = self._film, []

@@ -100,3 +100,16 @@ def test_hills_catch_the_wind():
     names = [c.name for c in t.classes]
     gust = {n: np.average(s.fifty[..., i], weights=share[..., i]) for i, n in enumerate(names) if share[..., i].any()}
     assert gust["upper_slope"] > 1.05 * gust["valley_floor"] and s.fifty.min() > 0.97 * gust["valley_floor"]
+
+
+def test_yearly_storms_leave_a_map_of_what_they_felled(tmp_path):
+    """Expect some trees felled, no more than died in all, none in a world without storms, and the same map after a save."""
+    w = build(ISLAND)
+    w.advance(120 * YEAR)
+    t = parts(w)["trees"]
+    assert 0 < t.fallen.sum() < t.ledger["died"].sum() and t.pixels()["fallen"].max() > 0
+    w.save(tmp_path / "run")
+    again = parts(load(tmp_path / "run"))["trees"]
+    assert np.array_equal(again.fallen, t.fallen) and again.years == t.years == 120
+    calm = parts(build(ISLAND | {"disturbance": "none"}))["trees"]
+    assert "fallen" not in calm.pixels()
