@@ -68,5 +68,5 @@ def test_growth_shown_for_planting_does_not_move_the_water():
 def test_a_cell_that_is_all_lake_is_left_out():
     """Glen Affric has lochs wider than a cell. Expect it to run, with fewer cells followed than are land."""
     w = build(dict(world="place", box=[215000, 818000, 225000, 828000], name="Glen Affric", size=250, precision="float32", water="engine", weather="recorded"))
-    w.advance(3 * YEAR)
+    w.advance(5 * YEAR)
     assert 0 < trees(w).water.land.sum() < w.grid.land.sum() and trees(w).seen["stems"].sum() > 0

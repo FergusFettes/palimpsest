@@ -47,7 +47,7 @@ class Water:
         self.land = land & (share[..., [not c.treeless for c in classes]].sum(-1) > 0)  # a cell that is all lake has no soil to follow
         self.seed, self.weather = seed, weather
         self.shape = (*land.shape, len(classes))
-        places, _ = read_cells(root, box, *np.nonzero(land))
+        places, _ = read_cells(root, box, *np.nonzero(self.land))
         if list(places.habitats) != [c.name for c in classes]:
             raise ValueError("wold's engine and the ground name their habitats differently")
         self.ground = places.area > 0
