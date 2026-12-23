@@ -168,8 +168,7 @@ class Trees(Process):
             h, n, _, _ = m._elements(self.trees, p)
             gust = jnp.full(self.grid.shape, how["gust"], h.dtype)
             new, _ = m._blow(self.trees, gust, None, p, self.runner.gcell, jnp.uint32(draw), jnp.uint32(0), None, {"h_nb": m.neighbour_canopy(self.trees, p)})
-            left = jnp.where(n > 0, new["n"], 0.0)  # a stand with no ground gives no number
-            self.trees = new | {"n": left}
+            left, self.trees = new["n"], new
             gone = m._per_taxon(self.trees, n - left)
         h, n, left = (np.asarray(v, float) for v in (h, n, left))
         after = self._raw_now()[..., I["ba"]].sum((2, 3))

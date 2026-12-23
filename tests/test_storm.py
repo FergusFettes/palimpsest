@@ -5,6 +5,7 @@ import pytest
 from wold.engine import storm
 
 from palimpsest.build import build, load, replay
+from palimpsest.models.ground import FINE
 from palimpsest.parts import YEAR
 
 ISLAND = dict(world="island", size=32, disturbance="storm")
@@ -113,3 +114,11 @@ def test_a_storm_sent_by_hand(tmp_path):
     assert Live(ISLAND).head()[0]["can_blow"] and not Live(dict(world="island", size=32)).head()[0]["can_blow"]
     with pytest.raises(ValueError, match="gust must be between"):
         Blow.from_dict(dict(time=0, how={"gust": 99}))
+
+
+@pytest.mark.skipif(not FINE.exists(), reason="no fine wold stores on this machine")
+def test_storms_on_real_ground_give_numbers():
+    """The Lakes have slivers of habitat smaller than a tree, which the island has not."""
+    w = build(dict(world="lakes_fine", size=250, precision="float32", disturbance="storm"))
+    w.advance(10 * YEAR)
+    assert all(np.isfinite(np.asarray(v)).all() for v in parts(w)["trees"].trees.values())
