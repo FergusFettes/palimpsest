@@ -32,6 +32,7 @@ def _named(name: str):
 
 class Live:
     kind = "live"
+    hurry = False  # someone waits to act: end the packet with the year in hand
 
     def __init__(self, settings: dict, world=None, packets=()):
         self.settings = settle(settings)
@@ -98,7 +99,9 @@ class Live:
                 raise ValueError("that is further ahead than the next packet")
             if i == len(self.packets):
                 t = time.perf_counter()
-                self.world.advance(self.world.t + self.trees.exchange)
+                self.hurry = False
+                x = self.trees.exchange
+                self.world.advance((self.world.t // x + 1) * x, lambda: self.hurry)
                 self._packet(self.trees.film(), 1000 * (time.perf_counter() - t))
             return self.packets[i]
 
@@ -121,7 +124,9 @@ class Live:
             elif what == "free":
                 r = w.set_free(q["actor"], bool(q["free"])) | {"ok": True}
             elif what == "experiment":
+                herd = self.deer.counts()["all"] if self.deer else 0
                 r = w.experiment(Experiment(w.t, q["part"], q["knob"], float(q["value"])))
+                r = r | {"deer": self.deer.counts()["all"] - herd if self.deer else 0}
                 r = r | {"notes": [n for p in w.parts for n in p.notes()]}
             elif what == "paint":
                 r = w.paint(Paint.from_dict(q | {"time": w.t}))

@@ -88,13 +88,11 @@ class Herder {
   take() { this.#turn("take", 1); }
   #turn(knob: string, value: number) {
     const before = this.herd?.all ?? 0;
-    app.serial(async () => {
+    app.during(knob === "take" ? "Taking the deer away" : "Letting the deer go", async () => {
       const first = knob === "release" && !before;
-      if (first) app.say("Letting the deer go. The first time takes a few seconds.");
-      const r = await app.send("experiment", { part: "deer", knob, value });
+      const r = await app.send<{ deer: number }>("experiment", { part: "deer", knob, value });
       if (!r) return;
-      const now = this.herd?.all ?? 0;
-      app.say(knob === "take" ? `Year ${fmt(r.year)}: the deer are gone.` : now === before ? "The land is full: no more can be let go." : `Year ${fmt(r.year)}: ${fmt(now - before)} deer let go.`);
+      app.say(knob === "take" ? `Year ${fmt(r.year)}: the deer are gone.` : !r.deer ? "The land is full: no more can be let go." : `Year ${fmt(r.year)}: ${fmt(r.deer)} deer let go.`);
       if (first && app.speed > 1) app.speed = 1;
     });
   }

@@ -7,7 +7,7 @@ export class Atlas {
   constructor(gl: HTMLCanvasElement, top: HTMLCanvasElement);
   el: HTMLCanvasElement; moving: boolean;
   W: number; H: number; cam: { x: number; y: number; s: number };
-  show: Show; mode: number; fade: { uCover: number; uTree: number }; origin?: XY; around?: Around;
+  show: Show; mode: number; fade: { uCover: number; uTree: number }; fell: number; origin?: XY; around?: Around;
   marks: (x: CanvasRenderingContext2D) => void;
   world(w: { nx: number; ny: number; cell: number; elev: Float32Array; land: Uint8Array; around?: Around; rivers?: River[]; names?: unknown[]; origin?: XY }): void;
   put(name: string, w: number, h: number, kind: string, data: ArrayBufferView, smooth: boolean): void;

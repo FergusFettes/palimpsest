@@ -106,3 +106,23 @@ def test_rivers_have_width_and_a_stream_does_not_take_its_rivers():
     small = [v["q"] for v in r if v["km"] < 2 and not v["n"].startswith("River")]
     assert 5 < affric < 20 and np.mean(np.array(small) > 0.5) < 0.02
     assert all(abs(v["w"] - 8.04 * v["q"] ** 0.458) < 0.2 + 0.01 * v["w"] for v in r)
+
+
+def test_someone_who_waits_to_act_ends_the_packet_at_the_year(tmp_path):
+    """Expect the years run so far, whole, and the same world as in a replay that never heard of the hurry."""
+    s = Live(ISLAND)
+    assert s.act("experiment", dict(part="deer", knob="release", value=60))["deer"] == 60
+    d, step = deer(s.world), deer(s.world).run
+
+    def run(t0, t1, fields):
+        step(t0, t1, fields)
+        s.hurry = t1 >= 2 * YEAR
+    d.run = run
+    s.packet(len(s.packets))
+    del d.run
+    assert s.world.t == 2 * YEAR and s.world.covered["trees"] == 2 * YEAR and [t for t, _ in s.trees._film] == []
+    assert s.act("blow", dict(how=dict(gust=50)))["year"] == 2
+    s.packet(len(s.packets))
+    assert s.world.t == 5 * YEAR
+    s.world.save(tmp_path / "s")
+    assert replay(tmp_path / "s")[1]
