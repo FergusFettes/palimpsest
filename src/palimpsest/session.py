@@ -81,6 +81,10 @@ class Live:
         layers = list(frames[0][1])
         head = dict(times=[t for t, _ in frames], layers=layers, why=why, mean=d["mean"], stats=d["stats"], ms=round(ms),
                     actors=[dict(name=a.name, place=a.place, work=round(a.balance(w.t)), policy=a.policy, free=a.free) for a in w.accounts.values()])
+        if felt := self.trees.water and self.trees.water.felt:
+            years = [felt.get(t // YEAR - 1) for t, _ in frames] if ms else []
+            if years and all(years):
+                head["felt"] = {k: [round(float(v[k]), 2) for v in years] for k in years[0]}
         herd = []
         if self.deer:
             seen, ends = self.deer.film() or [(w.t, self.deer.places())], [-1, *(t for t, _ in frames)]

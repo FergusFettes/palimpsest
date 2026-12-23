@@ -21,6 +21,7 @@ td{padding:0 8px 0 0;height:23px}td.n{text-align:right;font-size:14px}td:first-c
 #rows tr{cursor:pointer}#rows tr:hover{background:var(--sheet2)}#rows tr.on{background:var(--hot2)}#rows tr.on td:first-child{box-shadow:inset 3px 0 var(--hot)}
 .spark{width:64px;height:17px;display:block;margin-left:auto;fill:none;stroke:var(--ink);stroke-width:1.25;stroke-linejoin:round}.none{padding:12px 10px;color:var(--mute)}
 #past{position:relative;border-top:1px solid var(--rule);padding:6px 10px 5px}#hist{width:100%;height:52px;background:var(--sheet2)}#histcap{display:flex;justify-content:space-between}
+#weather{border-top:1px solid var(--rule);padding:5px 10px 7px;display:grid;grid-template-columns:auto 1fr auto;gap:2px 8px;align-items:center;font-size:12px}#weather .cap{grid-column:1/-1;display:flex;justify-content:space-between}#weather em{font-style:normal;color:var(--hot)}#weather svg{width:100%;height:17px;background:var(--sheet2)}#weather path,#weather line{fill:none;stroke:var(--ink);stroke-width:1.2;vector-effect:non-scaling-stroke}#weather .fall{stroke:var(--hot);stroke-width:2;opacity:.55}#weather .now{stroke:var(--mute)}#weather b{min-width:52px;text-align:right}
 #folk .row{display:flex;align-items:center;gap:8px;padding:7px 10px;border-bottom:1px solid var(--rule)}#folk .row b{flex:1}#folk .end{padding:0 10px 10px}#folk p{margin:0;padding:8px 10px;color:var(--mute);font-size:12px}
 
 /* left, while painting: the mix and where it goes */
@@ -98,6 +99,6 @@ dialog>header{display:flex;justify-content:space-between;align-items:center;padd
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 @media(max-width:1000px){#atlas{grid-template-columns:330px 1fr}}
 @media(max-width:1180px){.act kbd{display:none}.act{padding:8px;gap:6px;justify-content:center}#dock.side{left:calc(50% + 60px)}#key,#stand{width:270px}#dock.wide{width:560px}#dock{width:500px;left:calc(50% + 40px)}#stand .trend{display:none}#scale{display:none}#say{top:68px;max-width:300px}}
-@media(max-height:760px){#past{display:none}}
+@media(max-height:760px){#past,#weather{display:none}}
 #sdnative{display:flex;gap:6px;align-items:center;margin-top:10px;cursor:pointer}
 #deer{padding:0 12px 10px}#deer .send{display:grid;grid-template-columns:auto 1fr auto auto;gap:10px;align-items:center;margin:6px 0}#deer output{min-width:80px;text-align:right}#deer .send .num{font-size:12.5px}

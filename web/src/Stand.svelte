@@ -6,6 +6,7 @@
   import Icon from "./Icon.svelte";
   import People from "./People.svelte";
   import Spark from "./Spark.svelte";
+  import Weather from "./Weather.svelte";
   import { cap, fmt, sum } from "./util";
 
   let tab = $state("trees");
@@ -43,5 +44,6 @@
       </tbody></table>
     {#if !rows.length}<div class="none">No trees yet.</div>{/if}
     <History />
+    <Weather />
   {/if}
 </section>

@@ -73,6 +73,7 @@ class Water:
                     raise
         self.streams = "limited" if self.stream else "river"
         self.engine = Engine(places, ["simple"], [self.streams], ["on" if wet else "bare"], **({} if wet else DRY_GROUND))
+        self.felt = {}  # by the year's number, what its weather was like on the whole map, for the page; nothing reads it back
         self.usual = None  # index, wetness and depth to water, a mean that forgets
 
     def _pick(self, y: int) -> int:
@@ -105,7 +106,16 @@ class Water:
             new["depth"] = np.full((*self.shape, 12), DRY_M)
             new["depth"][self.land] = np.where(self.ground[..., None], np.minimum(np.nan_to_num(out["water_depth"][0], nan=DRY_M), DRY_M), DRY_M)
         self.usual = new if self.usual is None else {k: v + (new[k] - v) / MEMORY for k, v in self.usual.items()}
+        self._feel(y, c, new["index"])
         return c | {"gdd55": (np.maximum(c["tas"] - rules.TM_DTT, 0.0) * MONTH_DAYS).sum(-1)} | self.given(new)
+
+    def _feel(self, y: int, c: dict, index):
+        part = np.zeros(self.shape)
+        part[self.land] = self.engine.places.area
+        summer = lambda v: v[self.land][:, 5:8]  # noqa: E731
+        self.felt[y] = {"warm": c["tas"][self.land].mean(), "summer": summer(c["tas"]).mean(), "winter": c["tas"][self.land][:, [0, 1, 11]].mean(),
+                        "rain": summer(c["pr"]).sum(1).mean(), "drink": 100 * (index * part).sum() / part.sum()}
+        self.felt = {k: v for k, v in self.felt.items() if k > y - 20}
 
     def given(self, now: dict) -> dict:
         """The index and wetness as weald's fields."""
