@@ -122,21 +122,17 @@ class Trees(Process):
     BANDS = (0, 5, 10, 15, 20, 25, 30)  # heights in m that a storm's toll is counted by; the last is open
 
     def blow(self, how):
-        """One storm sent by hand, now, by weald's rule, with shelter from the cells around. TEMPORARY: weald has no public call
-        for a storm between years, as it has for a fire."""
+        """One storm sent by hand, now, by weald's rule, with shelter from the cells around."""
         m, before = self.runner.model, self._raw_now()[..., I["ba"]].sum((2, 3))
         draw = np.random.SeedSequence([self.seed, 0x5708, self.acts]).generate_state(1)[0]
         with jax.enable_x64(self.precision == "float64"):
             p = m.live(self.runner.params)
             h, n, _, _ = m._elements(self.trees, p)
-            gust = jnp.full(self.grid.shape, how["gust"], h.dtype)
-            new, _ = m._blow(self.trees, gust, None, p, self.runner.gcell, jnp.uint32(draw), jnp.uint32(0), None, {"h_nb": m.neighbour_canopy(self.trees, p)})
-            left, self.trees = new["n"], new
-            gone = m._per_taxon(self.trees, n - left)
-        h, n, left = (np.asarray(v, float) for v in (h, n, left))
+        self.trees, gone = self.runner.blow(self.trees, how["gust"], seed=draw)
+        h, n, left = (np.asarray(v, float) for v in (h, n, self.trees["n"]))
         after = self._raw_now()[..., I["ba"]].sum((2, 3))
         self.blown = np.where(before > 0, 1 - after / np.maximum(before, 1e-12), 0.0).clip(0, 1)
-        self.ledger["died"] += np.asarray(gone, float).sum((0, 1, 2))
+        self.ledger["died"] += gone.sum((0, 1, 2), dtype=float)
         self.acts += 1
         self.seen = self._see()
         band = np.searchsorted(self.BANDS, h, side="right") - 1
@@ -148,7 +144,7 @@ class Trees(Process):
         m = self.runner.model
         area = state["frac"] * m.cell_area
         none = jnp.zeros((*area.shape, m.T))
-        return m.observe(state, self.runner.params, none, none, area)
+        return m.observe(state, self.runner.params, none, {"deaths": none}, area)
 
     def _see(self):
         """The trees as they stand, from the state alone, so a loaded world answers a command as the first one did."""
