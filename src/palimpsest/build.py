@@ -141,7 +141,7 @@ def build(given: dict | None = None) -> World:
     if s["water"] == "engine":
         from .models.engine import Water
 
-        water = Water(ground.root, ground.box, ground.grid.land, ground.classes, s["seed"], s["weather"])
+        water = Water(ground.root, ground.box, ground.grid.land, ground.publish()["site_fraction"], ground.classes, s["seed"], s["weather"])
     trees = Trees(ground.classes, s["model"], int(s["exchange_years"]), s["precision"], s["drift"], native, water)
     w = World(ground.grid, [ground, trees], s["seed"], s["scientific"], s | {"versions": VERSIONS | ({"ground_store": ground.store} if s["world"] != "island" else {})})
     for p in s["start"]:

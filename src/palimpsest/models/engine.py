@@ -36,7 +36,7 @@ def nearest(box) -> tuple[float, float, float]:
 class Water:
     """`year(y, climate)` gives the trees their water for year y; `accept(cover)` hears of the crowns that stood at its end."""
 
-    def __init__(self, root, box, land, classes, seed: int, weather: str = "recorded"):
+    def __init__(self, root, box, land, share, classes, seed: int, weather: str = "recorded"):
         from wold.engine import Engine, Record
         from wold.engine.site import read_cells
         from wold.sources import Raw
@@ -44,7 +44,8 @@ class Water:
 
         if weather not in WEATHER:
             raise ValueError(f"weather must be one of {', '.join(WEATHER)}")
-        self.land, self.seed, self.weather = land, seed, weather
+        self.land = land & (share[..., [not c.treeless for c in classes]].sum(-1) > 0)  # a cell that is all lake has no soil to follow
+        self.seed, self.weather = seed, weather
         self.shape = (*land.shape, len(classes))
         places, _ = read_cells(root, box, *np.nonzero(land))
         if list(places.habitats) != [c.name for c in classes]:

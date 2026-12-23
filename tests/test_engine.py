@@ -6,7 +6,7 @@ import pytest
 from palimpsest.build import build, load, replay
 from palimpsest.commands import Command
 from palimpsest.models.cuts import RAW
-from palimpsest.models.ground import STORE
+from palimpsest.models.ground import FINE, STORE
 from palimpsest.parts import YEAR
 
 have = pytest.mark.skipif(not (STORE.exists() and (RAW[0] / "terraclimate").exists()), reason="no wold store or weather records on this machine")
@@ -62,3 +62,11 @@ def test_growth_shown_for_planting_does_not_move_the_water():
     before = w.digest()
     trees(w).growth()
     assert w.digest() == before
+
+
+@pytest.mark.skipif(not FINE.exists(), reason="no fine wold stores on this machine")
+def test_a_cell_that_is_all_lake_is_left_out():
+    """Glen Affric has lochs wider than a cell. Expect it to run, with fewer cells followed than are land."""
+    w = build(dict(world="place", box=[215000, 818000, 225000, 828000], name="Glen Affric", size=250, precision="float32", water="engine", weather="recorded"))
+    w.advance(3 * YEAR)
+    assert 0 < trees(w).water.land.sum() < w.grid.land.sum() and trees(w).seen["stems"].sum() > 0
