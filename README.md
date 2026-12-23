@@ -39,6 +39,9 @@ makes *Inspect* average what is inside it; the wheel zooms, 0 shows the whole sq
 Rivers, names and the land outside the square are pictures: the model never reads them. Rivers and names come from the Ordnance Survey
 files in `wold/data/raw/`, and are left out if those are absent.
 
+**Storm** (an experiment) sends one gust over the whole map, as strong everywhere on open ground, and shows what fell. weald decides which trees: the wind's load on the crown, less what taller
+neighbours shelter, against the roots' hold (after ForestGALES). Its rule is new, and which species fall first is not to be trusted. No storm comes by itself: weald's random reset still stands for them.
+
 **Precision.** The page starts worlds in 32-bit, for trying things; `record` and code use 64-bit, for runs to keep. 32-bit is up to 1.9 times faster and gives nearly the same forest: on one
 Humber square over 600 years shares moved by 0.003 points, where another seed moves them by 2.4. It is written in the run's settings
 and a scientific run refuses it.

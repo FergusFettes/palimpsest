@@ -50,7 +50,7 @@ class App {
   year = $derived(this.F ? Math.floor(this.F.t / 12) : 0);
   recorded = $derived(this.W?.kind === "recorded");
   layer = $derived(this.G && (this.G.layers.find((l) => l.key === this.view) ?? this.G.layers[0]));
-  tools = $derived(!this.W ? [] : ["look", ...this.W.tools.map((t) => t.kind), ...(this.W.can_paint ? ["paint"] : []), ...(this.W.can_drift ? ["seed"] : [])]);
+  tools = $derived(!this.W ? [] : ["look", ...this.W.tools.map((t) => t.kind), ...(this.W.can_paint ? ["paint"] : []), ...(this.W.can_drift ? ["seed"] : []), ...(this.W.can_blow ? ["storm"] : [])]);
   actor = $derived(this.E?.h.actors.find((a) => a.name === this.me));
   radius = $derived(this.tool === "look" ? this.brush.look : this.brush.act); // metres; 0 when inspecting is one cell
   least = $derived(this.tool === "look" && this.W ? 0.6 * this.W.cell_m : SMALLEST); // the smallest brush the slider gives above none
@@ -146,8 +146,8 @@ class App {
     const named: Record<string, string> = { height: "Tree height", cover: "Canopy cover" }, live = { group: "Forest", status: "modelled", ramp: "green", lo: 0 };
     this.G = { elev, layers: [
       { ...live, ramp: undefined, key: "forest", label: "Forest", unit: "", step: 1, text: "Dots are a drawing, not single trees. How many shows the cover, and their colours, blended with the cell's average, follow each species' share." },
-      ...W.layers.filter((l) => l.type === "ramp").map((l) => ({ ...live, key: l.key, label: named[l.key] ?? l.label, unit: l.unit, live: l.key, step: l.per, max: l.max, digits: 0,
-        text: l.key === "height" ? "Tallest tree in the cell." : "Share of the ground under crowns." })),
+      ...W.layers.filter((l) => l.type === "ramp").map((l) => ({ ...live, group: l.group || "Forest", ramp: l.ramp || "green", key: l.key, label: named[l.key] ?? l.label, unit: l.unit, live: l.key, step: l.per, max: l.max, digits: 0,
+        text: l.text ? l.text : l.key === "height" ? "Tallest tree in the cell." : "Share of the ground under crowns." })),
       { ...live, key: "basal", label: "Basal area", unit: "m²/ha", live: "basal", step: W.detail.per, max: 60, digits: 1, text: "Trunk area at chest height. Click a species in the table to see it alone." },
       ...layers] };
   }

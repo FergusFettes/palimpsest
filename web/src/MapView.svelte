@@ -49,8 +49,8 @@
       x.font = "600 12px 'Avenir Next',sans-serif"; x.lineWidth = 3; x.strokeText(a.name, q + 11, r - 10); x.fillStyle = "#1c2733"; x.fillText(a.name, q + 11, r - 10);
     }
     if (tool === "seed") seeder.marks(x);
-    else if (tool !== "look") painter.marks(x);
-    else if (hover && app.radius && !app.dragging) ring(x, hover.x, hover.y, app.radius * s, "#1c2733");
+    else if (tool !== "look" && tool !== "storm") painter.marks(x);
+    else if (tool === "look" && hover && app.radius && !app.dragging) ring(x, hover.x, hover.y, app.radius * s, "#1c2733");
     const k = [50, 100, 200, 500, 1000, 2000, 5000, 10000].findLast((k) => k * s < 130) ?? 50;
     if (scale.px !== k * s) scale = { px: k * s, text: k < 1000 ? `${k} m` : `${k / 1000} km` };
   }
@@ -58,7 +58,7 @@
   function down(e: PointerEvent) {
     top.focus({ preventScroll: true });
     if (!app.W || !app.E) return;
-    if (app.tool !== "look" && app.tool !== "seed" && e.button === 0 && !e.shiftKey) painter.down(app.map.toMap(e.clientX, e.clientY));
+    if (app.tool !== "look" && app.tool !== "seed" && app.tool !== "storm" && e.button === 0 && !e.shiftKey) painter.down(app.map.toMap(e.clientX, e.clientY));
     else drag = { x: e.clientX, y: e.clientY, cx: app.map.cam.x, cy: app.map.cam.y };
     if (drag || painter.stroke) try { top.setPointerCapture(e.pointerId); } catch { /* the pointer is already gone */ }
   }

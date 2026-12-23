@@ -137,6 +137,12 @@ class Process:
         """Set down what `how` says on a share (0 to 1) of each cell. Returns what it did, as plain numbers."""
         raise NotImplementedError
 
+    blows = False  # True if `blow` changes this part
+
+    def blow(self, how: dict) -> dict:
+        """Suffer one storm sent by hand. Returns what it did, as plain numbers."""
+        raise NotImplementedError
+
     def turn(self, knob: str, value: float) -> None:
         """An experimenter moved a knob."""
         raise KeyError(knob)

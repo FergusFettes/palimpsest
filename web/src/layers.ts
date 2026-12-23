@@ -9,7 +9,7 @@ export const RAMPS: Record<string, string[]> = {
   height: ["#8aa67c", "#c3c98d", "#dcc48a", "#b48a62", "#8a6a5a", "#f0ece6"], steep: ["#f4f1e6", "#cdbb9a", "#8d7a6e", "#3e3a45"], soil: ["#efe4c8", "#c69c6a", "#7d5233", "#3d2619"],
   lime: ["#a03c5c", "#dfb9ab", "#f2efdf", "#8fb0a0", "#2f6f7c"], green: ["#ece8d0", "#b7cc8a", "#5f9f5a", "#1f6a45", "#0d3b30"],
 };
-export const GROUPS = ["Forest", "Water", "Climate", "Ground"];
+export const GROUPS = ["Forest", "Storms", "Water", "Climate", "Ground"];
 export const NONE = 65535;
 
 /** One number a cell, NaN where there is none. */
@@ -31,6 +31,10 @@ export function values(l: Layer): Float32Array {
 
 /** Lowest and highest value of the colours, so that every month is drawn on one scale. */
 export function range(l: Layer): [number, number] {
+  if (l.live === "blown") { // fitted, so a mild storm shows
+    const most = values(l).reduce((m, v) => (v > m ? v : m), 0);
+    return [0, [2, 5, 10, 20, 50].find((v) => v >= most) ?? 100];
+  }
   if (l.live) return [0, l.live === "basal" && app.solo !== null ? Math.max(5, l.max! / 2) : l.max!];
   const k = l.months && app.month >= 0 ? "month" : "year", spans = (l.spans ??= {});
   if (spans[k]) return spans[k];
