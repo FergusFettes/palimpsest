@@ -62,6 +62,8 @@ class Hub:
         if w != "w" or key not in self.open:
             raise LookupError("this world is closed; start a new one")
         s = self.open[key]
+        if what == "again":
+            return js({"id": self.add(Live(s.again()))})
         if what == "head":
             if s.kind == "recorded":
                 return s.head_bytes(), "bin"

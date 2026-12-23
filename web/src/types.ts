@@ -12,7 +12,7 @@ export type Head = {
   detail: { labels: string[]; colours: string[]; per: number };
   layers: { key: string; type: string; label: string; unit: string; per: number; max: number; group?: string; ramp?: string; text?: string }[];
   tools: Tool[]; choices?: { plant?: string[] }; knobs: Knob[]; notes: Note[]; habitats?: Habitat[]; names?: Record<string, string[]>;
-  work_max?: number; can_paint?: boolean; can_drift?: boolean; can_blow?: boolean; can_deer?: boolean; drift?: Drift; usual_drift?: Drift; native?: Record<string, number> | null; painted?: number;
+  work_max?: number; can_paint?: boolean; can_drift?: boolean; can_blow?: boolean; can_deer?: boolean; gust_years?: Record<string, number> | null; drift?: Drift; usual_drift?: Drift; native?: Record<string, number> | null; painted?: number;
 };
 /** The deer at the end of a packet, and how many each season shows. */
 export type Herd = { all: number; most: number; hinds: number; stags: number; calves: number; births: number; deaths: number; shots: number[][] };

@@ -13,6 +13,8 @@ import weald.ground.synthetic as syn
 from weald.ground.contract import CLASS_FIELDS, DEFAULT_CLASSES, SiteClass
 from weald.ground.contract import Grid as WealdGrid
 from weald.processes import water
+from wold.engine import storm
+from wold.engine.params import VALUE
 
 from ..parts import YEAR, Grid, Process
 from .layers import BEDROCK, HABITAT, SUPERFICIAL, classes, layer, shared, slope_deg
@@ -260,6 +262,13 @@ class WoldGround(GroundPart):
         from wold.habitat import GAUGED_FLOOD_DAYS
 
         self.classes = tuple(replace(c, flood_days=GAUGED_FLOOD_DAYS if wet else 10.0) if c.name == "floodplain" else c for c in self.classes)
+
+    def gust_years(self, gusts):
+        """Once in how many years a year's strongest gust (m/s) passes each of these on low open ground at the middle of the map:
+        wold's Gumbel curve, backwards. Fitted to a few decades of wind, so past some 1,000 years it is a guess."""
+        x, y = (self.box[0] + self.box[2]) / 2, (self.box[1] + self.box[3]) / 2
+        over = (np.asarray(gusts, float) / storm.fifty_year_gust(x, y, 0.0) - 1) / VALUE["gust_spread"] - np.log(-np.log(1 - 1 / 50))
+        return -1 / np.expm1(-np.exp(-over))
 
     def national(self):
         c, (ny, nx) = self.grid.cell_m, self.grid.shape

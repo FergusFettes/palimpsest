@@ -1,11 +1,14 @@
 """One storm sent by hand."""
 
+from types import SimpleNamespace
+
 import numpy as np
 import pytest
+from wold.engine import storm
 
 from palimpsest.build import build, load, replay
 from palimpsest.commands import Blow
-from palimpsest.models.ground import FINE
+from palimpsest.models.ground import FINE, WoldGround
 from palimpsest.parts import YEAR
 from palimpsest.session import Live
 
@@ -53,6 +56,10 @@ def test_a_world_without_a_storm_keeps_no_trace_of_one():
     assert not any("storm" in k for k in trees(w).state())
 
 
+def test_a_storm_over_bare_ground_fells_nothing():
+    assert send(build(ISLAND), 50)["did"]["basal area felled %"] == 0
+
+
 def test_a_storm_is_an_experiment():
     r = send(build(ISLAND | {"scientific": True}), 40)
     assert not r["ok"] and "scientific" in r["reason"]
@@ -78,3 +85,12 @@ def test_a_storm_on_real_ground_gives_numbers():
     assert send(w, 50)["did"]["stems felled"] > 0
     w.advance(45 * YEAR)
     assert all(np.isfinite(np.asarray(v)).all() for v in trees(w).trees.values())
+
+
+def test_how_rare_a_gust_is_undoes_the_gust_of_a_rare_year():
+    """Expect wold's 50-year gust to come once in 50 years, its own curve undone, and a gust rarer in London than in the Hebrides."""
+    lakes, london, isles = (SimpleNamespace(box=b) for b in ((327000, 507000, 337000, 517000), (525000, 175000, 535000, 185000), (135000, 925000, 145000, 935000)))
+    fifty = float(storm.fifty_year_gust(332000, 512000, 0.0))
+    assert np.allclose(WoldGround.gust_years(lakes, [fifty, storm.gust(fifty, 0.9), storm.gust(fifty, 0.999)]), [50, 10, 1000])
+    assert WoldGround.gust_years(london, 40) > WoldGround.gust_years(lakes, 40) > WoldGround.gust_years(isles, 40)
+    assert Live(ISLAND).head()[0]["gust_years"] is None

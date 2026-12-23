@@ -147,7 +147,7 @@ class Trees(Process):
         self.seen = self._see(tell=True)
         band = np.searchsorted(self.BANDS, h, side="right") - 1
         stood, fell = (np.bincount(band.ravel(), v.ravel(), len(self.BANDS)) for v in (n, n - left))
-        return {"stems felled": int(fell.sum()), "basal area felled %": round(100 * float(1 - after.sum() / max(before.sum(), 1e-12)), 1),
+        return {"stems felled": int(fell.sum()), "basal area felled %": round(100 * float((before.sum() - after.sum()) / max(before.sum(), 1e-12)), 1),
                 "by height": [dict(above=b, stood=int(s), fell=int(f)) for b, s, f in zip(self.BANDS, stood, fell, strict=True)]}
 
     def _observe(self, state):
