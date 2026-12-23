@@ -17,7 +17,7 @@ from .ground import STORE
 
 DRY_M = 10.0  # stands for no water within reach of roots
 STREAMS = ("limited", "river")  # lend at most what they carry that month to the land they reach, or without limit to all of it
-LINES = STORE.parents[1] / "rivers/britain.npz"
+LINES = STORE.parents[1] / "rivers/britain-terrain.npz"
 MEMORY = 10  # years over which `usual` forgets
 WEATHER = ("recorded", "average")
 

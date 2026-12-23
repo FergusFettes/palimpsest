@@ -14,7 +14,7 @@ import numpy as np
 
 RAW = Path("raw").expanduser()
 RIVERS, NAMES = "os_open_rivers/oprvrs_gpkg_gb.zip", "os_open_names/opname_csv_gb.zip"
-LINES = Path("britain.npz").expanduser()
+LINES = Path("britain-terrain.npz").expanduser()
 LINE_M, NORTH, ACROSS = 50, 1_230_000, 13_200  # wold's river lines: their pixels, and their grid
 KINDS = {"City": ("town", 5), "Town": ("town", 4), "Village": ("town", 2), "Hamlet": ("town", 1), "Hill Or Mountain": ("hill", 3), "Inland Water": ("water", 4),
          "Tidal Water": ("water", 4), "Bay": ("water", 3), "Valley": ("hill", 2), "Woodland Or Forest": ("wood", 1)}
