@@ -9,11 +9,11 @@
 
 <div id="storm">
   <small>An experiment, not part of the game. One gust, as strong everywhere on open ground: hills and valleys make no difference.</small>
-  <div class="send"><b>Strongest gust</b><input type="range" id="gust" min="20" max="60" aria-label="Strongest gust" bind:value={b.gust}><output>{b.gust} m/s, {mph(b.gust)} mph</output><button class="b go" id="blow" onclick={() => b.blow()}>Blow</button></div>
+  <div class="send"><b>Strongest gust</b><input type="range" id="gust" min="20" max="80" aria-label="Strongest gust" bind:value={b.gust}><output>{b.gust} m/s, {mph(b.gust)} mph</output><button class="b go" id="blow" onclick={() => b.blow()}>Blow</button></div>
   {#if last}
     <div id="toll">
       <b>Year {fmt(last.year)}, {last.gust} m/s: {fmt(last.did["basal area felled %"], 1)}% of basal area fell</b>
-      <small>Share of trees that fell, by height</small>
+      <small>They show red in the Forest view for a minute. Share of trees that fell, by height:</small>
       {#each rows as r (r.above)}<span>{r.name}</span><i><u style:width="{r.part}%"></u></i><span class="n num">{r.part > 0 && r.part < 1 ? "under 1" : fmt(r.part)}% of {fmt(r.stood)}</span>{/each}
     </div>
   {/if}

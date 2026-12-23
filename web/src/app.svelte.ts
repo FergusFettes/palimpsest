@@ -1,6 +1,7 @@
 // What is open, what is shown, and how time runs. Panels read this and redraw themselves; the map is drawn by hand.
 import type { Around, Atlas, River, Show, XY } from "./atlas.js";
 import { paint } from "./layers";
+import { blower } from "./blower.svelte";
 import { herder } from "./herder.svelte";
 import { painter } from "./painter.svelte";
 import { seeder } from "./seeder.svelte";
@@ -67,6 +68,7 @@ class App {
   #since = 0;
   #flow = 0; // years a second that really reach this page
   #last = 0;
+  before: Frame | null = null; // the one shown before F
   pace = 0; // years a second just now
   part = 1; // how far the year on show has run
 
@@ -91,7 +93,7 @@ class App {
   open(id: string, then?: "play" | "paint") {
     const g = ++this.#gen;
     Object.assign(this, { id, F: null, E: null, me: null, pick: null, solo: null, hist: [], packet: 0, rate: 0 });
-    this.#queue = []; herder.clear(); this.#ended = false; this.#flow = this.pace = 0; this.part = 1;
+    this.#queue = []; herder.clear(); blower.clear(); this.#ended = false; this.#flow = this.pace = 0; this.part = 1;
     this.setPlay(false);
     location.hash = id;
     this.waiting = { title: "Opening the world", text: "Reading the ground, rivers and names." };
@@ -186,6 +188,7 @@ class App {
   }
 
   #see(f: Frame) {
+    this.before = this.F;
     this.F = f;
     herder.year(f);
     if (!f.end) return;
@@ -227,6 +230,7 @@ class App {
   tick = (now: number) => {
     const dt = Math.min(0.1, (now - this.#last) / 1000), map = this.map;
     this.#last = now;
+    blower.tick(now);
     if (this.playing && this.W && this.F) {
       const want = Math.min(this.speed, (this.#flow || this.speed) * (0.55 + 0.08 * this.#queue.length));
       this.pace += (want - this.pace) * Math.min(1, 2 * dt);

@@ -29,7 +29,7 @@ export type Ground = { layers: Layer[]; elev: Float32Array };
 export type Actor = { name: string; policy: string | null; free: boolean; work: number; place: [number, number] };
 export type PacketHead = { why?: string; times: number[]; layers: string[]; ms?: number; mean: number[]; stats: string[]; actors: Actor[]; deer?: Herd };
 /** One year as drawn: a byte a cell for each picture. */
-export type Frame = { t: number; cover: Uint8Array; height: Uint8Array; taxon: Uint8Array; end?: End; deer?: Uint16Array[] };
+export type Frame = { t: number; cover: Uint8Array; height: Uint8Array; taxon: Uint8Array; blown?: Uint8Array; end?: End; deer?: Uint16Array[] };
 /** The last year of a packet, which also says what every species has. */
 export type End = { h: PacketHead; frame: Frame; total: Uint8Array; share: Uint8Array; drawn?: boolean };
 
