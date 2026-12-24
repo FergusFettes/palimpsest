@@ -61,3 +61,21 @@ def test_a_world_opens_with_what_it_was_given():
     for _ in range(3):
         trees.scale(zoom.back_to(want, trees.crown_m2()))
     assert total() == pytest.approx((want - lost).sum((0, 1)), rel=0.03)
+
+
+def test_a_world_of_the_past_has_that_dates_weather():
+    """Expect cooler springs at 6,000 BP than today's average year, the same ground, a note that says so, and no recorded years."""
+    from palimpsest.models.cuts import HOME
+    from palimpsest.models.past import FILES
+
+    if not all((HOME / "past" / f).exists() for f in FILES):
+        pytest.skip("no weather of the past on this disk")
+    s = dict(world="britain", square="SE82", size=10, weather="average", deer=-1)
+    now, then = build(s), build(s | {"past": 6000})
+    a, b = (np.asarray(w.board.now("tas")).mean((0, 1)) for w in (now, then))
+    assert (b - a)[2:5].max() < 0 and np.abs(b - a).max() < 4
+    assert np.array_equal(now.board.now("site_fraction"), then.board.now("site_fraction"))
+    assert any("6,000 years before 1950" in n["text"] for n in then.parts[0].notes())
+    for bad in ({"past": 6000, "weather": "recorded"}, {"past": 20_000}, {"past": 6000, "world": "island", "square": "", "size": 32}):
+        with pytest.raises(ValueError):
+            build(s | bad)
