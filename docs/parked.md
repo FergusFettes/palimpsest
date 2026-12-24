@@ -10,7 +10,7 @@ One chapter is open at a time. A new question comes here first.
 | One adapter for wold's tiles | three copies of the same reader | the pins move, if it is easy there |
 | A lineage report over all four | where every number came from | the log in sim falls short |
 | How wide the patches are that can burn, and whether they lie by chance | 25 m is a guess; mapped heath, bog and wet ground at 10 to 50 m would say | fire is judged against a record by year |
-| Boxes opened before today's climate | the box stands in today's average weather and coast, so an old date is not yet honest | wold's past climate can be laid on a box |
+| Boxes opened on the coast, or on ground that has since changed | rivers, soils and coast are today's at any date | wold's grown ground can be laid on a box, and its peat reaches the trees as peat |
 | A record of burned area by year | whether dry years burn as they should, now that fire has the year's weather (check 1.5) | one not yet looked at, with marks written first |
 | Drought on the deer's grass, and standing water as food changes | whether 1976 should thin the herd | wights gives a rule |
 | Gusts of the recorded year | storms are still dealt by chance, not by date | a dated world needs its own storms |

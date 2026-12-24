@@ -22,7 +22,7 @@ WATER = ("bucket", "engine")  # weald's monthly bucket on the average year, or w
 CELLS = (100, 250, 1000)  # metres, for a place anyone picks
 MOST_CELLS, LEAST_SIDE = 40_000, 10
 SIZES["place"] = {c: f"{c} m cells" for c in CELLS}
-DEFAULTS = {"world": "island", "size": 64, "square": "", "box": [], "name": "", "start": [], "model": "light", "precision": "float64", "seed": 1, "scientific": False, "exchange_years": 5, "begins": 0, "climate": {}, "drift": {}, "water": "", "weather": "", "streams": "", "ground": "", "rain": "", "deer": None, "disturbance": "reset", "starts": 1.0, "storm_adapt": 0.0}
+DEFAULTS = {"world": "island", "size": 64, "square": "", "box": [], "name": "", "start": [], "model": "light", "precision": "float64", "seed": 1, "scientific": False, "exchange_years": 5, "begins": 0, "past": None, "climate": {}, "drift": {}, "water": "", "weather": "", "streams": "", "ground": "", "rain": "", "deer": None, "disturbance": "reset", "starts": 1.0, "storm_adapt": 0.0}
 DISTURBANCE = ("reset", "none", "fire", "storm", "storm+fire")
 OLD = {"water": "bucket", "weather": "average", "streams": "river", "ground": "dry", "rain": "terraclimate", "deer": -1}  # what a run saved without a word on them was made with
 
@@ -88,6 +88,11 @@ def settle(given: dict) -> dict:
         raise ValueError("wold's engine needs real ground, and the island is made up")
     if isinstance(s["begins"], bool) or not isinstance(s["begins"], int) or not (s["begins"] == 0 or 1000 <= s["begins"] <= 2100):
         raise ValueError("a world begins in a year from 1000 to 2100, or in 0 for no date")
+    if s["past"] is not None:
+        if isinstance(s["past"], bool) or not isinstance(s["past"], int) or not 0 <= s["past"] <= 12_000:
+            raise ValueError("past is a date from 0 to 12000 years before 1950, or nothing for today's average weather")
+        if s["world"] == "island" or s["weather"] != "average" or s["begins"]:
+            raise ValueError("a world of the past needs real ground, the average weather and no recorded years")
     s["name"] = " ".join(str(s["name"]).split())[:60]
     if (s["world"] == "place") != bool(s["box"]):
         raise ValueError("a place needs a box, and only a place has one")
@@ -155,6 +160,8 @@ def build(given: dict | None = None) -> World:
         ground = WoldGround(cut_ground(box, s["size"], VERSIONS["wold"]), box, f"{name} at {s['size']} m")
     else:
         ground = WoldGround.square(s["square"], s["size"])
+    if s["past"] is not None:
+        ground.go_back(s["past"])
     knobs = {k["key"]: k for k in ground.knobs}
     for k, v in s["climate"].items():
         if k not in knobs or not knobs[k]["min"] <= float(v) <= knobs[k]["max"]:

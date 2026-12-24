@@ -17,6 +17,7 @@
     "2.3": {title: "How much seed comes in", for: S, parked: "nothing to hold it against: 0.02 a m2 is a floor, not a measurement"}
 3:
   title: The joined history of Britain
+  # weald-on-wold as filed on 24 December 2026: tree shares on squares of grown bog are void from 8,500 BP, 26 % of the land from 7,500, as peat reached the trees as merely wet ground
   checks:
     "3.1": {title: "The mix of trees in England's pollen, 11,500 to 5,500 years ago", for: W}
     "3.2": {title: "When trees come in, same pollen", for: W}

@@ -228,6 +228,8 @@ class WoldGround(GroundPart):
         "pet": "from the store, but recomputed with weald's Thornthwaite once the temperature knob moves",
     }
 
+    bp = None  # the date its weather is of, if not today
+
     @classmethod
     def square(cls, ref="SE82", km=10, root=STORE):
         x, y = corner(ref)
@@ -272,6 +274,15 @@ class WoldGround(GroundPart):
         self.unmapped = int((~np.isfinite(tile.fields["base_status"]))[self.grid.land].sum())
         self.latitude = tile.grid.latitudes()
         self.root, self.box, self.raw_tile = Path(root), box, tile
+
+    def go_back(self, bp: int):
+        """The average weather of a date, years before 1950, by wold's history.climate. Ground, rivers and coast stay today's."""
+        from .past import air
+
+        self.bp = bp
+        for k, v in air(self.root, self.box, bp).items():
+            self.f[k] = np.where(np.isfinite(v), v, 0.0).astype(float)
+        self._made = None
 
     def flood(self, wet: bool):
         """Days a year the floodplain is under water: wold's middle of English gauges, or the 10 it assumed before 23 December 2026. A store
@@ -327,7 +338,7 @@ class WoldGround(GroundPart):
         touched = v != {"warmer": 0.0, "wetter": 1.0}
         f = self.publish() | {"treeless": [c.treeless for c in self.classes]}
         coarse = " Climate has no detail below 1 km." if self.grid.cell_m < 1000 else ""
-        out = shared(f, land, "invented" if touched else "measured", "assumed")
+        out = shared(f, land, "invented" if touched else "measured" if self.bp is None else "modelled", "assumed")
         dry = np.array([not c.treeless for c in self.classes])
         w = t["site_fraction[class]"] * dry
         tot = w.sum(-1)
@@ -372,6 +383,10 @@ class WoldGround(GroundPart):
     def _climate_note(self):
         v = self.values
         fine = " It has no detail below 1 km, so neighbouring cells differ less than they should." if self.grid.cell_m < 1000 else ""
+        if self.bp is not None:
+            by_hand = "" if v == {"warmer": 0.0, "wetter": 1.0} else f" Changed by hand: {v['warmer']:+g} °C and {v['wetter']:g} times the rain."
+            return dict(what="Climate", status="modelled", text=f"The average year of {self.bp:,} years before 1950: wold's averages moved by a climate model's changes (Beyer and others 2020, CC BY 4.0), "
+                        "every year alike. Ground, rivers and coast are today's." + by_hand + fine)
         if v == {"warmer": 0.0, "wetter": 1.0}:
             return dict(what="Climate", status="measured", text="The 1981 to 2010 average year, repeated every year. It is not a past climate." + fine)
         return dict(what="Climate", status="invented", text=f"The 1981 to 2010 average year, changed by hand: {v['warmer']:+g} °C and {v['wetter']:g} times the rain." + fine)
