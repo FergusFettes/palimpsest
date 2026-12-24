@@ -28,8 +28,8 @@ gives weald's older monthly bucket on the average year, which the island and run
 
 **Deer.** The Deer tool lets go red deer from wights, each with its own sex, age, weight, fat and calf, stepped by the month. The map shows where every one stands each season at one
 year a second, and each year when faster. The forest shades their food and shelters them; they do not eat the trees, because wights does not trust its browsing yet. Their food is wights' stand-in laid on our
-habitats, so how many the land carries is not a finding: numbers boom and crash. Lochs and sea put them off as fjords did collared Norwegian deer. They feel one air, the mean of the whole map in an average
-year with chance of its own: high ground is no colder to them, and the trees' hard winters are not theirs. Cells up to 500 m and places up to 400 km². A thousand
+habitats, so how many the land carries is not a finding: numbers boom and crash, and are not to be trusted from year to year (some years nine in ten die, in average weather too). Lochs and sea put them off as fjords did collared Norwegian deer. They feel one air, the mean of the whole map, of the
+same recorded year as the trees: high ground is no colder to them, and so far a hard winter hardly shows in how many die (1963: 20 % against 19.5 in an average year). Drought does not touch their grass. Cells up to 500 m and places up to 400 km². A thousand
 deer cost about half a second a year. `deer: 500` in a world's settings starts with some.
 
 **Rivers** are the Ordnance Survey's lines at the width wold gives their mean flow; point at one for its name, width and flow. Where wold's flow is far from what the river's length can carry, as on the lower Trent and the Don beside it, none is shown. The national network is wold's, kept outside git; a copy with the right checksum is kept in `~/.cache/palimpsest/rivers/`.
@@ -59,8 +59,9 @@ Not the default: with them the Lakes lose half their oak in 1,000 years against 
 untried on British ones, and its lowland gusts run 10 to 13 % calm at three stations.
 
 **Fire.** Off unless chosen as *Fire* or *Storms and fire* (`--disturbance fire`, `storm+fire`); it too replaces the reset. A set number
-of fires is started each year (1 per 100 km², assumed; a slider changes it). Most fail to take. The rest spread by fuel, dryness, wind and slope for a few hours. Their weather is drawn around
-the average year, so the trees' drought years are not yet fire years. The map shows
+of fires is started each year (1 per 100 km², assumed; a slider changes it). Most fail to take. The rest spread by fuel, dryness, wind and slope for a few hours. Warmth, rain and wet
+ground are those of the year the trees live, so a dry summer is a fire summer: in the Lakes a start took 12 % of the time in the summer of 1976, 3 % in 1963. The days between rains, the wind and the fuel are
+stand-ins. Where a square is just dry enough for fire to join up (the Humber), a little less wet ground burns three times as much. The map shows
 burned ground for that year, with layers for this year's fire and years since. *Light* starts one by hand in weather you choose, as an experiment. `tools/fire_record.py`
 compares it with Britain's fire records: sizes are about right on open ground, the season is too flat.
 
@@ -78,9 +79,7 @@ eight worlds used last. *Save run* writes to `runs/<name>/`: settings, versions,
 invented numbers for play: clearing costs 1 a hectare, planting 2, walking 1 a kilometre. An actor starts with 1000,
 gains 100 a year and can hold 2000. A player on the page has no limit until they tick *Limit my work*; scripted actors always do.
 
-**Runs saved before 24 December 2026** open and go on, but under weald's newer rules: big trees now die the sooner the larger they are for their
-kind, so an old pine wood thins (Insch lost a fifth of its basal area in 25 years, nearly all pine), and yew is slower and rarer. They no longer replay
-from their log to the same forest.
+**Runs saved before 24 December 2026** can be watched, not carried on: weather and water were not yet a part of their own.
 
 **Bare squares.** weald clears each stand once in 300 years on average, all at once, for storms and fire. A stand here is one habitat in one cell, so at 100 m a hole is
 up to a hectare with straight sides. The page blends dots across cell edges; *Show cells* turns that off.
@@ -91,6 +90,7 @@ up to a hectare with straight sides. The page blends dots across cell edges; *Sh
 | `world.py` | the loop, log, replay, save and load |
 | `commands.py`, `actors.py` | commands, rules and prices; views and the scripted clearer |
 | `models/` | the only code that knows weald and wold |
+| `models/engine.py` | the year's weather and wold's water, set out before the others live it |
 | `models/storm.py` | the year's strongest gust from wold; weald says which trees it fells |
 | `models/fire.py` | where fire starts and spreads, and how hard it burns; weald says which trees it kills |
 | `models/native.py` | where each species is native in Britain, with sources; needs numpy only |

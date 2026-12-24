@@ -203,10 +203,11 @@ def test_wet_ground_is_the_usual_and_the_dry_kept_by_name():
     for x in w.values():
         x.advance(10 * YEAR)
     a, b = (trees(x) for x in w.values())
+    wa, wb = (water_of(x) for x in w.values())
     i = [c.name for c in a.classes].index("floodplain")
-    L = a.water.land
+    L = wa.land
     assert (w[""].settings["ground"], OLD["ground"]) == ("wet", "dry") and (a.classes[i].flood_days, b.classes[i].flood_days) == (2.2, 10.0)
-    assert a.water.usual["wetness"][L][:, i].mean() > 1.3 * b.water.usual["wetness"][L][:, i].mean() and "depth" not in b.water.usual
+    assert wa.usual["wetness"][L][:, i].mean() > 1.3 * wb.usual["wetness"][L][:, i].mean() and "depth" not in wb.usual
     assert (a.runner.cfg.wet_rule, b.runner.cfg.wet_rule) == ("limits", "weald")
     with pytest.raises(ValueError, match="wet ground"):
         build(dict(world="britain", size=10, water="bucket", ground="wet"))
