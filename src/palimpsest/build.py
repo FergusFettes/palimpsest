@@ -223,13 +223,19 @@ def build(given: dict | None = None, fresh: bool = True) -> World:
     return w
 
 
+def saved(meta: dict) -> dict:
+    """The settings of a saved run, in today's words."""
+    s = OLD | meta["settings"]
+    return s | {"model": "shared"} if meta.get("format", 1) < 3 and s.get("model", "light") == "light" else s
+
+
 def load(path) -> World:
-    return build(OLD | read_run(path)[0]["settings"], fresh=False).restore(path)
+    return build(saved(read_run(path)[0]), fresh=False).restore(path)
 
 
 def replay(path) -> tuple[World, bool]:
     """Rebuild a saved run from its settings and log alone. True if it ends in the same state, bit for bit."""
     meta, (log, experiments) = read_run(path)
-    w = build(OLD | meta["settings"]).replay(log, experiments, meta["t"])
+    w = build(saved(meta)).replay(log, experiments, meta["t"])
     w.waiting = []
     return w, w.digest() == meta["digest"]

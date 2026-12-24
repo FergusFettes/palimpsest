@@ -88,6 +88,18 @@ def test_replay_ends_in_the_same_bits(lived):
     assert same and again.log == w.log
 
 
+def test_light_trees_saved_before_the_mean_classes_are_the_shared_ones(tmp_path):
+    w = build(ISLAND | {"model": "shared"})
+    w.advance(10 * YEAR)
+    meta = json.loads((w.save(tmp_path) / "run.json").read_text())
+    del meta["settings"]["model"]
+    for model in ({"model": "light"}, {}):
+        (tmp_path / "run.json").write_text(json.dumps(meta | {"format": 2, "settings": meta["settings"] | model}))
+        again = load(tmp_path)
+        assert again.settings["model"] == "shared" and again.digest() == w.digest() and replay(tmp_path)[1]
+    again.advance(12 * YEAR)
+
+
 def test_load_and_go_on(lived):
     w, path = lived
     back = load(path)
