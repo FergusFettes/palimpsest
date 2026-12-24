@@ -51,6 +51,7 @@
       <tbody>{#each told.habitats as h (h.label)}
         <tr><td>{cap(h.label)}<small>{h.top.map(([t]) => t).join(", ") || (h.bare ? "no trees can stand here" : "no trees")}</small></td><td class="n">{pct(h.share)}</td><td class="n">{h.bare ? "" : pct(h.drink)}</td><td class="n">{h.bare ? "" : pct(h.wet)}</td><td class="n">{h.bare ? "" : fmt(h.basal, 1)}</td></tr>
       {/each}</tbody></table>
+    {#if told.habitats.some((h) => h.label === "floodplain" && h.drink !== null)}<small class="whole">Which trees stand on floodplains, and how much wood, rests on a ten-year mean depth to water with no source yet.</small>{/if}
   {:else}
     <div class="sizes">
       <b>Trunks by thickness</b><small>{app.pick ? "in the place picked" : "over the whole map"}, stems a hectare</small>

@@ -11,7 +11,7 @@
 
   type Place = { k: string; t: string; d: string; box?: Box; pin?: Pin; sizes?: [number, string][] };
   type Old = { name: string; world: string; square?: string; place?: string; years: number };
-  type Menu = { worlds: (Old & { id: string })[]; runs: Old[]; starts?: { name: string; title: string }[]; histories: { name: string; title: string; frames: number }[] };
+  type Menu = { worlds: (Old & { id: string })[]; runs: Old[]; starts?: { name: string; title: string }[]; woods: { place: string; size: number; years: number; names: string[] }[]; histories: { name: string; title: string; frames: number }[] };
 
   const PLACES: Place[] = [
     { k: "affric", t: "Glen Affric", d: "Native pinewood, lochs and high hills. 10 km, 100 m cells.", box: [214000, 818000, 224000, 828000], pin: { n: "Glen Affric", x: 222722, y: 824319 } },
@@ -110,6 +110,7 @@
       <p id="est" class={{ bad }}>{bad || estimate}</p>
       <div class="go2"><button class="b go" id="new" disabled={!!bad} onclick={() => begin("play")}>Start from bare ground</button><button class="b" id="newpaint" disabled={!!bad} onclick={() => begin("paint")}>Paint a forest first</button></div>
       <div id="menu">
+        {#if menu?.woods.length}<h3>Grown woods</h3>{#each menu.woods as x (x.names[0])}<button class="run" title="One of {x.names.length} woods grown there with different luck, picked at random" onclick={() => { close(); fresh({ wood: x.names[(Math.random() * x.names.length) | 0], seed: dice() }, "play"); }}><b>{x.place}</b><small>{fmt(x.years)} years grown, {x.size < 1000 ? `${x.size} m` : `${x.size / 1000} km`} cells</small></button>{/each}<small>For trying storms, fire, drought or deer on a full-grown wood. Not for how a wood grows up.</small>{/if}
         {#if menu?.histories.length}<h3>All of Britain, played back</h3>{#each menu.histories as x (x.name)}<button class="run" onclick={() => (location.hash = `past=${x.name}:`)}><b>{x.title}</b><small>{x.frames} pictures</small></button>{/each}{/if}
         {#if menu?.starts?.length}<h3>Starting forests</h3>{#each menu.starts as x (x.name)}<button class="run" onclick={() => { close(); fresh({ from: x.name, seed: dice() }, "play"); }}><b>{x.name}</b><small>{x.title}</small></button>{/each}{/if}
         {#if others.length}<h3>Open now</h3>{#each others as x (x.id)}<button class="run" onclick={() => { close(); app.open(x.id); }}><b>{named(x, x.name)}</b><small>year {fmt(x.years)}</small></button>{/each}{/if}
