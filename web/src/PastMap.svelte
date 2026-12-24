@@ -1,0 +1,113 @@
+<script lang="ts">
+  import { draw, layer, means, read, type Entry, type Run } from "./playback";
+  import { RAMPS } from "./ramps";
+  import { sum, toRef } from "./util";
+
+  type View = { x: number; y: number; s: number };
+  let { run, key, list, year, relief, at, hover, view = $bindable(), change }: { run: Run; key: string; list: Entry[]; year: number; relief: boolean; at: { e: number; n: number } | null; hover: (p: { e: number; n: number } | null) => void; view: View; change: (run: string, key?: string) => void } = $props();
+
+  let box: HTMLDivElement, canvas: HTMLCanvasElement, w = $state(0), h = $state(0), data: Awaited<ReturnType<typeof layer>> | null = $state.raw(null), of = $state(""), failed = $state(""), line: (number | null)[][] = $state.raw([]);
+  const H = $derived(run.h), a = $derived(H.layers.find((l) => l.key === key)!), km = $derived(H.cell_m / 1000);
+  const frame = $derived.by(() => { const k = H.years_bp.findIndex((y) => y <= year); return k < 0 ? H.years_bp.length - 1 : k; });
+  const ready = $derived(data && of === run.name + "/" + key);
+  const groups = $derived([...new Set(H.layers.map((l) => l.group ?? ""))]);
+  const shares = $derived(H.layers.filter((l) => l.key.startsWith("share_")));
+  const mix = $derived(shares.length > 1 && (key === "lead" || key.startsWith("share_")));
+  const spot = $derived(ready && at ? read(run, a, data!, frame, (at.e * 1000 - H.west) / H.cell_m, (H.north - at.n * 1000) / H.cell_m) : null);
+
+  $effect(() => {
+    const id = run.name + "/" + key, r = run, l = a;
+    failed = "";
+    layer(r, l).then((d) => { if (id === run.name + "/" + key) { data = d; of = id; } }).catch((e: Error) => (failed = e.message));
+  });
+  $effect(() => {
+    const id = run.name + "/" + key, keys = mix ? shares.map((l) => l.key) : a.labels ? [] : [key];
+    line = [];
+    if (keys.length) means(run, keys).then((m) => { if (id === run.name + "/" + key) line = m; }).catch(() => {});
+  });
+
+  let pic: HTMLCanvasElement | null = null, img: ImageData | null = null;
+  $effect(() => {
+    if (!w || !h) return;
+    if (!view.s) view = { x: H.west / 1000 + (H.nx * km) / 2, y: H.north / 1000 - (H.ny * km) / 2, s: Math.min(w / (H.nx * km), h / (H.ny * km)) * 0.96 };
+    if (!pic || pic.width !== H.nx || pic.height !== H.ny) { pic = document.createElement("canvas"); pic.width = H.nx; pic.height = H.ny; img = new ImageData(H.nx, H.ny); }
+    if (!ready) return;
+    draw(run, a, data!, frame, img!, relief);
+    pic.getContext("2d")!.putImageData(img!, 0, 0);
+    show();
+  });
+  $effect(() => { void [view.x, view.y, view.s]; show(); });
+  function show() {
+    if (!pic || !canvas || !w) return;
+    const d = devicePixelRatio, W = Math.round(w * d), K = Math.round(h * d), g = canvas.getContext("2d")!;
+    if (canvas.width !== W || canvas.height !== K) { canvas.width = W; canvas.height = K; }
+    g.setTransform(d, 0, 0, d, 0, 0);
+    g.clearRect(0, 0, w, h);
+    g.imageSmoothingEnabled = view.s * km < 1;
+    g.imageSmoothingQuality = "high";
+    g.drawImage(pic, w / 2 + (H.west / 1000 - view.x) * view.s, h / 2 + (view.y - H.north / 1000) * view.s, H.nx * km * view.s, H.ny * km * view.s);
+  }
+
+  const place = (e: { clientX: number; clientY: number }) => { const b = box.getBoundingClientRect(); return { e: view.x + (e.clientX - b.left - w / 2) / view.s, n: view.y - (e.clientY - b.top - h / 2) / view.s }; };
+  let held: { x: number; y: number } | null = null;
+  function move(e: PointerEvent) {
+    if (held) { view = { ...view, x: view.x - (e.clientX - held.x) / view.s, y: view.y + (e.clientY - held.y) / view.s }; held = { x: e.clientX, y: e.clientY }; }
+    hover(place(e));
+  }
+  function wheel(e: WheelEvent) {
+    e.preventDefault();
+    const p = place(e), s = Math.max(0.3, Math.min(40, view.s * Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0015))));
+    view = { s, x: p.e - ((p.e - view.x) * view.s) / s, y: p.n - ((p.n - view.y) * view.s) / s };
+  }
+
+  // the chart under each map
+  const T = $derived(H.years_bp.length), X = (i: number) => (300 * i) / Math.max(1, T - 1);
+  const top = $derived(Math.max(1e-9, ...line.flat().map((v) => v ?? 0)));
+  const path = $derived(!mix && line[0] ? line[0].map((v, i) => (v === null ? "" : `${i && line[0][i - 1] !== null ? "L" : "M"}${X(i).toFixed(1)} ${(43 - (40 * Math.max(0, v)) / top).toFixed(1)}`)).join("") : "");
+  const bands = $derived.by(() => {
+    if (!mix || !line.length) return [];
+    const under = Array(T).fill(0), all = Array.from({ length: T }, (_, i) => Math.max(1e-9, sum(line.map((l) => l[i] ?? 0))));
+    return line.map((l, k) => {
+      const lo = under.slice();
+      l.forEach((v, i) => (under[i] += (v ?? 0) / all[i]));
+      return { c: colour(shares[k].label), d: "M" + lo.map((v, i) => `${X(i).toFixed(1)} ${(44 * (1 - v)).toFixed(1)}`).join("L") + "L" + under.map((v, i) => `${X(i).toFixed(1)} ${(44 * (1 - v)).toFixed(1)}`).reverse().join("L") + "Z" };
+    });
+  });
+  function colour(name: string) { const l = H.layers.find((x) => x.key === "lead"), k = l?.labels?.findIndex((x) => x.toLowerCase() === name.toLowerCase()) ?? -1; return k < 0 ? "#888" : l!.colours![k]; }
+  const near = (v: number) => v.toFixed(a.digits ?? 0);
+</script>
+
+<section class="half" aria-label={H.title}>
+  <header>
+    <select aria-label="Run" value={run.name} onchange={(e) => change(e.currentTarget.value)}>{#each list as x (x.name)}<option value={x.name}>{x.title}</option>{/each}</select>
+    <select aria-label="Layer" value={key} onchange={(e) => change(run.name, e.currentTarget.value)}>
+      {#each groups as g (g)}<optgroup label={g || "Layers"}>{#each H.layers.filter((l) => (l.group ?? "") === g) as l (l.key)}<option value={l.key}>{l.label}</option>{/each}</optgroup>{/each}
+    </select>
+  </header>
+  <!-- svelte-ignore a11y_no_static_element_interactions -->
+  <div class="map" bind:this={box} bind:clientWidth={w} bind:clientHeight={h} onwheel={wheel} onpointermove={move} onpointerleave={() => hover(null)} onpointerup={() => (held = null)} onpointercancel={() => (held = null)}
+    onpointerdown={(e) => { held = { x: e.clientX, y: e.clientY }; box.setPointerCapture(e.pointerId); }}>
+    <canvas bind:this={canvas}></canvas>
+    {#if at}<i class="cross" style:left="{w / 2 + (at.e - view.x) * view.s}px" style:top="{h / 2 + (view.y - at.n) * view.s}px"></i>{/if}
+    {#if failed}<p class="p note">{failed}</p>{:else if !ready}<p class="p note">Reading {a.label.toLowerCase()}</p>{/if}
+  </div>
+  <div class="under">
+    <div class="key">
+      <div class="row"><b>{a.label}</b><span>{spot && at ? `${at.e >= 0 && at.n >= 0 ? toRef(at.e | 0, at.n | 0) + ", " : ""}${spot.text}` : ""}</span></div>
+      {#if a.labels}<div class="kinds">{#each a.labels as l, k (l)}<span><i style:background={a.colours![k]}></i>{l}</span>{/each}</div>
+      {:else}<div class="bar" style:background="linear-gradient(90deg,{RAMPS[a.ramp]})"></div><div class="row"><small>0</small><small>{a.max} {a.unit} or more</small></div>{/if}
+      {#if a.text}<small>{a.text}</small>{/if}
+      <small>{H.credit}</small>
+    </div>
+    {#if path || bands.length}
+      <figure>
+        <svg viewBox="0 0 300 46" preserveAspectRatio="none" role="img" aria-label="Mean over Britain through time">
+          {#each bands as b, k (k)}<path d={b.d} fill={b.c} />{/each}
+          {#if path}<path class="ln" d={path} />{/if}
+          <line x1={X(frame)} x2={X(frame)} y1="0" y2="46" />
+        </svg>
+        <figcaption><small>{bands.length ? "Shares over Britain" : "Mean over Britain"}</small><small>{path && line[0][frame] !== null ? `${near(line[0][frame]!)} ${a.unit}` : ""}</small></figcaption>
+      </figure>
+    {/if}
+  </div>
+</section>

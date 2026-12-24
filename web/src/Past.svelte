@@ -1,0 +1,91 @@
+<script lang="ts">
+  import { onMount } from "svelte";
+  import Icon from "./Icon.svelte";
+  import PastMap from "./PastMap.svelte";
+  import { ask } from "./server";
+  import { open, type Entry, type Run } from "./playback";
+  import { fmt } from "./util";
+
+  type Side = { run: string; key: string };
+  let list: Entry[] = $state([]), sides: Side[] = $state([]), got: Record<string, Run> = $state.raw({});
+  let year = $state(11700), playing = $state(false), speed = $state(8), trouble = $state(""), relief = $state(true);
+  let view = $state({ x: 0, y: 0, s: 0 }); // the British grid, km, at the middle of a map, and pixels a km
+  let at: { e: number; n: number } | null = $state(null);
+
+  const years = $derived([...new Set(sides.flatMap((s) => got[s.run]?.h.years_bp ?? []))].sort((a, b) => b - a));
+  const i = $derived(Math.max(0, years.findIndex((y) => y <= year)));
+  const words = (bp: number) => { const y = 1950 - bp; return y > 0 ? `AD ${y}` : `${fmt(1 - y)} BC`; };
+  const problems = $derived([...new Set(sides.map((s) => got[s.run]).filter(Boolean).map((r) => `${r.h.title}: ${r.h.faults}`))]);
+
+  async function need(name: string) {
+    try { if (!got[name]) { const r = await open(name); got = { ...got, [name]: r }; } }
+    catch (e) { trouble = (e as Error).message; }
+  }
+  async function change(k: number, run: string, key?: string) {
+    await need(run);
+    const ls = got[run]?.h.layers;
+    if (!ls) return;
+    const want = key ?? sides[k]?.key;
+    sides[k] = { run, key: ls.some((l) => l.key === want) ? want! : ls[0].key };
+    history.replaceState(null, "", "#past=" + sides.map((s) => `${s.run}:${s.key}`).join(","));
+  }
+  async function second() {
+    if (sides.length > 1) { sides.pop(); return void history.replaceState(null, "", `#past=${sides[0].run}:${sides[0].key}`); }
+    const s = sides[0], other = list.find((x) => x.name !== s.run)?.name ?? s.run;
+    await change(1, other, other === s.run ? got[s.run].h.layers.find((l) => l.key !== s.key)?.key : s.key);
+  }
+
+  onMount(() => {
+    let last = 0, part = 0, stop = false;
+    const tick = (now: number) => {
+      const dt = Math.min(0.2, (now - last) / 1000);
+      last = now;
+      if (playing && years.length) {
+        part += dt * speed;
+        if (part >= 1) { const k = Math.min(years.length - 1, i + Math.floor(part)); part %= 1; year = years[k]; if (k === years.length - 1) playing = false; }
+      }
+      if (!stop) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+    (async () => {
+      try {
+        list = (await ask<{ histories: Entry[] }>("/menu")).histories;
+        if (!list.length) return void (trouble = "No national run is kept here yet.");
+        const asked = decodeURIComponent(location.hash).slice(6).split(",").map((x) => x.split(":")).filter(([r]) => list.some((l) => l.name === r)).slice(0, 2);
+        for (const [k, [r, key]] of (asked.length ? asked : [[list[0].name, ""]]).entries()) await change(k, r, key);
+        year = Math.max(...sides.flatMap((s) => got[s.run].h.years_bp));
+      } catch (e) { trouble = (e as Error).message; }
+    })();
+    return () => (stop = true);
+  });
+
+  function toggle() { if (!playing && i === years.length - 1) year = years[0]; playing = !playing; }
+  function keys(e: KeyboardEvent) {
+    if (/SELECT/.test((e.target as HTMLElement).tagName)) return;
+    if (e.key === " " && (e.target as HTMLElement).tagName !== "BUTTON") { e.preventDefault(); toggle(); }
+    else if ((e.key === "ArrowLeft" || e.key === "ArrowRight") && (e.target as HTMLElement).tagName !== "INPUT") { playing = false; year = years[Math.max(0, Math.min(years.length - 1, i + (e.key === "ArrowLeft" ? -1 : 1)))]; }
+  }
+</script>
+
+<svelte:window onkeydown={keys} />
+
+<main id="past">
+  <div id="pair">
+    {#each sides as s, k (k)}
+      {#if got[s.run]}<PastMap run={got[s.run]} key={s.key} {list} {year} {relief} {at} hover={(p) => (at = p)} bind:view change={(r, key) => change(k, r, key)} />{/if}
+    {/each}
+    {#if trouble}<p class="p note">{trouble}</p>{/if}
+  </div>
+  {#if years.length}
+    <footer>
+      <button class="ib" title="Play or pause (space)" aria-label={playing ? "Pause" : "Play"} onclick={toggle}><Icon name={playing ? "pause" : "play"} /></button>
+      <div class="when" aria-live="off"><b>{words(years[i])}</b><small>{fmt(years[i])} years before 1950</small></div>
+      <input id="when" type="range" min="0" max={years.length - 1} value={i} aria-label="Time" aria-valuetext={words(years[i])} oninput={(e) => { playing = false; year = years[+e.currentTarget.value]; }} />
+      <label><small>Frames a second</small><select bind:value={speed}>{#each [2, 4, 8, 16, 30] as v (v)}<option value={v}>{v}</option>{/each}</select></label>
+      <label class="tick"><input type="checkbox" bind:checked={relief} />Relief</label>
+      <button class="b" onclick={second}>{sides.length > 1 ? "One map" : "Compare"}</button>
+      <button class="b" onclick={() => (location.hash = "")}>Local worlds</button>
+    </footer>
+    <p class="faults">{#each problems as t (t)}<span>{t}</span>{/each}</p>
+  {/if}
+</main>

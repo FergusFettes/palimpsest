@@ -1,0 +1,98 @@
+// A finished run of the whole country, played back: two maps on one clock.
+import { ask, bin } from "./server";
+import { RAMPS } from "./ramps";
+import { rgb } from "./util";
+
+export type About = { key: string; label: string; type: "u1" | "u2" | "i2"; group?: string; text?: string; none?: number; labels?: string[]; colours?: string[]; lo: number; step: number; unit: string; max: number; ramp: string; digits?: number };
+export type Head = { nx: number; ny: number; west: number; north: number; cell_m: number; title: string; credit: string; faults: string; layers: About[]; years_bp: number[]; cells: number };
+export type Entry = { name: string; title: string; frames: number };
+type Raw = Uint8Array | Uint16Array | Int16Array;
+export type Run = { name: string; h: Head; cell: Int32Array; land: Uint8Array; at: Int32Array; shade: Float32Array; data: Map<string, Promise<Raw>>; means: Record<string, (number | null)[]> };
+
+const KEPT = 6; // layers of one run held at once; one is up to 55 MB
+const runs = new Map<string, Promise<Run>>();
+let relief: Promise<{ nx: number; ny: number; x0: number; y1: number; z: Uint16Array }> | null = null;
+
+const ground = () => (relief ??= bin<{ nx: number; ny: number; x0: number; y1: number }>("/britain").then((r) => ({ ...r!.h, z: r!.take16(r!.h.nx * r!.h.ny) })));
+
+export function open(name: string): Promise<Run> {
+  if (!runs.has(name)) runs.set(name, (async () => {
+    const [r, g] = await Promise.all([bin<Head>("/history", { name }), ground()]), h = r!.h, n = h.cells;
+    const bytes = r!.take(4 * n), cell = new Int32Array(bytes.slice().buffer), land = r!.take(n * h.years_bp.length);
+    const at = new Int32Array(h.nx * h.ny).fill(-1), shade = new Float32Array(n);
+    const z = (x: number, y: number) => {
+      const c = Math.floor((h.west + (x + 0.5) * h.cell_m - g.x0) / 1000), k = Math.floor((g.y1 - h.north + (y + 0.5) * h.cell_m) / 1000);
+      return c < 0 || k < 0 || c >= g.nx || k >= g.ny ? 100 : g.z[k * g.nx + c];
+    };
+    cell.forEach((v, i) => {
+      at[v] = i;
+      const x = v % h.nx, y = (v / h.nx) | 0, d = z(x + 1, y) - z(x - 1, y) + z(x, y + 1) - z(x, y - 1); // light from the north-west
+      shade[i] = 1 - Math.max(-0.16, Math.min(0.26, d / 1100));
+    });
+    return { name, h, cell, land, at, shade, data: new Map(), means: {} };
+  })());
+  runs.get(name)!.catch(() => runs.delete(name));
+  return runs.get(name)!;
+}
+
+export function layer(run: Run, a: About): Promise<Raw> {
+  const had = run.data.get(a.key);
+  run.data.delete(a.key);
+  const got = had ?? bin("/history-layer", { name: run.name, key: a.key }).then((r) => {
+    const n = run.h.cells * run.h.years_bp.length;
+    if (a.type === "u1") return r!.take(n);
+    const v = r!.take16(n);
+    return a.type === "i2" ? new Int16Array(v.buffer) : v;
+  });
+  run.data.set(a.key, got);
+  got.catch(() => run.data.delete(a.key));
+  if (run.data.size > KEPT) run.data.delete(run.data.keys().next().value!);
+  return got;
+}
+
+export async function means(run: Run, keys: string[]) {
+  const want = keys.filter((k) => !run.means[k]);
+  if (want.length) Object.assign(run.means, await ask("/history-means", { name: run.name, keys: want }));
+  return keys.map((k) => run.means[k]);
+}
+
+/** 65,536 colours at most, one for each number a layer can hold. */
+const tables = new WeakMap<About, Uint8Array>();
+function table(a: About) {
+  let t = tables.get(a);
+  if (t) return t;
+  const wide = a.type === "u1" ? 256 : 65536, off = a.type === "i2" ? 32768 : 0;
+  t = new Uint8Array(3 * wide);
+  const c = (a.labels ? a.colours! : RAMPS[a.ramp]).map(rgb);
+  for (let i = 0; i < wide; i++) {
+    const v = i - off;
+    let k = [205, 203, 192];
+    if (v !== a.none) {
+      if (a.labels) k = c[v] ?? k;
+      else { const q = Math.max(0, Math.min(1, (a.lo + v * a.step) / a.max)) * (c.length - 1), j = Math.min(c.length - 2, q | 0); k = c[j].map((x, m) => x + (c[j + 1][m] - x) * (q - j)); }
+    }
+    t.set(k, 3 * i);
+  }
+  tables.set(a, t);
+  return t;
+}
+
+/** One colour a cell, into a picture one pixel a cell. */
+export function draw(run: Run, a: About, data: Raw, frame: number, img: ImageData, relief: boolean) {
+  const n = run.h.cells, o = frame * n, off = a.type === "i2" ? 32768 : 0, t = table(a), px = img.data;
+  for (let i = 0; i < n; i++) {
+    const p = 4 * run.cell[i];
+    if (!run.land[o + i]) { px[p + 3] = 0; continue; }
+    const k = 3 * (data[o + i] + off), s = relief ? run.shade[i] : 1;
+    px[p] = t[k] * s; px[p + 1] = t[k + 1] * s; px[p + 2] = t[k + 2] * s; px[p + 3] = 255;
+  }
+}
+
+export function read(run: Run, a: About, data: Raw, frame: number, x: number, y: number): { text: string } | null {
+  const { h } = run;
+  if (x < 0 || y < 0 || x >= h.nx || y >= h.ny) return null;
+  const i = run.at[(y | 0) * h.nx + (x | 0)];
+  if (i < 0 || !run.land[frame * h.cells + i]) return null;
+  const v = data[frame * h.cells + i];
+  return { text: v === a.none ? "No value" : a.labels ? a.labels[v] : `${(a.lo + v * a.step).toFixed(a.digits ?? 0)} ${a.unit}` };
+}
