@@ -6,11 +6,12 @@ A fire is an ellipse that grows from a point, stretched by wind and slope. Where
 it reaches each place by the quickest way there, so the order of the cells cannot matter.
 
   Moisture of fine dead fuel   Canadian FWI system, daily drying (Van Wagner 1987), here over a dry spell of steady weather
-  Spread under trees           Canadian FBP system (1992; Wotton et al. 2009): C-3 for needles, D-1 for bare broadleaves, 0.2 of it in leaf
+  Spread under trees           Canadian FBP system (1992; Wotton et al. 2009): C-3 for needles, D-1 for bare broadleaves, 0.2 of it in leaf;
+                               eq. 54 for how far down the fuel is dry
   Spread on open ground        heather burns in the Cairngorms: R = -0.147 + 0.0011 h² v (Davies et al. 2006, eq. 1, h in cm)
   Slope, shape, intensity      FBP eqs. 39, 47 to 50, 69, 75 to 81, 89
   Chance to take, duration     SPITFIRE eqs. 7 and 14, and its 50 kW/m limit (Thonicke et al. 2010)
-The Canadian equations were read from the code of cffdrs, not the reports."""
+The Canadian equations hold for ground fuel; crowns that burn (FBP eqs. 56 to 58) are left out."""
 
 from __future__ import annotations
 
@@ -25,12 +26,15 @@ from ..parts import YEAR, Process
 NEEDLE, BROAD, OPEN = range(3)
 C3, D1 = (110.0, 0.0444, 3.0), (30.0, 0.0232, 1.6)
 IN_LEAF = range(4, 10)  # May to October
+LEAFY = 0.2  # speed in broadleaves in leaf beside bare ones: the report assumes it, for want of any fire measured
+BUILDUP = 30.0  # the Canadian index of how far down the fuel is dry, in every fire alike
+DEEP = tuple(math.exp(50 * math.log(q) * (1 / BUILDUP - 1 / usual)) for q, usual in ((0.75, 62.0), (0.90, 32.0)))  # speed at that index beside the usual one: needles, bare broadleaves
 MONTH_DAYS = np.array([31, 28.25, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31])
 
 # Stand-ins, until wold or weald publishes the thing itself. None was adjusted to fit a fire record.
 HEATHER_CM = 30.0  # all ground not under trees counts as heather this tall
 CREEP = 0.5  # m/min, the slowest of the fifteen Cairngorm fires
-FUEL_KG = np.array([0.6, 0.6, 0.7])  # kg/m² burned: FBP eqs. 11 and 16 at a buildup index of 30; heather from the range of intensity over spread in Davies
+FUEL_KG = np.array([0.6, 0.6, 0.7])  # kg/m² burned: FBP eqs. 11 and 16 at BUILDUP; heather from the range of intensity over spread in Davies
 WET_AFTER_RAIN = 150.0  # % moisture of fine fuel after a wet day
 EXTINCTION = 30.0  # % moisture above which nothing takes
 GREEN = 5.5  # open ground in leaf takes fire this many times less often (Nikonovas et al. 2024: "a factor of 5-6")
@@ -145,7 +149,7 @@ def ellipses(mix, slope, up, w: Weather) -> Ellipse:
     to = math.radians(w.source + 180 - 90)  # compass, clockwise from north, to clockwise from east
     x, y = kmh * math.cos(to) + pull * np.cos(up), kmh * math.sin(to) + pull * np.sin(up)
     v = np.hypot(x, y)
-    cut = np.array([1.0, 0.2 if leafy else 1.0, 1.0])
+    cut = np.array([DEEP[NEEDLE], DEEP[BROAD] * (LEAFY if leafy else 1.0), 1.0])
 
     def speed(wind_factor, heath):
         isi = dry * wind_factor

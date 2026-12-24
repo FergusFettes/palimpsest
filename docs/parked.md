@@ -5,8 +5,9 @@ One chapter is open at a time. A new question comes here first.
 | Question | What it would answer | Worth opening when |
 |---|---|---|
 | Strength of a fire over a cell | burned ground takes the speed away from the start as the front's speed, wrong on the flanks: inside one cell, 0.9 (pine, light wind) to 2 times (gale) the true mean over the ground burned | fire gets its card |
-| Speed of a pine fire in dry fuel | the published drought factor on speed is left out though fuel is taken at a buildup index of 30, so pine fires run 28 % too fast (case 3 of GLC-X-10: 103.12 m/min for 80.52); broadleaves 1 %. With it, mark the 0.2 for broadleaves in leaf as assumed (tree-lib reports/library/fire-records-1.md) | first after deer and trees land; fire arms of shocks-on-grown-woods stand on the old speed |
-| Crowns that burn | only ground fuel is counted: in the worst weather a pine fire is about half as hot as published (18,562 kW/m for 42,315). The published rule is for pine with its lowest branches at 8 m; ours have heights of their own | the speed is mended |
+| Whether broadleaves in leaf carry fire at all | the only published guidance is none below a buildup index of 70, 0.2 of the bare speed above it, for interim use (Alexander 2010, p. 208; one Canadian aspen stand, 30 of 131 match tests, nothing on British oak or birch); ours is 30, so summer broadleaves would not burn. A named setting marked assumed, summer fires both ways as two bounds; if nothing turns on it, keep the simpler | before the fire arms of the shocks are run again |
+| A buildup index for each fire | all fires have 30: beside its own index a pine fire after a long drought runs about 30 % too slow (0.78 at 30, 0.99 at 60, 1.09 at 100) and burns too little. Until then drought with fire is not to be read against fire alone | with the row above |
+| Crowns that burn | only ground fuel is counted: in the worst weather a pine fire is about half as hot as published (18,562 kW/m for 42,315). The published rule is for pine with its lowest branches at 8 m; ours have heights of their own | fire is judged against a record by year |
 | Air by cell for the deer | whether high ground empties in winter; wights takes one air a map | deer and trees run both ways, after wights' winter |
 | Pinewoods with deer, Rum on real ground, wood pasture | what deer do to a wood that is known | deer and trees run both ways |
 | One adapter for wold's tiles | three copies of the same reader | the pins move, if it is easy there |
@@ -22,6 +23,7 @@ One chapter is open at a time. A new question comes here first.
 | A record of burned area by year | whether dry years burn as they should, now that fire has the year's weather (check 1.5) | one not yet looked at, with marks written first |
 | Drought on the deer's grass, and standing water as food changes | whether 1976 should thin the herd | wights gives a rule |
 | Gusts of the recorded year | storms are still dealt by chance, not by date | a dated world needs its own storms |
+| The next pins, what they carry | weald 2340555 or later: very_poor is 'entry' by itself (no alder and half the birch come up on grown bog), so grown starts from before are not paired with runs after, and pollen is told both ways; frames carry deaths by cause. wold: river file britain-recorded-3f8ee24f in scenery's LINES and LINES_SUM; the national store recut under a new name, with bog a class and 24 dammed lakes water again, no lake scored where dammed_lake is not 'none'. Peat grown in parts brings a label (wold's Grown.label): it goes into a run's settings and onto the page, and a file without one is refused. wights: newborn 0.0064 and frail 0.0008 by itself; the old body names its own | the recut store has its day; all in one move, each start grown again |
 
 Looked at and left alone, 24 December 2026:
 

@@ -40,6 +40,20 @@ def test_even_ground_burns_in_an_ellipse(mix, slope, w, cell):
     assert middle == pytest.approx((c * minutes * math.cos(way), c * minutes * math.sin(way)), abs=0.15 * cell)
 
 
+def test_speeds_are_those_of_the_published_cases(monkeypatch):
+    """Cases 3 and 8 of GLC-X-10, tables 4 and 5: the head's speed, m/min."""
+    from types import SimpleNamespace
+
+    def head(mix, ffmc, slope):
+        w = SimpleNamespace(moisture=147.2 * (101 - ffmc) / (59.5 + ffmc), wind=50 / 3.6, source=270.0, month=3)
+        e = fire.ellipses(np.array([mix], float), np.array([slope]), np.array([math.radians(90)]), w)
+        return (e.a + e.c)[0]
+
+    assert head([1, 0, 0], 95, 0.0) == pytest.approx(80.517, abs=0.01)
+    monkeypatch.setattr(fire, "DEEP", (1.0, math.exp(50 * math.log(0.9) * (1 / 100 - 1 / 32))))  # a buildup index of 100
+    assert head([0, 1, 0], 98, 0.35) == pytest.approx(31.212, abs=0.01)
+
+
 def test_wind_and_uphill_pull_the_head():
     """Expect the head downwind on the flat, uphill in still air, and faster with both than with either."""
     flat, still = Weather(3, 8, 20, 2, 6, 270), Weather(3, 8, 20, 2, 0.01, 270)
@@ -88,7 +102,7 @@ def test_a_fire_burns_as_much_at_either_cell_size():
         pine = 0.5 + 0.5 * np.sin(x / 1500 + y / 1100)
         mix = np.stack([pine, 0 * pine, 1 - pine], -1)
         e = [ellipses(mix, np.hypot(dx, dy), np.arctan2(dy, dx), Weather(3, 8, 18, 3, 5, s)) for s in (0, 80, 200, 310)]
-        out.append([spread(k, np.ones((n, n)), cell, p, 150)[0].sum() * cell**2 / 1e4 for k in e for p in ((3130, 5210), (6420, 4870))])
+        out.append([spread(k, np.ones((n, n)), cell, p, 190)[0].sum() * cell**2 / 1e4 for k in e for p in ((3130, 5210), (6420, 4870))])
     a, b = np.array(out)
     assert (a > 10).all() and b.mean() == pytest.approx(a.mean(), rel=0.15) and np.allclose(b, a, rtol=0.35)
 
