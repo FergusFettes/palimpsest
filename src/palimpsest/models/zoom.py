@@ -1,7 +1,7 @@
 """Opening a box of a filed history at finer cells: what stands in each coarse cell is shared out inside it, and the cells around go on sending seed.
 
-A history holds each species' crowns by coarse cell, no ages and no habitats, so both are assumed here: crowns go where a species would grow fastest, and ages
-are those of ground wiped at random once in `INTERVAL` years."""
+A history holds each species' crowns by coarse cell, no sizes and no habitats. So the box is first filled by rule (crowns where a species would grow fastest, ages as on
+ground wiped at random once in INTERVAL years), then grows by itself for SETTLE years, and last each species is scaled in each coarse cell to what is filed."""
 
 from __future__ import annotations
 
@@ -10,6 +10,8 @@ import numpy as np
 from .drift import ring
 
 INTERVAL = 300.0  # years; weald's own reset, which is all that wipes stands in the joined history
+SETTLE = 150  # years an opened box grows its own sizes and places before it is scaled; tried at 0 and 150
+MOST = 8.0  # times a species' stems may be scaled up at once
 RIM = 3  # coarse cells around the box that send seed
 
 
@@ -40,6 +42,14 @@ def share_out(coarse_m2, area, pull) -> tuple[np.ndarray, np.ndarray]:
     total = w.sum(2).reshape(rows, k, cols, k, -1).sum((1, 3))
     each = np.divide(coarse_m2, total, out=np.zeros_like(total), where=total > 0)
     return w * each.repeat(k, 0).repeat(k, 1)[:, :, None], np.where(total > 0, 0.0, coarse_m2)
+
+
+def back_to(coarse_m2, have_m2) -> np.ndarray:
+    """What to multiply each species' stems by, by fine cell and species, so that every coarse cell holds what is filed. A species that died out in a cell stays out."""
+    k = have_m2.shape[0] // coarse_m2.shape[0]
+    rows, cols = coarse_m2.shape[:2]
+    have = have_m2.reshape(rows, k, cols, k, -1).sum((1, 3))
+    return np.divide(coarse_m2, have, out=np.zeros_like(have), where=have > 0).clip(0, MOST).repeat(k, 0).repeat(k, 1)
 
 
 def seed_around(h, bp: int, box, taxa, shape, cell_m: float, disp_m, seed_m2) -> np.ndarray:

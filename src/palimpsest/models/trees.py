@@ -384,9 +384,9 @@ class Trees(Process):
         self.seen = self._see()
 
     def scale(self, times):
-        """Multiply the stems by cell, habitat and species, whole stems, right on average."""
+        """Multiply the stems by cell and species, in every habitat alike; whole stems, right on average."""
         n, rng = np.asarray(self.trees["n"]), np.random.default_rng([20261224, self.seed, 2])
-        self.trees = self.trees | {"n": jnp.asarray(np.floor(n * times[..., None] + rng.random(n.shape)).astype(n.dtype))}
+        self.trees = self.trees | {"n": jnp.asarray(np.floor(n * times[:, :, None, :, None] + rng.random(n.shape)).astype(n.dtype))}
         self.ledger = {k: np.zeros(len(self.taxa)) for k in self.ledger} | {"planted": np.asarray(self.trees["n"], float).sum((0, 1, 2, 4))}
         self.seen = self._see()
 

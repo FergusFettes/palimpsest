@@ -15,7 +15,7 @@ from palimpsest.parts import YEAR
 BOX, FROM, TO = (480_000, 190_000, 490_000, 200_000), 100, 0
 
 
-def main(cell=250, seed=1, settle=150):
+def main(cell=250, seed=1, settle=zoom.SETTLE):
     t0 = time.time()
     h = History(Path("runs/histories/weald-on-wold.npz"))
     w = build(dict(world="place", box=list(BOX), size=cell, precision="float32", weather="average", seed=seed, deer=-1))
@@ -32,9 +32,7 @@ def main(cell=250, seed=1, settle=150):
     if settle:
         w.advance(settle * YEAR)
         for _ in range(3):  # whole stems and a limit on each step leave a little over
-            have = big()
-            times = np.where(have > 0, np.clip(want / np.maximum(have, 1e-9), 0, 8), 0)
-            trees.scale(times.repeat(k, 0).repeat(k, 1)[:, :, None])
+            trees.scale(zoom.back_to(want * ha, trees.crown_m2()))
     first = big()
     was, now = want, zoom.crowns(h, TO, BOX, taxa)
     print(f"the filed maps of {FROM} and {TO} BP themselves: by square, off {100 * np.abs(was - now).sum(-1).mean() / now.sum(-1).mean():.0f}%")
