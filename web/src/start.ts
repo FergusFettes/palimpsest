@@ -2,7 +2,7 @@
 import { app } from "./app.svelte";
 import { ask } from "./server";
 
-export type Wanted = { opened?: { history: string; bp: number }; world?: string; size?: number; model?: string; precision?: string; disturbance?: string; water?: string; weather?: string; begins?: number; seed: number; box?: number[]; name?: string; from?: string };
+export type Wanted = { opened?: { history: string; bp: number }; world?: string; size?: number; model?: string; precision?: string; disturbance?: string; water?: string; weather?: string; begins?: number; seed: number; box?: number[]; name?: string; wood?: string; from?: string };
 
 /** This world again from year 0. The old one stays open, one step back in the browser. */
 export function again() {

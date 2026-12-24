@@ -11,8 +11,9 @@ from importlib import resources
 from pathlib import Path
 
 from . import history
+from . import starts as grown
 from .history import FOLDER, History, histories
-from .session import Live, Recorded, runs, start_settings, starts
+from .session import Live, Recorded, runs, start_settings, starts, woods
 
 MAX_WORLDS = 8
 TYPES = {"bin": "application/octet-stream", "json": "application/json", "html": "text/html; charset=utf-8", "css": "text/css; charset=utf-8", "js": "text/javascript; charset=utf-8", "txt": "text/plain; charset=utf-8"}
@@ -70,7 +71,7 @@ class Hub:
         if path == "/menu":
             with self.lock:
                 live = [dict(id=k, years=s.world.t // 12, players=len(s.world.accounts), **{a: v for a, v in s.settings.items() if a != "start"}) for k, s in self.open.items() if s.kind == "live"]
-            return js({"worlds": live, "runs": runs(self.root), "starts": starts(self.root), "histories": histories(self.root)})
+            return js({"worlds": live, "runs": runs(self.root), "starts": starts(self.root), "woods": woods(), "histories": histories(self.root)})
         if path == "/britain":
             from .models.ground import overview
             from .session import pack
@@ -96,7 +97,10 @@ class Hub:
             from .models.places import find
 
             return js({"places": find(str(q.get("text", ""))[:80])})
-        if path == "/new" and "from" in q:
+        if path == "/new" and "wood" in q:
+            name = str(q["wood"])
+            q = grown.settings(name) | {"name": name.split("-")[0].capitalize(), "seed": q.get("seed", 1)}
+        elif path == "/new" and "from" in q:
             kept = start_settings(self.root, q["from"])
             may = ("model", "precision", "disturbance", "starts") + (() if kept["world"] == "island" else ("seed",))  # an island's seed is its shape
             q = kept | {k: v for k, v in q.items() if k in may}
