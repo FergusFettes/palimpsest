@@ -6,6 +6,7 @@
   import FindPlace, { type Found } from "./FindPlace.svelte";
   import { Picker, type Box, type Pin } from "./picker.js";
   import { ask, bin } from "./server";
+  import { nav } from "./nav.svelte";
   import { fresh, type Wanted } from "./start";
   import { dice, fmt, toRef } from "./util";
 
@@ -70,7 +71,7 @@
     const failed = (e: Error) => app.say(e.message);
     ask<Menu>("/menu").then((m) => (menu = m)).catch(failed);
     loading ??= bin<{ nx: number; ny: number; x0: number; y1: number }>("/britain").then((r) => { const n = r!.h.nx * r!.h.ny; picker.load(r!.h, r!.take16(n), r!.take(n)); }).catch((e) => { loading = null; throw e; });
-    loading.then(tick).then(() => picker.look()).catch(failed);
+    loading.then(tick).then(() => { const p = nav.home && nav.pin; if (p) found({ x: p.e * 1000, y: p.n * 1000, n: toRef(Math.floor(p.e / 10), Math.floor(p.n / 10)) }); else picker.look(); }).catch(failed);
   });
 
   const close = () => (app.worlds = false);
@@ -82,12 +83,17 @@
     fresh(o, then);
   }
   const named = (x: Old, n?: string) => n || x.square || NAMES[x.world] || x.world;
-  const others = $derived(menu?.worlds.filter((x) => x.id !== app.id) ?? []);
-  function play(name: string) { close(); app.serial(async () => app.open((await ask<{ id: string }>("/play", { name })).id, "play")); }
+  const others = $derived(menu?.worlds.filter((x) => x.id !== app.id || nav.home) ?? []);
+  function play(name: string) { close(); go(name, "/play", "play"); }
+  function go(name: string, how: string, then?: "play") {
+    const make = () => ask<{ id: string }>(how, { name });
+    if (nav.home) nav.start(name, null, "", make, true, then);
+    else app.serial(async () => app.open((await make()).id, then));
+  }
   function resume(name: string) {
     close();
-    app.waiting = { title: "Opening the saved world", text: "It carries on from its last year." };
-    app.serial(async () => app.open((await ask<{ id: string }>("/resume", { name })).id));
+    if (!nav.home) app.waiting = { title: "Opening the saved world", text: "It carries on from its last year." };
+    go(name, "/resume");
   }
 </script>
 
@@ -111,9 +117,9 @@
       <div class="go2"><button class="b go" id="new" disabled={!!bad} onclick={() => begin("play")}>Start from bare ground</button><button class="b" id="newpaint" disabled={!!bad} onclick={() => begin("paint")}>Paint a forest first</button></div>
       <div id="menu">
         {#if menu?.woods.length}<h3>Grown woods</h3>{#each menu.woods as x (x.names[0])}<button class="run" title="One of {x.names.length} woods grown there with different luck, picked at random" onclick={() => { close(); fresh({ wood: x.names[(Math.random() * x.names.length) | 0], seed: dice() }, "play"); }}><b>{x.place}</b><small>{fmt(x.years)} years grown, {x.size < 1000 ? `${x.size} m` : `${x.size / 1000} km`} cells</small></button>{/each}<small>For trying storms, fire, drought or deer on a full-grown wood. Not for how a wood grows up.</small>{/if}
-        {#if menu?.histories.length}<h3>All of Britain, played back</h3>{#each menu.histories as x (x.name)}<button class="run" onclick={() => (location.hash = `past=${x.name}:`)}><b>{x.title}</b><small>{x.frames} pictures</small></button>{/each}{/if}
+        {#if menu?.histories.length}<h3>All of Britain, played back</h3>{#each menu.histories as x (x.name)}<button class="run" onclick={() => { close(); location.hash = `past=${x.name}:`; }}><b>{x.title}</b><small>{x.frames} pictures</small></button>{/each}{/if}
         {#if menu?.starts?.length}<h3>Starting forests</h3>{#each menu.starts as x (x.name)}<button class="run" onclick={() => { close(); fresh({ from: x.name, seed: dice() }, "play"); }}><b>{x.name}</b><small>{x.title}</small></button>{/each}{/if}
-        {#if others.length}<h3>Open now</h3>{#each others as x (x.id)}<button class="run" onclick={() => { close(); app.open(x.id); }}><b>{named(x, x.name)}</b><small>year {fmt(x.years)}</small></button>{/each}{/if}
+        {#if others.length}<h3>Open now</h3>{#each others as x (x.id)}<button class="run" onclick={() => { close(); if (nav.home) nav.enter(x.id); else app.open(x.id); }}><b>{named(x, x.name)}</b><small>year {fmt(x.years)}</small></button>{/each}{/if}
         {#if menu?.runs.length}<h3>Saved runs</h3>{#each menu.runs as x (x.name)}<div class="runrow"><button class="run" onclick={() => play(x.name)}><b>{x.name}</b><small>{named(x, x.place)}, {fmt(x.years)} years</small></button><button class="b sm" title="Open it as a live world, from its last year. The saved run stays as it is." onclick={() => resume(x.name)}>Carry on</button></div>{/each}{/if}
       </div>
     </div>

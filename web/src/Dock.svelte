@@ -26,10 +26,10 @@
 </script>
 
 <section id="dock" class={["p", { side, wide: app.W!.can_blow, both: app.W!.can_light }]} aria-label="Act on the land">
-  {#if app.latest > app.ends[0]}
+  {#if app.ends.length}
     <div id="tape">
       <button class="b sm" title="One year back (,)" aria-label="One year back" disabled={app.year <= app.ends[0]} onclick={() => app.goto(app.year - 1)}>‹</button>
-      <input id="seek" type="range" min={app.ends[0]} max={app.latest} value={app.year} aria-label="Year on show" aria-valuetext={app.tell(app.year)} oninput={(e) => app.goto(+e.currentTarget.value)}>
+      <input id="seek" type="range" min={app.ends[0]} max={Math.max(app.latest, app.ends[0] + 1)} value={app.year} disabled={app.latest <= app.ends[0]} aria-label="Year on show" aria-valuetext={app.tell(app.year)} oninput={(e) => app.goto(+e.currentTarget.value)}>
       <button class="b sm" title="One year on (.)" aria-label="One year on" disabled={app.recorded && app.year >= app.latest} onclick={() => app.goto(app.year + 1)}>›</button>
       {#if app.recorded}<b>Recorded</b>{:else}<button class="b sm" title="Back to the last year worked out" disabled={!app.behind} onclick={() => app.goto(app.latest)}>{app.tell(app.latest)}</button>{/if}
     </div>

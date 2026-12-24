@@ -1,16 +1,15 @@
 <script lang="ts">
   import { app } from "./app.svelte";
   import Icon from "./Icon.svelte";
+  import { nav } from "./nav.svelte";
   import { again } from "./start";
   import { fmt } from "./util";
   let { about, save }: { about: () => void; save: () => void } = $props();
-  // the national run this place was opened from, at its date, or the one looked at last
-  const back = $derived.by(() => { const o = app.W?.settings.opened; return o?.history ? `#past=${o.history}:lead@${o.bp}` : localStorage["past"] || "#past="; });
   const full = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen());
 </script>
 
 <section id="time" class="p" aria-label="Time">
-  <a id="bback" href={back} title="Back to the map of all Britain">‹ All of Britain</a>
+  <button id="bback" title="Back up to the map of Britain (b)" onclick={() => nav.leave()}>‹ Britain</button>
   <div id="year" aria-live="off"><small>Year</small><span id="y">{app.dated ? app.tell(app.year) : fmt(app.year)}</span></div>
   <button class="ib" id="bagain" title="Start again from {app.tell(0).toLowerCase()}" aria-label="Start again from the first year" disabled={app.recorded || !app.F?.t} onclick={again}><Icon name="again" /></button>
   <button id="play" title="Play or pause (space)" onclick={() => app.togglePlay()}><Icon name={app.playing ? "pause" : "play"} /></button>
