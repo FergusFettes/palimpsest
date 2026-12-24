@@ -92,8 +92,6 @@ class Water(Process):
         if by_square and res < 1000:
             from wold.engine.squares import squares
 
-            if places.bog.any():
-                raise ValueError("there is bog here, and wold's water by the square would work it as dry ground; leave by_square out")
             self.squares = squares(places, share[at][:, [not c.treeless for c in classes]].sum(-1), box, res, *at)
             places, where = self.squares.places, (self.squares.bounds, 1000, self.squares.rows, self.squares.columns)
         self.rain, self.record, self.off_km, self.picks, self.stream, raw = rain, None, 0.0, np.zeros(0, int), None, Raw(list(RAW), download=False)

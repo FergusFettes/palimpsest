@@ -316,6 +316,16 @@ def test_small_cells_may_share_the_water_of_their_square(tmp_path):
 
 
 @have
-def test_water_by_the_square_is_refused_where_there_is_bog():
-    with pytest.raises(ValueError, match="bog"):
-        build(dict(world="place", box=[253_000, 749_000, 263_000, 759_000], size=250, precision="float32", deer=-1, by_square=True))
+def test_water_by_the_square_keeps_bog_apart():
+    """Rannoch is part bog. Expect the bog's cells still the wetter, though many squares hold both."""
+    w = build(dict(world="place", box=[253_000, 749_000, 263_000, 759_000], size=250, precision="float32", deer=-1, weather="average", by_square=True))
+    w.advance(2 * YEAR)
+    m = water_of(w)
+    from wold.engine.site import read_cells
+
+    bog = np.asarray(read_cells(w.parts[0].root, w.parts[0].box, *np.nonzero(m.land))[0].bog)
+    bog = bog if bog.ndim == 1 else bog.any(1)
+    assert 0 < bog.mean() < 1
+    slope = [c.name for c in w.parts[0].classes].index("lower_slope")
+    d, has = m.now["water_depth"].mean(-1)[m.land][:, slope], m.area[:, slope] > 0
+    assert np.median(d[bog & has]) < np.median(d[~bog & has])
