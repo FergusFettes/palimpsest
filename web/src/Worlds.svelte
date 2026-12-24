@@ -31,7 +31,7 @@
   const bad = $derived(island ? "" : cells > MOST ? `That is ${fmt(cells)} cells and the most is ${fmt(MOST)}. Use larger cells or a smaller box.`
     : (Math.min(wide, high) * 1000) / size < 10 ? `Too small. Each side needs at least ${size / 100} km at this cell size.` : "");
   const estimate = $derived.by(() => {
-    const v = (120000 / cells) * ({ light: 0.5, full: 0.28, height: 1 }[model] ?? 1) * (island || water === "bucket" ? 1 : 0.7);
+    const v = (120000 / cells) * ({ light: 0.55, shared: 0.5, full: 0.28, height: 1 }[model] ?? 1) * (island || water === "bucket" ? 1 : 0.7);
     return `${fmt(cells)} cells. Roughly ${v < 10 ? fmt(Math.max(1, v)) : fmt(Math.round(v / 10) * 10)} years a second once it runs. ${own || size === 1000 ? "" : "The first time, the ground takes about 10 to 40 seconds to cut. After that it is kept."}`;
   });
 
@@ -101,7 +101,7 @@
       <div class="opts">
         <label>Cell size<select id="size" bind:value={size} onchange={() => (picker.cell = size)}>{#each sizes as [v, t] (v)}<option value={v}>{t}</option>{/each}</select></label>
         {#if !island}<label id="widelab">Width and height, km<span class="two"><input class="txt" id="bw" type="number" min="1" aria-label="Width, km" value={wide} oninput={(e) => measure(+e.currentTarget.value, high)}><input class="txt" id="bh" type="number" min="1" aria-label="Height, km" value={high} oninput={(e) => measure(wide, +e.currentTarget.value)}></span></label>{/if}
-        <label>Trees<select id="model" bind:value={model}><option value="light">20 diameter classes, faster</option><option value="full">40 diameter classes</option><option value="height">20 height classes, weald's older rules</option></select></label>
+        <label>Trees<select id="model" bind:value={model}><option value="light">10 diameter classes, faster</option><option value="shared">20 fixed diameter classes, as before 24 December</option><option value="full">40 diameter classes</option><option value="height">20 height classes, weald's older rules</option></select></label>
         <label>Storms and fire<select id="disturbance" bind:value={disturbance}><option value="reset">Random, 1 in 300 years</option><option value="storm+fire">Storms and fire, early models</option><option value="storm">Storms, early model</option><option value="fire">Fire, early model</option><option value="none">None</option></select></label>
         {#if !island}<label>Water and weather<select id="water" bind:value={water}><option value="recorded">Wet and dry years</option><option value="average">Average year, repeated</option><option value="bucket">Older rules, faster</option></select></label>{/if}
         {#if !island}<label title="Leave it empty for a world without dates. A dated year from 1950 to 2025 has the weather it really had">First year<input class="txt" id="begins" type="number" min="1000" max="2100" placeholder="No date" bind:value={begins}></label>{/if}
