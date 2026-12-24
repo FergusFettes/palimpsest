@@ -1,44 +1,41 @@
-"""How fast a fire crosses ground of which only a share can burn, and how much of that share it reaches. Patches lie by chance on a fine square
-map; fire goes from patch to patch, also over a corner if one of the two beside it burns, as in models/fire.py. Prints the table held there.
-Run: uv run python tools/joined.py"""
+"""How far a fire gets on ground of which only a share can burn. Patches lie by chance on a square lattice; fire goes from patch to patch, also over a
+corner if one of the two beside it burns. A row is a fire that would reach R patches in its time if all could burn; a number is the pace that gives the
+same burned area on even ground: sqrt(burned / share). Prints THROUGH of models/fire.py. Run: uv run python tools/joined.py"""
 
 import numpy as np
 from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import dijkstra
 
-N, SEEDS = 401, 12
-SHARES = (0.593, 0.61, 0.63, 0.65, 0.7, 0.75, 0.8, 0.85, 0.9, 0.95, 1.0)
+SHARES = np.round(np.arange(0.05, 1.001, 0.05), 2)
+FIRES = {2: 4000, 5: 1500, 10: 600, 20: 240, 40: 60, 80: 16}
 
 
-def once(p, seed):
-    """(speed, share of the burnable reached) with the time to a ring at 0.4 N, from a start in the middle that joins up with the rest."""
-    on = np.random.default_rng([seed, 5]).random((N, N)) < p
-    k = np.arange(N * N).reshape(N, N)
+def burned(p, reach, seed):
+    """Patches burned, from a start on ground that burns."""
+    n = 2 * int(reach * 1.1) + 3
+    on = np.random.default_rng([seed, reach, 7]).random((n, n)) < p
+    on[n // 2, n // 2] = True
+    k = np.arange(n * n).reshape(n, n)
     a, b, d = [], [], []
     for dy, dx in ((0, 1), (1, 0), (1, 1), (1, -1)):
-        y, x = slice(0, N - dy), slice(max(0, -dx), N - max(0, dx))
-        yy, xx = slice(dy, N), slice(max(0, dx), N + min(0, dx))
+        y, x = slice(0, n - dy), slice(max(0, -dx), n - max(0, dx))
+        yy, xx = slice(dy, n), slice(max(0, dx), n + min(0, dx))
         go = on[y, x] & on[yy, xx]
         if dy and dx:
             go &= on[y, xx] | on[yy, x]
         a.append(k[y, x][go]), b.append(k[yy, xx][go]), d.append(np.full(go.sum(), np.hypot(dx, dy)))
-    g = coo_matrix((np.concatenate(d), (np.concatenate(a), np.concatenate(b))), (N * N, N * N)).tocsr()
-    j, i = np.mgrid[:N, :N] - N // 2
-    r = np.hypot(i, j)
-    for start in np.argsort(r.ravel(), kind="stable")[:400]:
-        t = dijkstra(g, directed=False, indices=start).reshape(N, N)
-        ring = (np.abs(r - 0.4 * N) < 2) & np.isfinite(t)
-        if on.ravel()[start] and ring.sum() > 20:
-            inside = on & (r < 0.35 * N)
-            return 0.4 * N / t[ring].mean(), np.isfinite(t)[inside].mean()
-    return 0.0, 0.0
+    g = coo_matrix((np.concatenate(d), (np.concatenate(a), np.concatenate(b))), (n * n, n * n)).tocsr()
+    return int((dijkstra(g, directed=False, indices=n // 2 * n + n // 2, limit=reach) <= reach).sum())
+
+
+def row(reach, shares=SHARES, first=0):
+    full = burned(1.0, reach, 0)
+    return np.array([np.sqrt(np.mean([burned(p, reach, first + s) for s in range(FIRES[reach])]) / full / p) for p in shares])
 
 
 def main():
-    full = once(1.0, 0)[0]
-    for p in SHARES:
-        v = np.array([once(p, s) for s in range(SEEDS)])
-        print(f"{p:.3f}  speed {v[:, 0].mean() / full:.3f} ± {v[:, 0].std() / full:.3f}   reached {v[:, 1].mean():.3f} ± {v[:, 1].std():.3f}", flush=True)
+    for reach in FIRES:
+        print(f"    ({', '.join(f'{v:.2f}' for v in row(reach))}),  # {reach}", flush=True)
 
 
 if __name__ == "__main__":

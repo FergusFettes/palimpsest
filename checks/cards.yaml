@@ -8,6 +8,7 @@
     "1.4": {title: "Season by kind of ground, Scotland 2009 to 2020", for: F}
     "1.5": {title: "Area burned by year, dry years against wet", for: F, parked: "needs a record by year, not yet used for anything: docs/parked.md"}
     "1.6": {title: "Which trees a fire kills", for: F, parked: "weald's rule, weald's card"}
+    "1.7": {title: "What burns on patchy ground, against fires sent from patch to patch", for: F}
 2:
   title: Seed from outside
   checks:
