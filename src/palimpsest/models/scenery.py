@@ -19,8 +19,8 @@ from .cuts import HOME
 
 RAW = Path("raw").expanduser()
 RIVERS, NAMES = "os_open_rivers/oprvrs_gpkg_gb.zip", "os_open_names/opname_csv_gb.zip"
-LINES = Path("britain-280331b6.npz").expanduser()
-LINES_SUM = "c7d918bdb336daac4c690a849fa6c0b48e63fd343069921ec2251fc2550d4122"
+LINES = Path("britain-recorded-3f8ee24f.npz").expanduser()
+LINES_SUM = "42889e6ad168cac71e5fd6d997230d15a91dff81ccc0ea6527801259f7a9571a"
 LINE_M, NORTH, ACROSS = 50, 1_230_000, 13_200  # wold's river lines: their pixels, and their grid
 KINDS = {"City": ("town", 5), "Town": ("town", 4), "Village": ("town", 2), "Hamlet": ("town", 1), "Hill Or Mountain": ("hill", 3), "Inland Water": ("water", 4),
          "Tidal Water": ("water", 4), "Bay": ("water", 3), "Valley": ("hill", 2), "Woodland Or Forest": ("wood", 1)}
