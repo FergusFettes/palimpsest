@@ -62,9 +62,9 @@ def test_a_small_world_of_all_three(tmp_path):
     """Storms, fires and deer on real ground. Expect sane numbers, whole books, and the same bits after a save and in a replay."""
     w = build(dict(world="britain", square="SE82", size=10, precision="float32", water="engine", weather="recorded", disturbance="storm+fire", starts=50.0))
     parts = {p.name: p for p in w.parts}
-    t, water = parts["trees"], parts["trees"].water
+    t = parts["trees"]
     w.advance(6 * YEAR)
-    f = water.year(6, t.ground.now)
+    f = {k: v[0] for k, v in t.ground.forcing(range(0, 1)).items()}
     land = w.grid.land
     assert -15 < f["tas"][land].min() and f["tas"][land].max() < 30 and 200 < f["pr"][land].sum(-1).mean() < 4000
     assert f["aet_pet_tm"].min() >= 0 and f["aet_pet_tm"].max() <= 1.0001 and f["water_depth"].shape[-1] == 12 and f["water_depth"].max() <= 10

@@ -107,6 +107,8 @@ class Process:
     events: tuple[str, ...] = ()  # written fields that are zero unless something happened
     visible: tuple[str, ...] = ()  # written fields an actor may see
     handles: tuple[str, ...] = ()  # command kinds that change this process
+    leads = False  # sets out each step before the others live it: runs first, from the fields as the step begins, and dates its own to then
+    suffers: tuple[str, ...] = ()  # events that strike this process as soon as they are published
     drifts = False  # takes `drift(how)`: seed from outside the map
     knobs: tuple[dict, ...] = ()  # experimenter settings: key, label, min, max, step, value, unit
 
@@ -122,6 +124,12 @@ class Process:
 
     def publish(self) -> Fields:
         return {}
+
+    def see(self, fields: Fields) -> None:
+        """The fields in `reads` as they stand now. Called before anything is done by hand, and after a load."""
+
+    def suffer(self, fields: Fields, t: int) -> None:
+        """The events in `suffers`, published at time t."""
 
     def effect(self, kind: str, share: np.ndarray, what: str) -> tuple[float, dict]:
         """Carry out an accepted command on a share (0 to 1) of each cell. Returns how much of it was done (0 to 1,

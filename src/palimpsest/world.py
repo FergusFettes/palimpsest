@@ -2,7 +2,9 @@
 
 At each moment, in this order:
   1. every process whose exchange is due covers its steps up to now, reading only what was published before
-     now; then all of them publish. The order they are listed in cannot change the result.
+     now; then all of them publish, and what struck (a fire) strikes those who suffer it. The order they are listed in
+     cannot change the result. A process that leads (the year's weather and water) runs before the rest, from the
+     fields as its step begins, and dates its own to then.
   2. actors whose turn it is get a view and return commands.
   3. commands sent for this moment are carried out.
 
@@ -22,6 +24,9 @@ import numpy as np
 from .actors import POLICIES, view_of
 from .commands import Account, Blow, Command, Drift, Experiment, Light, Paint, Refused, judge
 from .parts import YEAR, Board, Fields, Grid, Process, painted
+
+
+FORMAT = 2  # of a saved run. 1, until 24 December 2026, kept the water inside the trees
 
 
 class World:
@@ -62,16 +67,24 @@ class World:
             if bad := set(p.reads.values()) - {"last", "mean"}:
                 raise ValueError(f"{p.name}: unknown way to read {sorted(bad)}")
 
-    def _post(self, p: Process, fields: Fields):
+    def _post(self, p: Process, fields: Fields, t: int | None = None):
         if set(fields) != set(p.writes):
             raise ValueError(f"{p.name} published {sorted(fields)}, declared {sorted(p.writes)}")
-        self.board.post(self.t, fields, p.events)
+        self.board.post(self.t if t is None else t, fields, p.events)
 
     # ---- time ------------------------------------------------------------------------------------
 
     def _cover(self, targets: dict[str, int]):
-        ran = []
+        ran, far = [], max((targets.get(p.name, 0) for p in self.parts if not p.leads), default=0)
         for p in self.parts:
+            while p.leads and (t0 := self.covered[p.name]) < far:
+                for a, b, fields in self.board.segments(p.reads, t0, t0 + p.step, p.step):
+                    p.run(a, b, fields)
+                self.covered[p.name] = t0 + p.step
+                self._post(p, p.publish(), t0)
+        for p in self.parts:
+            if p.leads:
+                continue
             t0, t1 = self.covered[p.name], targets.get(p.name, 0)
             if t1 > t0:
                 for a, b, fields in self.board.segments(p.reads, t0, t1, p.step):
@@ -80,14 +93,26 @@ class World:
                 ran.append(p)
         for p in ran:
             self._post(p, p.publish())
+        self._strike({k for p in ran for k in p.events})
         needed: dict[str, int] = {}
         for p in self.parts:
             for k in p.reads:
                 needed[k] = min(needed.get(k, self.covered[p.name]), self.covered[p.name])
         self.board.trim(needed)
 
+    def _strike(self, events: set[str]):
+        for p in self.parts:
+            if any(k in events and self.board.date(k) == self.t and self.board.now(k).any() for k in p.suffers):
+                p.suffer({k: self.board.now(k) for k in p.suffers}, self.t)
+                self._post(p, p.publish())
+
     def _catch_up(self):
         self._cover({p.name: self.t - self.t % p.step for p in self.parts})
+        self._show()
+
+    def _show(self):
+        for p in self.parts:
+            p.see({k: self.board.now(k) for k in p.reads})
 
     def _next(self) -> int:
         times = [self.t - self.t % p.exchange + p.exchange for p in self.parts]
@@ -318,7 +343,7 @@ class World:
     def save(self, path) -> Path:
         path = Path(path)
         path.mkdir(parents=True, exist_ok=True)
-        meta = {"settings": self.settings, "t": self.t, "seq": self.seq, "covered": self.covered, "digest": self.digest(),
+        meta = {"format": FORMAT, "settings": self.settings, "t": self.t, "seq": self.seq, "covered": self.covered, "digest": self.digest(),
                 "accounts": [asdict(a) for a in self.accounts.values()], "waiting": [c.as_dict() for c in self.waiting],
                 "board": {k: [t for t, _ in past] for k, past in self.board.past.items()}}
         (path / "run.json").write_text(json.dumps(meta, indent=1))
@@ -333,14 +358,22 @@ class World:
         """Put a freshly built world, with the same settings, into a saved state."""
         path = Path(path)
         meta, books = read_run(path)
+        if meta.get("format", 1) != FORMAT:
+            raise ValueError("this run was saved before weather and water were a part of their own, and cannot go on; it can still be watched")
         with np.load(path / "state.npz") as z:
-            for p in self.parts:
-                head = f"part/{p.name}/"
-                p.load({k[len(head):]: z[k] for k in z.files if k.startswith(head)})
-            self.board = Board()
-            for k, times in meta["board"].items():
-                for i, t in enumerate(times):
-                    self.board.post(t, {k: z[f"board/{i}/{k}"]})
+            saved = {k: z[k] for k in z.files}
+        states: dict[str, Fields] = {name: {} for name in meta["covered"]}
+        for k, v in saved.items():
+            if k.startswith("part/"):
+                name, key = k[5:].split("/", 1)
+                states[name][key] = v
+        past = {k: [(t, saved[f"board/{i}/{k}"]) for i, t in enumerate(times)] for k, times in meta["board"].items()}
+        for p in self.parts:
+            p.load(states[p.name])
+        self.board = Board()
+        for k, kept in past.items():
+            for t, v in kept:
+                self.board.post(t, {k: v})
         self.t, self.seq, self.covered = meta["t"], meta["seq"], meta["covered"]
         self.log, self.experiments = books
         for a in meta["accounts"]:
@@ -351,6 +384,7 @@ class World:
         self.waiting = [Command(**c) for c in meta["waiting"]]
         if self.digest() != meta["digest"]:
             raise ValueError(f"{path} did not load to the state it was saved from")
+        self._show()
         return self
 
     def replay(self, log: list[dict], experiments: list[dict], until: int) -> World:

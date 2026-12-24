@@ -169,11 +169,12 @@ def build(given: dict | None = None) -> World:
 
         water = Water(ground.root, ground.box, ground.grid.land, ground.publish()["site_fraction"], ground.classes, s["seed"], s["weather"], s["streams"], s["ground"] == "wet", s["rain"], s["begins"])
         s["streams"] = water.streams
-    trees = Trees(ground.classes, s["model"], int(s["exchange_years"]), s["precision"], s["drift"], native, water, wet=s["ground"] == "wet", disturbance=s["disturbance"], storm_adapt=s["storm_adapt"])
-    parts = [ground, trees]
+    trees = Trees(ground.classes, s["model"], int(s["exchange_years"]), s["precision"], s["drift"], native, water.writes if water else (), wet=s["ground"] == "wet", disturbance=s["disturbance"], storm_adapt=s["storm_adapt"])
+    parts = [ground, trees, *([water] if water else [])]
+    recorded = s["weather"] == "recorded"
     if trees.burns:
         ground.for_fire()
-        parts.append(Fire(ground.classes, s["starts"]))
+        parts.append(Fire(ground.classes, s["starts"], water is not None, recorded))
     if trees.windy:
         parts.append(Storm(*ground.national(), ground.lift(), ground.publish()["site_fraction"]))
     from .models.deer import Deer
@@ -185,7 +186,7 @@ def build(given: dict | None = None) -> World:
         if not fits:
             raise ValueError("deer need cells of 500 m or less and a place of 400 km² or less")
         f = ground.publish()
-        parts.append(Deer(f["site_fraction"], np.array([c.wetness for c in ground.classes]), f["base_status"], np.array([c.treeless for c in ground.classes])))
+        parts.append(Deer(f["site_fraction"], np.array([c.wetness for c in ground.classes]), f["base_status"], np.array([c.treeless for c in ground.classes]), recorded))
     w = World(ground.grid, parts, s["seed"], s["scientific"], s | {"versions": VERSIONS | ({"ground_store": ground.store} if s["world"] != "island" else {})})
     for p in s["start"]:
         w.paint(Paint.from_dict(p), record=False)

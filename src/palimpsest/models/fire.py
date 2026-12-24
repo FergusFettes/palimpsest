@@ -35,7 +35,7 @@ WET_AFTER_RAIN = 150.0  # % moisture of fine fuel after a wet day
 EXTINCTION = 30.0  # % moisture above which nothing takes
 GREEN = 5.5  # open ground in leaf takes fire this many times less often (Nikonovas et al. 2024: "a factor of 5-6")
 RAIN_HALF = 4.0  # mm a day at which half of days are wet
-YEAR_SPREAD = 0.5  # spread (log) of a month's rain between years
+YEAR_SPREAD = 0.5  # spread (log) of a month's rain between years, where no recorded rain is given
 HOT_SPREAD = 3.0  # °C, spread of a day's maximum about the month's
 WIND_MEAN = 4.5  # m/s at 10 m
 REGROWTH = 10.0  # years until burned ground has its fuel back
@@ -272,10 +272,14 @@ class Fire(Process):
     visible = ()
     knobs = (dict(key="starts", label="Fires started, by people or lightning", min=0, max=100, step=0.5, unit="per 100 km² a year"),)
 
-    def __init__(self, classes, starts=1.0):
-        self.classes = classes
+    def __init__(self, classes, starts=1.0, yearly=False, recorded=False):
+        """yearly: some part publishes each year's own weather and water. recorded: its rain already differs between years, so none is dealt here."""
+        self.classes, self.year, self.spread = classes, "year_" if yearly else "", 0.0 if recorded else YEAR_SPREAD
+        if yearly:
+            self.reads = self.reads | dict.fromkeys(("year_tas", "year_pr", "year_wetness"), "last")
         self.values = {"starts": float(starts)}
-        self.wet = np.array([1.0 if c.treeless else c.wetness for c in classes])
+        self.treeless = np.array([c.treeless for c in classes])
+        self.wet = np.array([1.0 if c.treeless else c.wetness for c in classes])  # share of each habitat too wet to burn
         self.filming, self._film = False, []
 
     def start(self, grid, seed):
@@ -291,7 +295,12 @@ class Fire(Process):
         self.burned, self.power, self.shown = np.zeros(self.age.shape), np.zeros(self.grid.shape), np.zeros(self.age.shape)
 
     def begin(self, fields):
+        self.see(fields)
+
+    def see(self, fields):
         self.fields = fields
+        if self.year:
+            self.wet = np.where(self.treeless, 1.0, np.clip(fields["year_wetness"], 0, 1))
 
     # ---- the ground under a fire -------------------------------------------------------------------
 
@@ -328,14 +337,14 @@ class Fire(Process):
     # ---- a year ------------------------------------------------------------------------------------
 
     def run(self, t0, t1, fields):
-        self.fields = fields
+        self.see(fields)
         self._ground = self._slope(fields["elevation"])
         for y in range(t0 // YEAR, t1 // YEAR):
             self._clear()
             self.age = self.age + 1
             self.last = []
             rng = np.random.default_rng([self.seed, 0xF14E, y])
-            wetter = np.exp(rng.normal(0, YEAR_SPREAD, 12) - YEAR_SPREAD**2 / 2)
+            wetter = np.exp(rng.normal(0, self.spread, 12) - self.spread**2 / 2)
             land = np.argwhere(self.grid.land)
             n = rng.poisson(self.values["starts"] * len(land) * self.grid.cell_ha / 1e4)
             days = np.sort(rng.random(n))
@@ -359,8 +368,8 @@ class Fire(Process):
 
     def draw(self, rng, f, month, wetter, cell) -> Weather:
         """The day someone drops a match."""
-        t, day = float(f["tas"][cell][month]), float(f["dtr"][cell][month])
-        rain = float(f["pr"][cell][month]) * wetter / MONTH_DAYS[month]
+        t, day = float(f[self.year + "tas"][cell][month]), float(f["dtr"][cell][month])
+        rain = float(f[self.year + "pr"][cell][month]) * wetter / MONTH_DAYS[month]
         dry = int(rng.geometric(rain / (rain + RAIN_HALF) if rain > 0 else 1e-3)) - 1
         return Weather(month, min(dry, 60), t + day / 2 + rng.normal(0, HOT_SPREAD), t - day / 2, WIND_MEAN * math.sqrt(-4 / math.pi * math.log(1 - rng.random())), 360 * rng.random())
 
@@ -407,7 +416,7 @@ class Fire(Process):
 
     def notes(self):
         return [dict(what="Fire", status="prior", text=f"{self.values['starts']:g} fires started per 100 km² a year, which is assumed; most fail to take. Spread follows Canadian equations under trees and Cairngorm heather burns in the open. "
-                     "All open ground counts as heather. Wind, dry spells and fuel are stand-ins. A fire burns for hours, never days. Peat and soil do not burn. weald decides which trees die.")]
+                     "All open ground counts as heather. " + ("Warmth, rain and wet ground are those of the year the trees live. " if self.year else "") + "Wind, the days between rains and fuel are stand-ins. A fire burns for hours, never days. Peat and soil do not burn. weald decides which trees die.")]
 
     # ---- pictures ----------------------------------------------------------------------------------
 

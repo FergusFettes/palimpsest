@@ -1,7 +1,7 @@
-"""wold's water engine under the trees, year by year. The only module that runs it.
+"""The year's weather, and wold's water engine under it. The only module that runs the engine.
 
-Each year brings its own weather, the crowns of the year before catch and drink the rain, and the trees get back
-how far their thirst was met and how long their roots stood in water."""
+Each year is set out before anything lives it: its own warmth, rain and evaporation, and what they leave in the ground once the
+crowns standing at its start have caught and drunk their share. Trees, fire and deer all read the same year."""
 
 from __future__ import annotations
 
@@ -12,6 +12,7 @@ import numpy as np
 from weald.ground.synthetic import MONTH_DAYS
 from weald.processes import water as rules
 
+from ..parts import YEAR, Process
 from .cuts import HOME, RAW
 from .ground import STORE
 from .scenery import LINES, checked
@@ -37,8 +38,18 @@ def nearest(box) -> tuple[float, float, float]:
     return a, b, far(a, b)
 
 
-class Water:
-    """`year(y, climate)` gives the trees their water for year y; `accept(cover)` hears of the crowns that stood at its end."""
+AIR = ("tas", "pr", "pet")
+
+
+class Water(Process):
+    """Publishes the year to come: `year_tas`, `year_pr` and `year_pet` by the month, and in weald's own terms `year_aet_pet_tm` (thirst met by
+    habitat, 0 to 1), `year_moisture` (the same over the cell), `year_wetness` (growing months with roots in water, 0 to 1), `year_gdd55` and
+    `year_water_depth` (m, by the month). `usual_...` is a mean of these over about the last ten years, and nothing but zeros before the first."""
+
+    name = "water"
+    step = exchange = YEAR
+    leads = True
+    reads = dict.fromkeys((*AIR, "crown_cover"), "last")
 
     def __init__(self, root, box, land, share, classes, seed: int, weather: str = "recorded", streams: str = "", wet: bool = True, rain: str = "haduk", begins: int = 0):
         """streams: one of STREAMS, or "" for the first if wold's river lines are on this disk and the second if not.
@@ -81,6 +92,26 @@ class Water:
         self.engine = Engine(places, ["simple"], [self.streams], ["on" if wet else "bare"], **({} if wet else DRY_GROUND))
         self.felt = {}  # by the year's number, what its weather was like on the whole map, for the page; nothing reads it back
         self.usual = None  # index, wetness and depth to water, a mean that forgets
+        self.writes = (*(f"year_{k}" for k in (*AIR, "gdd55", *self.given(self._none()))), *(f"usual_{k}" for k in self.given(self._none())))
+        self.filming, self._film = False, []
+
+    def _none(self):
+        return {"index": np.zeros(self.shape), "wetness": np.zeros(self.shape)} | ({"depth": np.zeros((*self.shape, 12))} if self.wet else {})
+
+    def start(self, grid, seed):
+        air = np.zeros((*self.shape[:2], 12))
+        self.now = dict.fromkeys(AIR, air) | {"gdd55": np.zeros(self.shape[:2])} | self.given(self._none())
+        return self.publish()
+
+    def run(self, t0, t1, fields):
+        self.accept(fields["crown_cover"])
+        for y in range(t0 // YEAR, t1 // YEAR):
+            self.now = self.year(y, fields)
+            if self.filming:
+                self._film.append(((y + 1) * YEAR, self.pixels()))
+
+    def publish(self):
+        return {f"year_{k}": v for k, v in self.now.items()} | {f"usual_{k}": v for k, v in self.given(self.usual or self._none()).items()}
 
     def _pick(self, y: int) -> int:
         from wold.engine import draw
@@ -139,14 +170,13 @@ class Water:
 
     def state(self) -> dict:
         e = self.engine
-        return ({f"water/{k}": np.array(v) for k, v in e.state.items()} | {"water/seen": np.array(e.seen), "water/books": np.array(e.books)}
-                | ({f"water/usual/{k}": v for k, v in self.usual.items()} if self.usual else {}))
+        return {k: np.array(v) for k, v in e.state.items()} | {"seen": np.array(e.seen), "books": np.array(e.books)} | {f"usual/{k}": v for k, v in (self.usual or {}).items()}
 
     def load(self, state: dict):
         e = self.engine
-        e.state = {k: np.ascontiguousarray(state[f"water/{k}"]).copy() for k in e.state}
-        e.seen, e.books = np.array(state["water/seen"]), np.array(state["water/books"])
-        self.usual = {k: np.array(state[f"water/usual/{k}"]) for k in ("index", "wetness", *(["depth"] if self.wet else []))} if "water/usual/index" in state else None
+        e.state = {k: np.ascontiguousarray(state[k]).copy() for k in e.state}
+        e.seen, e.books = np.array(state["seen"]), np.array(state["books"])
+        self.usual = {k: np.array(state[f"usual/{k}"]) for k in self._none()} if "usual/index" in state else None
 
     def maps(self) -> dict:
         """Cell means over the last years, 0 to 1: thirst met, and growing months with roots in water. None before the first year."""
@@ -156,8 +186,20 @@ class Water:
         a[self.land] = self.engine.places.area
         return {k: np.where(self.land, (v * a).sum(-1) / np.maximum(a.sum(-1), 1e-9), 0.0) for k, v in self.usual.items() if k != "depth"}
 
-    def note(self) -> dict:
-        return dict(what="Water", status="modelled", text="wold's engine, year by year: soil, snow and a water table in every habitat, and the trees' own shade and thirst. "
+    def look(self) -> list:
+        return [dict(key="thirst", group="Water", label="Thirst met", type="ramp", ramp="wet", status="modelled", unit="%", per=100 / 255, max=100, text="Water the trees' ground gave over what they wanted, over about the last ten years, by wold's engine."),
+                dict(key="soaked", group="Water", label="Roots in water", type="ramp", ramp="wet", status="modelled", unit="%", per=100 / 255, max=100, text="Share of the root zone under water in the growing months, over about the last ten years, by wold's engine. Low ground is likely too dry.")]
+
+    def pixels(self) -> dict:
+        m = self.maps()
+        return {k: np.round(255 * m[v]).astype("u1") if m else np.zeros(self.shape[:2], "u1") for k, v in (("thirst", "index"), ("soaked", "wetness"))}
+
+    def film(self) -> dict:
+        out, self._film = dict(self._film), []
+        return out
+
+    def notes(self) -> list:
+        return [dict(what="Weather and water", status="modelled", text="wold's engine, year by year: soil, snow and a water table in every habitat, and the trees' own shade and thirst. "
                     + ("Streams lend what they carry that month, to the ground they reach; what one square kilometre takes is not missed by the next. " if self.stream else "Streams lend water without limit, so dry years beside them are too mild. ")
                     + ((f"Each year from {self.record.years[0]} to {self.record.years[-1]} has its own weather; later ones are dealt from the last {LATE} of them, which is assumed: no change of climate to come. Weather is told as" if self.begins else f"Years are dealt from {self.record.years[0]} to {self.record.years[-1]}, as")
-                       + f" departures recorded {self.off_km:.0f} km from here" + (", the rain by the Met Office's 5 km grid." if self.rain == "haduk" else ".") if self.record else "Every year is the average year."))
+                       + f" departures recorded {self.off_km:.0f} km from here" + (", the rain by the Met Office's 5 km grid." if self.rain == "haduk" else ".") if self.record else "Every year is the average year.") + " Trees, fire and deer all live the same year.")]
