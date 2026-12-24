@@ -99,7 +99,7 @@ export class Atlas {
     this.tex = {}; ["uElev", "uLand", "uCE", "uCL", "uCol", "uTree", "uCover", "uTree0", "uCover0", "uFelled"].forEach((n, i) => { this.tex[n] = [i, g.createTexture()]; g.uniform1i(g.getUniformLocation(pr, n), i); });
     this.u = n => g.getUniformLocation(pr, n);
     this.cam = {x: 0, y: 0, s: 1}; this.show = {rivers: true, names: true, contours: true, relief: true, cells: false}; this.moving = false;
-    this.mode = 0; this.fade = {uCover: 1, uTree: 1}; this.fell = 0; this.crown = 0; this.marks = () => {};
+    this.mode = 0; this.fade = {uCover: 1, uTree: 1}; this.fell = 0; this.crown = 4; this.marks = () => {};
   }
   put(n, w, h, kind, data, smooth) {
     const g = this.g, [i, t] = this.tex[n], F = {f: [g.R32F, g.RED, g.FLOAT], r: [g.R8, g.RED, g.UNSIGNED_BYTE], rg: [g.RG8, g.RG, g.UNSIGNED_BYTE], c: [g.RGBA8, g.RGBA, g.UNSIGNED_BYTE]}[kind];
@@ -152,13 +152,16 @@ export class Atlas {
   leave() { if (this.lead) this.lead.twin = null; this.lead = null; }
   keep() { const l = this.lead; if (l) Object.assign(this, {cam: l.cam, fade: l.fade, show: l.show, moving: l.moving, fell: l.fell, crown: l.crown, marks: l.marks}); }
   draw() { if (this.twin) this.twin.draw(); if (!this.due) { this.due = true; requestAnimationFrame(() => { this.due = false; this.now(); }); } }
+  // Style 4 is the closed canopy, and little trees once a metre fills a pixel of the page.
+  get style() { return this.crown !== 4 ? this.crown : this.cam.s >= 1 ? 2 : 3; }
+
   now() {
     if (!this.nx) return;
     this.keep();
     const {r, w, h} = this.size(), g = this.g, u = this.u, c = this.cam;
     g.viewport(0, 0, this.el.width, this.el.height);
     g.uniform2f(u("uC"), c.x, c.y); g.uniform2f(u("uRes"), this.el.width, this.el.height); g.uniform2f(u("uSize"), this.W, this.H); g.uniform1f(u("uS"), c.s * r); g.uniform1f(u("uCell"), this.cell);
-    g.uniform1f(u("uFc"), this.fade.uCover); g.uniform1f(u("uFell"), this.fell); g.uniform1f(u("uFt"), this.fade.uTree); g.uniform1f(u("uEx"), this.ex); g.uniform1f(u("uRelief"), this.show.relief ? 1 : 0); g.uniform1i(u("uMode"), this.mode); g.uniform1i(u("uSmooth"), this.show.cells ? 0 : 1); g.uniform1i(u("uCrown"), this.crown); g.uniform1i(u("uHas"), this.around ? 1 : 0);
+    g.uniform1f(u("uFc"), this.fade.uCover); g.uniform1f(u("uFell"), this.fell); g.uniform1f(u("uFt"), this.fade.uTree); g.uniform1f(u("uEx"), this.ex); g.uniform1f(u("uRelief"), this.show.relief ? 1 : 0); g.uniform1i(u("uMode"), this.mode); g.uniform1i(u("uSmooth"), this.show.cells ? 0 : 1); g.uniform1i(u("uCrown"), this.style); g.uniform1i(u("uHas"), this.around ? 1 : 0);
     g.uniform2f(u("uCtx"), this.around ? this.around.x : 0, this.around ? this.around.y : 0);
     const st = [5, 10, 25, 50, 100, 250].find(v => v * this.ex * c.s > 1.3 * Math.sqrt(this.ex)) || 250; this.step = st; g.uniform1f(u("uStep"), this.show.contours ? st : 0);
     g.drawArrays(g.TRIANGLES, 0, 3);

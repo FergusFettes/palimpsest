@@ -52,7 +52,7 @@ class App {
   month = $state(-1);
   solo = $state<number | null>(null);
   show = $state<Show>({ rivers: true, names: true, contours: true, relief: true, cells: false, deer: true });
-  crown = $state(+(localStorage.crown ?? 0)); // how a tree is drawn
+  crown = $state(+(localStorage.trees ?? 4)); // how a tree is drawn
   backdrop = $state(false);
   climate = $state(false); // is its panel open
   worlds = $state(false);
@@ -387,7 +387,7 @@ class App {
   }
 
   setCrown(k: number) {
-    localStorage.crown = k;
+    localStorage.trees = k;
     this.crown = this.map.crown = k;
     this.map.draw();
   }
