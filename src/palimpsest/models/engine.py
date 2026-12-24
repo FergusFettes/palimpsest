@@ -51,11 +51,12 @@ class Water(Process):
     leads = True
     reads = dict.fromkeys((*AIR, "crown_cover"), "last")
 
-    def __init__(self, root, box, land, share, classes, seed: int, weather: str = "recorded", streams: str = "", wet: bool = True, rain: str = "haduk", begins: int = 0):
+    def __init__(self, root, box, land, share, classes, seed: int, weather: str = "recorded", streams: str = "", wet: bool = True, rain: str = "haduk", begins: int = 0, lived=()):
         """streams: one of STREAMS, or "" for the first if wold's river lines are on this disk and the second if not.
         wet: wold's rules of 23 December 2026: grass between crowns, floodplain soil that holds its water, fens, and a floor at sea level. Not wet: as before.
         rain: how it differs between years. haduk: the Met Office's 5 km grid at the middle of the box. terraclimate: the record that gives warmth and evaporation, whose rain swings too little.
-        begins: the date of year 0, or 0 for a world without dates. A dated year has its own recorded weather where there is any."""
+        begins: the date of year 0, or 0 for a world without dates. A dated year has its own recorded weather where there is any.
+        lived: recorded years this world lives first, in this order, before years are dealt."""
         from wold.engine import DRY_GROUND, Engine, Record
         from wold.engine.site import read_cells
         from wold.engine.stream import limits
@@ -88,6 +89,9 @@ class Water(Process):
             except (FileNotFoundError, MissingRaw):
                 if streams:
                     raise
+        self.lived = list(lived)
+        if self.lived and (lost := set(self.lived) - set(self.record.years.tolist() if self.record else [])):
+            raise ValueError(f"no weather is recorded for {', '.join(map(str, sorted(lost)))}")
         self.streams = "limited" if self.stream else "river"
         self.engine = Engine(places, ["simple"], [self.streams], ["on" if wet else "bare"], **({} if wet else DRY_GROUND))
         self.felt = {}  # by the year's number, what its weather was like on the whole map, for the page; nothing reads it back
@@ -117,6 +121,8 @@ class Water(Process):
         from wold.engine import draw
 
         years, late = self.record.years, 0
+        if y < len(self.lived):
+            return int(np.flatnonzero(years == self.lived[y])[0])
         if self.begins:
             if len(k := np.flatnonzero(years == self.begins + y)):
                 return int(k[0])
