@@ -29,3 +29,4 @@ Looked at and left alone, 24 December 2026:
 
 - `vigour()` is weald's own reduction of growth. The "limits" wetness rule changes seedlings and killing, not growth, and no world of ours turns fertility on (`test_paint.py`).
 - A fire inside one cell is not half as strong as it should be: the head's strength is not the cell's (`test_fire.py`, and the first row above).
+- Ranges by date. `native.LIMITS` holds today's, on worlds of any date, and the notes say so. Dated stumps (librarian, native-ranges-1.md, second half) have pine on Lewis about 3900 to 2150 BC and on the north mainland about 3400 to 2200 BC; Harris, Benbecula and Barra are not known, and before 3900 BC there is no answer without the pollen kept for scoring. Needed only when a world of that age is opened in the far north or on Lewis.
