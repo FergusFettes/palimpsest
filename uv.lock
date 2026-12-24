@@ -556,7 +556,7 @@ requires-dist = [
     { name = "pyyaml", specifier = ">=6.0.5" },
     { name = "weald", git = "ssh://git@github.com/FergusFettes/weald?rev=bc9a0811c6a8dd743f01e140a427b3d1dfe2e40d" },
     { name = "wights", git = "ssh://git@github.com/FergusFettes/wights?rev=9db020d9f218cf44bb15b1170eb2298ee564068e" },
-    { name = "wold", git = "ssh://git@github.com/FergusFettes/wold?rev=5eb4eee2d14055bd8815256eb816b175c6c1fc25" },
+    { name = "wold", git = "ssh://git@github.com/FergusFettes/wold?rev=68f4a91c33f19bad2559ca3cfe4bfb61f22713bc" },
 ]
 
 [package.metadata.requires-dev]
@@ -1144,7 +1144,7 @@ dependencies = [
 [[package]]
 name = "wold"
 version = "0.1.0"
-source = { git = "ssh://git@github.com/FergusFettes/wold?rev=5eb4eee2d14055bd8815256eb816b175c6c1fc25#5eb4eee2d14055bd8815256eb816b175c6c1fc25" }
+source = { git = "ssh://git@github.com/FergusFettes/wold?rev=68f4a91c33f19bad2559ca3cfe4bfb61f22713bc#68f4a91c33f19bad2559ca3cfe4bfb61f22713bc" }
 dependencies = [
     { name = "geopandas" },
     { name = "h5netcdf" },

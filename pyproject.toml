@@ -27,7 +27,7 @@ module-name = "palimpsest"
 
 [tool.uv.sources]
 weald = { git = "ssh://git@github.com/FergusFettes/weald", rev = "bc9a0811c6a8dd743f01e140a427b3d1dfe2e40d" }
-wold = { git = "ssh://git@github.com/FergusFettes/wold", rev = "5eb4eee2d14055bd8815256eb816b175c6c1fc25" }
+wold = { git = "ssh://git@github.com/FergusFettes/wold", rev = "68f4a91c33f19bad2559ca3cfe4bfb61f22713bc" }
 wights = { git = "ssh://git@github.com/FergusFettes/wights", rev = "9db020d9f218cf44bb15b1170eb2298ee564068e" }
 
 [tool.pytest.ini_options]
