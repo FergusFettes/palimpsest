@@ -1,10 +1,11 @@
 // A finished run of the whole country, played back: two maps on one clock.
 import { ask, bin } from "./server";
-import { RAMPS } from "./ramps";
+import { KINDS, LAYERS, RAMPS } from "./ramps";
 import { rgb } from "./util";
 
 export type About = { key: string; label: string; type: "u1" | "u2" | "i2"; group?: string; text?: string; none?: number; labels?: string[]; colours?: string[]; lo: number; step: number; unit: string; max: number; ramp: string; digits?: number };
-export type Head = { nx: number; ny: number; west: number; north: number; cell_m: number; title: string; credit: string; faults: string; layers: About[]; years_bp: number[]; cells: number; elevation: boolean };
+export type Head = { nx: number; ny: number; west: number; north: number; cell_m: number; title: string; credit: string; faults: string; layers: About[]; years_bp: number[]; cells: number; elevation: boolean; events: Event[] };
+export type Event = { bp: number; east: number; north: number; kind: string; text: string; path?: [number, number][]; km2?: number };
 export type Entry = { name: string; title: string; frames: number };
 type Raw = Uint8Array | Uint16Array | Int16Array;
 export type Run = { name: string; h: Head; cell: Int32Array; land: Uint8Array; at: Int32Array; shade: Float32Array; data: Map<string, Promise<Raw>>; means: Record<string, (number | null)[]>; over: string };
@@ -18,6 +19,7 @@ const ground = () => (relief ??= bin<{ nx: number; ny: number; x0: number; y1: n
 export function open(name: string): Promise<Run> {
   if (!runs.has(name)) runs.set(name, (async () => {
     const [r, g] = await Promise.all([bin<Head>("/history", { name }), ground()]), h = r!.h, n = h.cells;
+    for (const a of h.layers) { a.ramp = LAYERS[a.key] ?? a.ramp; a.colours = a.labels?.map((l, i) => KINDS[l] ?? a.colours![i]); }
     const bytes = r!.take(4 * n), cell = new Int32Array(bytes.slice().buffer), land = r!.take(n * h.years_bp.length), own = h.elevation ? new Int16Array(r!.take16(n).buffer) : null;
     const at = new Int32Array(h.nx * h.ny).fill(-1), shade = new Float32Array(n);
     cell.forEach((v, i) => (at[v] = i));

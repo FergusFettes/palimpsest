@@ -52,6 +52,7 @@ class App {
   month = $state(-1);
   solo = $state<number | null>(null);
   show = $state<Show>({ rivers: true, names: true, contours: true, relief: true, cells: false, deer: true });
+  crown = $state(+(localStorage.crown ?? 0)); // how a tree is drawn
   backdrop = $state(false);
   climate = $state(false); // is its panel open
   worlds = $state(false);
@@ -383,6 +384,12 @@ class App {
   overlay(k: keyof Show, on: boolean) {
     this.show[k] = this.map.show[k] = on;
     paint();
+  }
+
+  setCrown(k: number) {
+    localStorage.crown = k;
+    this.crown = this.map.crown = k;
+    this.map.draw();
   }
 
   resize(r: number) {

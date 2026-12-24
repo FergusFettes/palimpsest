@@ -94,8 +94,10 @@ function one(map: Atlas, l: Layer | null | undefined, fading: boolean) {
 }
 
 const DEAL = [0, 9, 3, 12, 6, 15, 1, 10, 4, 13, 7, 2, 11, 5, 14, 8];
+/** The shape of each kind up close: 1 pointed, 2 low and many-stemmed, 3 thin; the rest are broad. */
+const SHAPE: Record<string, number> = { pine: 1, juniper: 1, hazel: 2, willow: 2, holly: 2, birch: 3, aspen: 3, rowan: 3 };
 /** Sixteen dots a cell, dealt out by each species' share of basal area. */
-function dots({ nx, ny, c, rgb: C }: World, share: Uint8Array) {
+function dots({ nx, ny, c, rgb: C, detail }: World, share: Uint8Array) {
   const T = C.length, out = new Uint8Array(64 * c);
   for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++) {
     const i = y * nx + x, turn = (x * 7 + y * 11) % 16, m = [0, 0, 0];
@@ -106,7 +108,7 @@ function dots({ nx, ny, c, rgb: C }: World, share: Uint8Array) {
       while (t < T - 1 && s < want) s += share[i * T + ++t];
       const d = (DEAL[k] + turn) % 16, o = 4 * ((y * 4 + (d >> 2)) * 4 * nx + x * 4 + (d & 3)), q = C[t];
       for (let j = 0; j < 3; j++) out[o + j] = all ? 0.5 * q[j] + (0.5 * m[j]) / all : [150, 160, 95][j];
-      out[o + 3] = 255;
+      out[o + 3] = all ? 85 * (SHAPE[detail.labels[t]] ?? 0) : 0;
     }
   }
   return out;

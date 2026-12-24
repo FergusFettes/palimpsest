@@ -18,5 +18,6 @@
       {/if}
     {/each}
   </div>
-  <div id="over">{#each over as [k, name] (k)}<label><input type="checkbox" checked={app.show[k]} onchange={(e) => app.overlay(k, e.currentTarget.checked)}>{name}</label>{/each}</div>
+  <div id="over">{#each over as [k, name] (k)}<label><input type="checkbox" checked={app.show[k]} onchange={(e) => app.overlay(k, e.currentTarget.checked)}>{name}</label>{/each}
+    {#if app.view === "forest"}<label title="How a tree is drawn up close. A mark stands for a share of the wood, not one stem">Trees <select value={app.crown} onchange={(e) => app.setCrown(+e.currentTarget.value)}>{#each ["Round", "Clumps from above", "Little trees", "Closed canopy"] as t, k (k)}<option value={k}>{t}</option>{/each}</select></label>{/if}</div>
 </section>

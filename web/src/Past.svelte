@@ -3,13 +3,14 @@
   import Icon from "./Icon.svelte";
   import PastMap from "./PastMap.svelte";
   import { ask } from "./server";
-  import { open, type Entry, type Run } from "./playback";
+  import { open, type Entry, type Event, type Run } from "./playback";
   import { fmt } from "./util";
 
   type Side = { run: string; key: string };
   let list: Entry[] = $state([]), sides: Side[] = $state([]), got: Record<string, Run> = $state.raw({});
   let year = $state(11700), playing = $state(false), speed = $state(8), trouble = $state(""), relief = $state(true);
   let view = $state({ x: 0, y: 0, s: 0 }); // the British grid, km, at the middle of a map, and pixels a km
+  let mark: Event | null = $state.raw(null);
   let at: { e: number; n: number } | null = $state(null);
 
   const years = $derived([...new Set(sides.flatMap((s) => got[s.run]?.h.years_bp ?? []))].sort((a, b) => b - a));
@@ -59,6 +60,10 @@
     return () => (stop = true);
   });
 
+  function pick(e: Event | null) {
+    mark = e;
+    if (e) { playing = false; year = years.find((y) => y <= e.bp) ?? year; view = { x: e.east / 1000, y: e.north / 1000, s: Math.max(view.s, 4) }; }
+  }
   function toggle() { if (!playing && i === years.length - 1) year = years[0]; playing = !playing; }
   function keys(e: KeyboardEvent) {
     if (/SELECT/.test((e.target as HTMLElement).tagName)) return;
@@ -72,7 +77,7 @@
 <main id="past">
   <div id="pair">
     {#each sides as s, k (k)}
-      {#if got[s.run]}<PastMap run={got[s.run]} key={s.key} {list} {year} {relief} {at} hover={(p) => (at = p)} bind:view change={(r, key) => change(k, r, key)} />{/if}
+      {#if got[s.run]}<PastMap run={got[s.run]} key={s.key} {list} {year} {relief} {at} {mark} {pick} hover={(p) => (at = p)} bind:view change={(r, key) => change(k, r, key)} />{/if}
     {/each}
     {#if trouble}<p class="p note">{trouble}</p>{/if}
   </div>

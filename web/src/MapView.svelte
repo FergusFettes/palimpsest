@@ -18,7 +18,7 @@
 
   onMount(() => {
     try { app.map = new Atlas(gl, top); } catch (e) { app.waiting = { title: "The map cannot be drawn", text: (e as Error).message }; return; }
-    app.map.marks = marks;
+    app.map.marks = marks; app.map.crown = app.crown;
     return scroll(top);
   });
 
