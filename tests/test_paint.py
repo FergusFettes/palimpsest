@@ -52,7 +52,7 @@ def test_cover_mix_and_limits_are_what_was_asked():
     assert np.allclose(stands, trees.ledger["planted"] + trees.ledger["recruited"] - trees.ledger["died"] - trees.ledger["felled"])
 
 
-@pytest.mark.parametrize("model", ["light", "full", "height"])
+@pytest.mark.parametrize("model", ["light", "shared", "full", "height"])
 def test_an_age_gives_the_height_weald_grows_to(monkeypatch, model):
     """Thin stands that get no seedlings, set down as saplings and grown 60 years, against stands painted at 60. The height
     classes start at 30: their saplings lag weald's own curve by a fifth."""

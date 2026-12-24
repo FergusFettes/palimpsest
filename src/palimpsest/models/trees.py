@@ -28,7 +28,7 @@ NAMES = {"birch": ("Betula pendula and pubescens", "silver downy"), "pine": ("Pi
          "willow": ("Salix, from caprea and alba", "goat white sallow"), "juniper": ("Juniperus communis", "common"), "aspen": ("Populus tremula", "poplar"),
          "yew": ("Taxus baccata", "english"), "holly": ("Ilex aquifolium", "european"), "rowan": ("Sorbus aucuparia", "mountain ash")}
 HEIGHT = dict(establishment="weald", gdd_scale="forclim", growth_state="height", canopy="weald", light_curve="weald", bin_axis="height", bin_flux="centre")  # weald's rules before 22 December 2026
-MODELS = {"light": dict(n_bins=20), "full": dict(n_bins=40), "height": dict(n_bins=20) | HEIGHT}
+MODELS = {"light": dict(n_bins=10, bin_move="mean"), "shared": dict(n_bins=20), "full": dict(n_bins=40), "height": dict(n_bins=20) | HEIGHT}
 PLANTED_PER_HA = 2500.0
 MOST_STEMS_HA = 10_000.0  # young trees have small crowns: without a limit, 80% cover of seedlings is a million stems
 NEEDLES = ("pine", "juniper", "yew")
@@ -550,7 +550,9 @@ class Trees(Process):
                              drink=wet.get("aet_pet_tm"), wet=wet.get("wetness")))
         stems = np.zeros((len(SIZES), len(self.taxa)))
         for t in range(len(self.taxa)):
-            np.add.at(stems[:, t], np.searchsorted(SIZES, self._classes(t)[2], side="right") - 1, n[:, :, t].sum((0, 1)))
+            here = n[:, :, t]
+            thick = np.where(here > 0, flat(self.trees["d"])[:, :, t], SIZES[0]) if "d" in self.trees else np.broadcast_to(self._classes(t)[2], here.shape)
+            np.add.at(stems[:, t], (np.searchsorted(SIZES, thick, side="right") - 1).ravel(), here.ravel())
         return dict(habitats=rows, sizes=list(SIZES), stems=np.round(stems / ha, 2).tolist())
 
     def stops(self, species: str) -> np.ndarray:

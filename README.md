@@ -17,7 +17,7 @@ uv run pytest
 40,000 of them. 1 km cells are read from ``. Finer ground is cut by wold when it is first asked for, in 10 to 40
 seconds and without the network, from the files in `wold/data/raw/` and `sim/data/raw/`. Cuts and the name index are kept in
 `~/.cache/palimpsest/` (`PALIMPSEST_CACHE`), which may be deleted. They use 50 m terrain, leave out reservoirs, drains and canals, and follow rivers 20 km outside
-the box, so a river that rises further away comes out too small. Climate has no detail below 1 km. The island is invented. **Models:** `light` has 20 diameter classes, `full` has 40, `height` has 20 height classes and weald's rules from before 22 December 2026;
+the box, so a river that rises further away comes out too small. Climate has no detail below 1 km. The island is invented. **Models:** `light` has 10 diameter classes that keep the mean size of their stems, as weald's joined runs do now; `shared` has the 20 of before 24 December 2026, `full` has 40 of that kind, `height` has 20 height classes and weald's rules from before 22 December 2026;
 on the island `light` also drops the mix of dry and wet ground inside a cell.
 
 **Water.** On real ground wold's engine follows soil water, snow and a water table in every habitat, year by year. The crowns of the year before shade the ground and drink,
