@@ -78,6 +78,8 @@ def test_a_world_of_the_past_has_that_dates_weather():
     assert (b - a)[2:5].max() < 0 and np.abs(b - a).max() < 4
     assert np.array_equal(now.board.now("site_fraction"), then.board.now("site_fraction"))
     assert any("6,000 years before 1950" in n["text"] for n in then.parts[0].notes())
+    told = lambda w: "ranges, on a world of the past" in str(next(p for p in w.parts if p.name == "trees").notes())  # noqa: E731
+    assert told(then) and not told(now)
     for bad in ({"past": 6000, "weather": "recorded"}, {"past": 20_000}, {"past": 6000, "world": "island", "square": "", "size": 32}):
         with pytest.raises(ValueError):
             build(s | bad)
@@ -91,7 +93,7 @@ def made(tmp_path, monkeypatch):
     oak[..., :15], alder[..., 12, 12] = 4000, 6000
     oak[..., 12, 12] = 0
     about = dict(lo=0, step=1, unit="m2/ha", max=10000, ramp="green")
-    with Writer(tmp_path / FOLDER / "made.npz", years_bp=[6000], land=land, west=470_000, north=438_000, cell_m=1000, title="Made up", credit="", faults="", label="too late, and wetter than it was") as w:
+    with Writer(tmp_path / FOLDER / "made.npz", years_bp=[6000], land=land, west=470_000, north=438_000, cell_m=1000, title="Made up", credit="", faults="", ground={"given": {"grown": {"label": "too late, and wetter than it was"}}}) as w:
         w.layer(oak, key="crown_oak", label="Oak", **about)
         w.layer(alder, key="crown_alder", label="Alder", **about)
         w.head["void"] = {"crown": "alder", "from": 0.9, "text": "made up."}

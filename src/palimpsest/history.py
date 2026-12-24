@@ -39,8 +39,8 @@ FIXED = {"head", "years_bp", "cell", "land"}
 class Writer:
     """Write a run layer by layer, so no more than one layer need be in memory."""
 
-    def __init__(self, path: Path, *, years_bp, land, west: float, north: float, cell_m: float, title: str, credit: str, faults: str, elevation=None, label: str | None = None):
-        """land: frames by rows by columns. elevation: rows by columns, metres. label: MapGround.settings()["given"]["grown"]["label"]."""
+    def __init__(self, path: Path, *, years_bp, land, west: float, north: float, cell_m: float, title: str, credit: str, faults: str, elevation=None, ground: dict | None = None):
+        """land: frames by rows by columns. elevation: rows by columns, metres. ground: MapGround.settings() of a run on wold's ground; what it says of its bogs goes into the head."""
         land = np.asarray(land, bool)
         t, self.ny, self.nx = land.shape
         years = np.asarray(years_bp, "<i4")
@@ -49,9 +49,7 @@ class Writer:
         self.cell = np.flatnonzero(land.any(0)).astype("<i4")
         self.frames, self.path, self.part = t, Path(path), Path(path).with_suffix(".part")
         self.head = dict(nx=self.nx, ny=self.ny, west=west, north=north, cell_m=cell_m, title=title, credit=credit, faults=faults, layers=[])
-        if label is not None:
-            if not (label := str(label).strip()):
-                raise ValueError("the label of the peat is empty")
+        if label := (ground or {}).get("given", {}).get("grown", {}).get("label"):
             self.head |= dict(label=label, faults=f"Bogs: {label}. {faults}".strip())
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self.zip = zipfile.ZipFile(self.part, "w", zipfile.ZIP_DEFLATED, compresslevel=4)
