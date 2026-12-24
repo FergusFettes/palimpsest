@@ -68,6 +68,9 @@ compares it with Britain's fire records: sizes are about right on open ground, t
 **Storm** (an experiment) sends one gust over the whole map, as strong everywhere on open ground, and shows what fell. weald decides which trees: the wind's load on the crown, less what taller
 neighbours shelter, against the roots' hold (after ForestGALES). Its rule is new, and which species fall first is not to be trusted.
 
+**Grown starts and shocks.** `tools/shock.py` grows a wood on one of four shared boxes, keeps it in `runs/starts/`, and runs thirty years on from it with one written event (the droughts of 1976 and 1995, the winter of 1963, a gale, a fire after drought) beside the same wood without it. A start is refused once
+weald, wold, the ground or its settings have changed. It says what an event does, not how often one comes, and is no use for questions of growth or arrival. The gale is one gust everywhere, not 1987's own map.
+
 **Precision.** The page starts worlds in 32-bit, for trying things; `record` and code use 64-bit, for runs to keep. 32-bit is up to 1.9 times faster and gives nearly the same forest: on one
 Humber square over 600 years shares moved by 0.003 points, where another seed moves them by 2.4. It is written in the run's settings
 and a scientific run refuses it.
