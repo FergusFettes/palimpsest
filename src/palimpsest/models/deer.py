@@ -1,5 +1,5 @@
 """Red deer on the trees' ground: wights' animals, one by one and month by month. The forest shades their food and shelters them;
-they do not yet eat the trees, because what wights has them browse is not good enough to drive a wood."""
+asked to browse, they eat the young trees too, by wights' docs/loop.md."""
 
 from __future__ import annotations
 
@@ -13,9 +13,15 @@ PER_KM2 = 40  # the most that can be let go at once
 ROUND_M = 3000.0  # how far round water a deer walks sooner than swim, wights' own
 WADE = 0.5  # share of a cell under water from which it is water to a deer
 KIND = ("hinds", "stags", "calves")
+CHOICES = ("scottish", "hainich")  # what deer pick among trees: two studies that disagree
+BODIES = {"default": {}, "working": dict(breed=1.0, build=0.08, womb_size=0.75)}  # wights' own, and the one it asks to be counted by: at their limit one crashes in 7 years of 100, the other in 4
+OCTOBER = 9  # after it a held herd is brought down to its number
+BROWSE = 3  # the food that is young trees
 
 
 def _pasture():
+    from dataclasses import replace
+
     from wights.herd import Land
     from wights.reluctance import WATER
     from wights.standin import AIR_SD, GROW, SHELTER, Square, Supply
@@ -30,6 +36,12 @@ def _pasture():
             self.open = np.stack([(share * v).sum(-1) for v in ((1 - w) * b, (1 - w) * (1 - b), w)], -1)
             self.land = Land(cell_m, np.zeros(walkable.shape), walkable, wet=width, water=WATER._replace(round_m=ROUND_M))
 
+        def food(self, month, stock):
+            f = super().food(month, stock)
+            return f if self.browse is None else replace(f, twig=BROWSE)
+
+        browse = None  # kg dry/ha of cell a year of young trees within reach; without it wights' own under crowns, which is nobody's tree
+
         def lay(self, crowns, air):
             self.mean_air = air
             c = np.clip(crowns, 0, 1)[..., None]
@@ -39,6 +51,8 @@ def _pasture():
             yearly = np.zeros((4, 4))
             yearly[0, 0], yearly[1, [0, 2]], yearly[2, [0, 2]], yearly[3, [0, 3]] = p.grassland, p.heath, p.wet, p.wood
             self.yearly = self.cover @ yearly
+            if self.browse is not None:
+                self.yearly[..., BROWSE] = self.browse
             self.wet = self.cover[..., 2] * yearly[2, 0] / np.maximum(self.yearly[..., 0], 1e-9) * p.mire
             self._ungrazed()
             self.age, self.last = kept
@@ -70,19 +84,31 @@ def _pasture():
     return Pasture
 
 
+LOOP = ("under", "came", "let", "offer", "eaten", "bitten", "lived")  # what deer that browse remember from month to month
+
+
 class Deer(Process):
     name = "deer"
     step, exchange = MONTH, YEAR
     reads = {"cover": "last", "tas": "last"}
 
-    def __init__(self, share, wet, base, treeless, recorded=False):
-        """recorded: some part publishes each year's own warmth as `year_tas`. Without it wights deals the warmth of each month."""
+    def __init__(self, share, wet, base, treeless, recorded=False, browsing="", held=None, twig_mix=0.6, meets=1, body="working"):
+        """browsing: which of wights' tables says what they pick among trees, or nothing for deer that leave trees alone. held: the most deer a km2 left each autumn.
+        twig_mix: how much better they fare on twigs with grass. meets: years between tellings of what they took, the mean of those years.
+        recorded: some part publishes each year's own warmth as `year_tas`. Without it wights deals the warmth of each month."""
         if recorded:
             self.reads = self.reads | {"year_tas": "last"}
         self.share, self.wet, self.base = share[..., ~treeless], wet[~treeless], base[..., ~treeless]
         self.water = share[..., treeless].sum(-1)
+        self.browsing, self.held, self.body = browsing, held, BODIES[body] | {"twig_mix": twig_mix}
+        if browsing:
+            from .trees import BITES, YOUNG
+
+            self.exchange, self.writes = meets * YEAR, BITES
+            self.reads = self.reads | dict.fromkeys(YOUNG, "last")
         self.filming, self._film = False, []
         self.births = self.deaths = 0  # since the last film
+        self.culled = 0  # taken in autumn from a held herd since this world was opened
         self.years, self._year = {}, [0, 0, None]  # by year, for the page: how many, born, died, and the mean fat of the leanest month
 
     @staticmethod
@@ -91,11 +117,52 @@ class Deer(Process):
 
     def start(self, grid, seed):
         self.grid, self.seed = grid, seed
-        return {}
+        if not self.browsing:
+            return {}
+        from wights import browse
+
+        table = getattr(browse, self.browsing.upper())
+        self.choice = np.array([table[t] for t in self.eats])
+        n = (*grid.shape, len(self.eats))
+        self.took = {"browse_lost": np.zeros(n), "browsed": np.zeros(n), "est_scale": np.ones(n)}  # what the trees are told now
+        self.under = self.took["est_scale"]  # est_scale over the year before
+        self.came, self.let = np.zeros(n), np.zeros(n)  # recruits, and the shares let through, over the years a seedling takes
+        self.offer, self.eaten = np.zeros(n), np.zeros(grid.shape)
+        self.bitten, self.lived = np.zeros(n), 0  # added up since the trees were last told
+        return self.publish()
+
+    eats = ()  # the trees' species, in their order
+
+    def publish(self):
+        return dict(self.took) if self.browsing else {}
+
+    def _greet(self, fields):
+        """The first of January: what young trees there are to eat. Seedlings are not counted by the grower, only those that come through, so their
+        number is recruits over the share let through, both summed over the years a seedling takes: one bare year must not empty a browsed wood."""
+        from wights import browse
+
+        keep = 1 - 1 / browse.SEEDLING_YEARS
+        self.came, self.let = keep * self.came + fields["recruits"], keep * self.let + self.under
+        self.under = self.took["est_scale"]
+        seedlings = browse.SEEDLING_YEARS * self.came / np.maximum(self.let, 1e-12)
+        self.offer = browse.offer(fields["young_stems"], fields["young_dbh"], fields["young_height"], seedlings)
+        self.eaten = np.zeros(self.grid.shape)
+        self.food.browse = self.offer.sum(-1)
+        self.food.lay(self.crowns, self.air)
+
+    def _part(self, t):
+        """The last of December: share the year's browsing out among the trees."""
+        from wights import browse
+
+        self.bitten = self.bitten + browse.split(self.eaten, self.offer, self.choice)
+        self.lived += 1
+        if (t + 1) % self.exchange == 0:
+            self.took = browse.effect(self.bitten / self.lived)
+            self.bitten, self.lived = np.zeros_like(self.bitten), 0
 
     def begin(self, fields):
         from scipy import ndimage
-        from wights import Herd
+        from wights import RED_DEER, Herd
 
         g = self.grid
         lake = g.land & (self.water >= WADE)
@@ -106,7 +173,7 @@ class Deer(Process):
         self.values = {"release": 0, "take": 0}
         self.food = _pasture()(self.seed, g.cell_m, self.share, self.wet, self.base, g.land & ~lake, width)
         self._seen(fields)
-        self.herd = Herd(self.food.land, self.food.standing(0), self.seed)
+        self.herd = Herd(self.food.land, self.food.standing(0), self.seed, species=RED_DEER._replace(**self.body))
 
     def _seen(self, fields):
         over = lambda k: np.asarray(fields[k])[self.grid.land].mean(0).astype(float)  # noqa: E731
@@ -120,11 +187,23 @@ class Deer(Process):
         self._seen(fields)
         h = self.herd
         for t in range(t0, t1):
+            if self.browsing and t % YEAR == 0:
+                self._greet(fields)
             if not h.n:
                 h.month = t + 1
                 self._tell(t)
+                if self.browsing and (t + 1) % YEAR == 0:
+                    self._part(t)
                 continue
+            if self.held is not None and t % YEAR == OCTOBER + 1:
+                from wights import hold
+
+                self.culled += len(hold(h, self.held))
             m = h.step(self.food.food(h.month, h.standing))
+            if self.browsing:
+                self.eaten += m.eaten[..., BROWSE] / h.ha
+                if (t + 1) % YEAR == 0:
+                    self._part(t)
             self.births += m.births
             self.deaths += len(m.deaths)
             self._year[0] += m.births
@@ -188,11 +267,18 @@ class Deer(Process):
         if not herd["owed"].any():  # as wights loads a herd saved without it, so older saves still match
             del herd["owed"]
         return ({f"herd/{k}": np.array(v) for k, v in herd.items()} | {"crowns": self.crowns, "air": self.air}
-                | ({} if f.age is None else {"age": f.age, "grew": grew, "last": np.array([month, air])}))
+                | ({} if f.age is None else {"age": f.age, "grew": grew, "last": np.array([month, air])})
+                | ({f"took/{k}": v for k, v in self.took.items()} | {f"loop/{k}": np.array(getattr(self, k)) for k in LOOP} if self.browsing else {}))
 
     def load(self, state):
         f = self.food
         self.crowns, self.air = np.array(state["crowns"]), np.array(state["air"])
+        if self.browsing:
+            self.took = {k: np.array(state[f"took/{k}"]) for k in self.took}
+            for k in LOOP:
+                setattr(self, k, np.array(state[f"loop/{k}"]))
+            self.lived = int(self.lived)
+            f.browse = self.offer.sum(-1)
         f.lay(self.crowns, self.air)
         self.herd.load({k[5:]: v for k, v in state.items() if k.startswith("herd/")})
         f.age, f.last = None, None
@@ -202,6 +288,8 @@ class Deer(Process):
                 f.last = (np.array(state["grew"]), int(state["last"][0]), float(state["last"][1]))
 
     def notes(self):
+        eat = "They eat young trees" if self.browsing else "They do not eat the trees"
+        kept = "are not hunted" if self.held is None else f"are brought down to {self.held:g} a km² each autumn"
         return [dict(what="Red deer", status="prior", text="wights' deer: each with its own sex, age, weight, fat and calf. Their food is a stand-in, not measured here: grass, heath and wet ground by our soils, less under crowns. "
-                     "They do not eat the trees, are not hunted and cannot leave. How many the land carries is not pinned down: the same rules end between 1 and over 100 a km², and herds swing about twice as far as Rum's did. They can lose nine in ten in one year with nothing unusual in the weather, which no real herd is known to do: do not trust the number in any one year. "
+                     f"{eat}, {kept} and cannot leave. How many the land carries is not pinned down: the same rules end between 1 and over 100 a km², and herds swing about twice as far as Rum's did. They can lose two in three in one year with nothing unusual in the weather, which no real herd is known to do: do not trust the number in any one year. "
                      f"Lakes and sea put them off as fjords did collared Norwegian deer; a river narrower than about half a cell ({self.grid.cell_m / 2:g} m) does not.")]

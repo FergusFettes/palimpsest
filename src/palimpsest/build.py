@@ -22,9 +22,9 @@ WATER = ("bucket", "engine")  # weald's monthly bucket on the average year, or w
 CELLS = (100, 250, 1000)  # metres, for a place anyone picks
 MOST_CELLS, LEAST_SIDE = 40_000, 10
 SIZES["place"] = {c: f"{c} m cells" for c in CELLS}
-DEFAULTS = {"world": "island", "size": 64, "square": "", "box": [], "name": "", "start": [], "model": "light", "precision": "float64", "seed": 1, "scientific": False, "exchange_years": 5, "begins": 0, "past": None, "lived": [], "grown": "", "water_steps": 0, "level_years": 0, "opened": {}, "climate": {}, "drift": {}, "water": "", "weather": "", "streams": "", "ground": "", "rain": "", "deer": None, "disturbance": "reset", "starts": 1.0, "storm_adapt": 0.0}
+DEFAULTS = {"world": "island", "size": 64, "square": "", "box": [], "name": "", "start": [], "model": "light", "precision": "float64", "seed": 1, "scientific": False, "exchange_years": 5, "begins": 0, "past": None, "lived": [], "grown": "", "water_steps": 0, "level_years": 0, "opened": {}, "climate": {}, "drift": {}, "water": "", "weather": "", "streams": "", "ground": "", "rain": "", "deer": None, "browsing": "", "held": None, "twig_mix": 0.6, "meets": 1, "body": "working", "disturbance": "reset", "starts": 1.0, "storm_adapt": 0.0}
 DISTURBANCE = ("reset", "none", "fire", "storm", "storm+fire")
-OLD = {"water": "bucket", "weather": "average", "streams": "river", "ground": "dry", "rain": "terraclimate", "deer": -1, "water_steps": 1, "level_years": 1}  # what a run saved without a word on them was made with
+OLD = {"water": "bucket", "weather": "average", "streams": "river", "ground": "dry", "rain": "terraclimate", "deer": -1, "water_steps": 1, "level_years": 1, "body": "default"}  # what a run saved without a word on them was made with
 
 
 def _git(*args) -> str | None:
@@ -130,6 +130,17 @@ def settle(given: dict) -> dict:
     s["starts"] = float(s["starts"])
     if not 0 <= s["starts"] <= 100:
         raise ValueError("starts must be between 0 and 100 fires per 100 km² a year")
+    from .models.deer import BODIES, CHOICES
+
+    if s["browsing"] not in ("", *CHOICES):
+        raise ValueError(f"browsing must be one of {', '.join(CHOICES)}, or nothing for deer that leave trees alone")
+    if s["body"] not in BODIES:
+        raise ValueError(f"body must be one of {', '.join(BODIES)}")
+    number = lambda v, top: not isinstance(v, bool) and isinstance(v, (int, float)) and 0 <= v <= top  # noqa: E731
+    if not (s["held"] is None or number(s["held"], 40)) or not number(s["twig_mix"], 5) or isinstance(s["meets"], bool) or s["meets"] not in range(1, 26):
+        raise ValueError("held is 0 to 40 deer a km2 or nothing, twig_mix 0 to 5, and deer and trees meet every 1 to 25 years")
+    if not s["browsing"] and (s["twig_mix"], s["meets"]) != (0.6, 1):
+        raise ValueError("twig_mix and meets are for deer that browse")
     if not 1 <= s["exchange_years"] <= 100:
         raise ValueError("exchange_years must be between 1 and 100")
     return s
@@ -206,7 +217,7 @@ def build(given: dict | None = None, fresh: bool = True) -> World:
 
         water = Water(ground.root, ground.box, ground.grid.land, ground.publish()["site_fraction"], ground.classes, s["seed"], s["weather"], s["streams"], s["ground"] == "wet", s["rain"], s["begins"], s["lived"], s["water_steps"], s["level_years"])
         s["streams"] = water.streams
-    trees = Trees(ground.classes, s["model"], int(s["exchange_years"]), s["precision"], {} if s["opened"] else s["drift"], native, water.writes if water else (), wet=s["ground"] == "wet", disturbance=s["disturbance"], storm_adapt=s["storm_adapt"])
+    trees = Trees(ground.classes, s["model"], int(s["exchange_years"]), s["precision"], {} if s["opened"] else s["drift"], native, water.writes if water else (), wet=s["ground"] == "wet", disturbance=s["disturbance"], storm_adapt=s["storm_adapt"], browsed=bool(s["browsing"]))
     parts = [ground, trees, *([water] if water else [])]
     recorded = s["weather"] == "recorded"
     if trees.burns:
@@ -219,11 +230,14 @@ def build(given: dict | None = None, fresh: bool = True) -> World:
     fits = Deer.fits(ground.grid.cell_m, ground.grid.land.size * ground.grid.cell_ha / 100)
     if s["deer"] is None:
         s["deer"] = 0 if fits else -1
+    if s["deer"] < 0 and (s["browsing"] or s["held"] is not None):
+        raise ValueError("there are no deer here to browse or to hold")
     if s["deer"] >= 0:
         if not fits:
             raise ValueError("deer need cells of 500 m or less and a place of 400 km² or less")
         f = ground.publish()
-        parts.append(Deer(f["site_fraction"], np.array([c.wetness for c in ground.classes]), f["base_status"], np.array([c.treeless for c in ground.classes]), recorded))
+        parts.append(Deer(f["site_fraction"], np.array([c.wetness for c in ground.classes]), f["base_status"], np.array([c.treeless for c in ground.classes]), recorded, s["browsing"], s["held"], s["twig_mix"], s["meets"], s["body"]))
+        parts[-1].eats = trees.species()
     w = World(ground.grid, parts, s["seed"], s["scientific"], s | {"versions": VERSIONS | ({"ground_store": ground.store} if s["world"] != "island" else {})})
     if s["opened"]:
         from .models.zoom import begin

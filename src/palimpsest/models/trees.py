@@ -11,6 +11,7 @@ from weald.processes import rates
 from weald.processes.registry import get
 from weald.run import recipe
 from weald.run.runner import make
+from weald.taxa.library import load as load_taxa
 
 from ..commands import EDGES, Refused
 from ..parts import YEAR, Process
@@ -42,6 +43,8 @@ STOPS = {"grows": ("Grows here", "#2f7d4f"), "cold": ("Too cold", "#4a7fb5"), "d
          "full": ("Would grow, but trees cover half the cell or more", "#9aa89a"), "seed": ("Would grow, but no seed gets here", "#c9654f"), "room": ("Would grow, and has room and seed", "#cfe0a8")}
 THERE = 0.25  # m² of trunk a hectare from which a species counts as growing in a cell
 GROUND_FIELDS = (*TREE_FIELDS, "gust", "gust_50")
+BITES = ("browse_lost", "browsed", "est_scale")  # by species, what browsers take: growth and stems within reach, and the share of seedlings that still come through
+YOUNG = ("young_stems", "young_dbh", "young_height", "recruits")  # by species, and the first three by size: what a browser needs to know of the trees
 
 
 class BoardGround:
@@ -55,6 +58,8 @@ class BoardGround:
 
     def lay(self, fields):
         self.now = {k: v for k, v in fields.items() if k in GROUND_FIELDS}
+        each = (*self.grid.shape, len(self.classes))
+        self.now |= {k: np.broadcast_to(fields[k][:, :, None], (*each, fields[k].shape[-1])) for k in BITES if k in fields}
         self.year, self.usual = ({k[len(head):]: v for k, v in fields.items() if k.startswith(head)} for head in ("year_", "usual_"))
         if self.usual and not self.usual["moisture"].any():
             self.usual = {}
@@ -80,14 +85,16 @@ class Trees(Process):
     drifts = True
     blows = True
 
-    def __init__(self, classes, model="light", exchange_years=5, precision="float64", seed=None, native=None, yearly=(), wet=False, disturbance="reset", storm_adapt=0.0):
+    def __init__(self, classes, model="light", exchange_years=5, precision="float64", seed=None, native=None, yearly=(), wet=False, disturbance="reset", storm_adapt=0.0, browsed=False):
         """exchange_years: how often others hear of the trees, where every year is alike. Where years differ they hear each year.
         yearly: the fields of each year's own weather and water, if something publishes them.
         native: a function from species names to how native each is in each cell, or None for a world that is nowhere.
         disturbance: "reset" is weald's own stand-in for storms and fire, a stand wiped once in 300 years. Under anything else it is off.
+        browsed: something eats the young trees. It is told of them each year, and tells what it took.
         storm_adapt: how far trees are used to the wind of their place, 0 to 1. At 0 a gust fells as many on a hilltop as in a sheltered lowland."""
         self.pace = exchange_years * YEAR
-        self.exchange = YEAR if yearly else self.pace
+        self.exchange = YEAR if yearly or browsed else self.pace
+        self.eaten = browsed
         self.precision = precision
         self.classes, self.cfg, self.outside = classes, MODELS[model] | {"wet_rule": "limits" if wet else "weald"}, seed or None
         self.native = native
@@ -102,10 +109,20 @@ class Trees(Process):
         if yearly:
             self.reads = self.reads | dict.fromkeys(yearly, "last")
             self.writes += ("crown_cover",)
+        if browsed:
+            self.reads = self.reads | dict.fromkeys(BITES, "last")
+            self.writes += YOUNG
 
     def start(self, grid, seed):
         self.grid, self.seed = grid, seed
-        return {k: np.zeros((*grid.shape, len(self.classes)) if k == "crown_cover" else grid.shape) for k in self.writes}
+        self.recruits = None
+        each = (*grid.shape, len(self.species()))
+        young = {k: np.zeros(each if k == "recruits" else (*each, self.cfg["n_bins"])) for k in YOUNG} if self.eaten else {}
+        return young | {k: np.zeros((*grid.shape, len(self.classes)) if k == "crown_cover" else grid.shape) for k in self.writes if k not in YOUNG}
+
+    @staticmethod
+    def species() -> list[str]:
+        return list(load_taxa(recipe.load("forclim-like").get("taxa", "british15")).names)
 
     def begin(self, fields):
         self.ground = BoardGround(self.grid, self.classes, fields)
@@ -165,6 +182,7 @@ class Trees(Process):
             self.trees, raw, area = self.runner.run(range(y, y + n), seed=self.seed, state=self.trees)
             for k, col in (("recruited", "recruits"), ("died", "deaths")):
                 self.ledger[k] += raw[..., I[col]].sum((0, 1, 2, 3), dtype=float)
+            self.recruits = raw[n - 1][..., I["recruits"]].sum(2, dtype=float) / self.grid.cell_ha if self.eaten else None
             for i in range(n):
                 self.fallen = self.fallen + raw[i][..., I["felled"]].sum((2, 3), dtype=float)
                 self.thrown += float(raw[i][..., I["felled"]].sum(dtype=float))
@@ -256,7 +274,20 @@ class Trees(Process):
     def publish(self):
         s = self.seen
         out = {"cover": s["cover"], "height": s["height"], "stems": s["stems"], "basal_area": s["ba"].sum(-1)} | ({"crown_cover": self.ground.crowns} if self.ground.yearly else {})
+        out |= self._young() if self.eaten else {}
         return out | {"cover_needle": s["cover"] * s["needle"], "cover_broad": s["cover"] * (1 - s["needle"])} if self.burns else out
+
+    def _young(self):
+        """Stems a hectare of cell by species and size, the mean trunk and height of each size, and last year's recruits."""
+        m = self.runner.model
+        with jax.enable_x64(self.precision == "float64"):
+            h, n, _, _ = m._elements(self.trees, m.live(self.runner.params))
+        d = self.trees["d"] if m.mean_bins else m.d_bins if m.dbh_bins else rates.dbh(h, m.params0["h_max"][:, None])
+        h, n, d = (np.asarray(v, float) for v in (h, n, d))
+        stems, d = n.sum(2), np.broadcast_to(d, n.shape)
+        mean = lambda v: np.where(stems > 0, (n * v).sum(2) / np.maximum(stems, 1e-12), v.mean(2))  # noqa: E731
+        none = np.zeros((*self.grid.shape, len(self.taxa)))
+        return dict(zip(YOUNG, (stems / self.grid.cell_ha, mean(d), mean(h), none if self.recruits is None else self.recruits), strict=True))
 
     # ---- commands ------------------------------------------------------------------------------------
 
@@ -470,7 +501,8 @@ class Trees(Process):
     def state(self):
         return ({k: np.asarray(v) for k, v in self.trees.items()} | {f"ledger/{k}": v for k, v in self.ledger.items()}
                 | {"acts": np.int64(self.acts)} | self._outside() | ({"storm/blown": self.blown} if self.blown.any() else {})
-                | ({"storm/fallen": self.fallen, "storm/years": np.int64(self.years)} if self.windy else {}))
+                | ({"storm/fallen": self.fallen, "storm/years": np.int64(self.years)} if self.windy else {})
+                | ({} if self.recruits is None else {"young/recruits": self.recruits}))
 
     def _outside(self):
         """The seed from outside as arrays. Nothing when it is the usual, so older saves still match."""
@@ -485,9 +517,10 @@ class Trees(Process):
         self.ledger = {k: np.array(state[f"ledger/{k}"]) for k in self.ledger}
         if missing := set(self.trees) - set(state):
             raise ValueError(f"this run was saved under other growth rules of weald's and cannot go on; it can still be watched (it lacks {', '.join(sorted(missing))})")
-        self.trees = {k: jnp.asarray(v) for k, v in state.items() if k != "acts" and not k.startswith(("ledger/", "drift/", "storm/"))}
+        self.trees = {k: jnp.asarray(v) for k, v in state.items() if k != "acts" and not k.startswith(("ledger/", "drift/", "storm/", "young/"))}
         self.blown = np.array(state.get("storm/blown", self.blown))
         self.fallen, self.years = np.array(state.get("storm/fallen", self.fallen)), int(state.get("storm/years", 0))
+        self.recruits = np.array(state["young/recruits"]) if "young/recruits" in state else None
         if "drift/mix" in state:
             edges = [e for e, on in zip(EDGES, state["drift/edges"], strict=True) if on]
             self.drift({"native": "today" if state.get("drift/native", False) else "", "edges": edges, "amount": {"cover" if edges else "seeds": float(state["drift/amount"])}, "mix": dict(zip(self.taxa, state["drift/mix"].tolist(), strict=True))})
