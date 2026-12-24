@@ -102,7 +102,7 @@
   function toggle() { if (!playing && i === years.length - 1) year = years[0]; playing = !playing; }
   function section() { if (cut) { cut = null; cutting = false; } else { cutting = !cutting; opening = false; playing = false; } }
   const KEYS: [string, string][] = [["space", "Play or pause"], [", .", "One picture back or on. Arrows do the same; with shift, ten"], ["- =", "Play slower or faster"], ["1 to 9", "The views along the top"], ["j k", "Next or last layer, on the map under the pointer"], ["b", "Next run, on that map"],
-    ["h c r p", "Relief, today's coast, rivers, pollen"], ["x", "Cross-section: draw a line, or click for 60 km west to east. Its ends can be dragged"], ["v d", "Two maps or one; difference between them"], ["o", "Open a place as a live world"], ["f", "Fit the whole map"], ["click", "Keep a place: its own history shows below. Again, or Esc, lets go"], ["?", "This list"]];
+    ["h c r p", "Relief, today's coast, rivers, pollen"], ["x", "Cross-section: draw a line, or click for 60 km west to east. Its ends can be dragged"], ["v d", "Two maps or one; difference between them"], ["o", "Open a place as a live world"], ["f", "Fit the whole map"], ["click", "Keep a place: its trees, ground and climate, with its own history below. Again, or Esc, lets go"], ["?", "This list"]];
   function keys(e: KeyboardEvent) {
     const t = e.target as HTMLInputElement, k = e.key, slide = t.tagName === "INPUT" && t.type === "range";
     if (t.tagName === "SELECT" || (t.tagName === "INPUT" && !slide && t.type !== "checkbox") || e.metaKey || e.ctrlKey || e.altKey || !years.length) return;
