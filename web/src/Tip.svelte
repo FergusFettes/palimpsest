@@ -3,16 +3,16 @@
   import { herder } from "./herder.svelte";
   import { inside, mean, species } from "./cells";
   import { values } from "./layers";
-  import type { Cell } from "./types";
+  import type { Cell, Layer } from "./types";
   import { cap, fmt, sum } from "./util";
 
-  let { cell, at }: { cell: Cell; at: { x: number; y: number } } = $props();
+  let { cell, at, l }: { cell: Cell; l: Layer; at: { x: number; y: number } } = $props();
   let width = $state(0);
 
   const cells = $derived(inside(cell, app.tool === "look" ? app.radius : 0)), many = $derived(cells.length > 1), first = $derived(cells[0]);
 
   const text = $derived.by((): [string, string] => {
-    const W = app.W!, F = app.F!, l = app.layer!, names = W.detail.labels, cover = fmt(mean(cells, (i) => F.cover[i] / 2.55)), tall = fmt(mean(cells, (i) => F.height[i] / 5));
+    const W = app.W!, F = app.F!, names = W.detail.labels, cover = fmt(mean(cells, (i) => F.cover[i] / 2.55)), tall = fmt(mean(cells, (i) => F.height[i] / 5));
     if (!many && !W.land[first]) return ["Sea", ""];
     if (l.key === "forest" && many) {
       const v = species(cells), all = sum(v), top = v.map((b, k): [number, number] => [b, k]).sort((a, b) => b[0] - a[0]).slice(0, 3).filter((a) => a[0] > 0.02 * all && all > 0.05);
@@ -35,4 +35,4 @@
   const off = $derived(Math.max(14, Math.min(120, app.radius * app.map.cam.s) + 10));
 </script>
 
-<div id="tip" class="p" bind:offsetWidth={width} style:left="{Math.min(innerWidth - width - 8, at.x + off)}px" style:top="{Math.max(6, at.y - 34)}px">{#if water}<b>{water}</b>{/if}<b>{text[0]}</b>{text[1]}{more}{deer ? `  ·  ${fmt(deer)} deer` : ""}</div>
+<div id="tip" class="p" bind:offsetWidth={width} style:left="{Math.min(app.map.el.clientWidth - width - 8, at.x + off)}px" style:top="{Math.max(6, at.y - 34)}px">{#if water}<b>{water}</b>{/if}<b>{text[0]}</b>{text[1]}{more}{deer ? `  ·  ${fmt(deer)} deer` : ""}</div>

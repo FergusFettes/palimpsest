@@ -22,7 +22,7 @@ class Blower {
       const lost = Math.round((F.blown[i] * Math.max(was[i], F.cover[i])) / 255);
       z[2 * i] = Math.min(F.cover[i], 255 - lost); z[2 * i + 1] = F.blown[i] && Math.max(1, lost);
     }
-    map.put("uFelled", W.nx, W.ny, "rg", z, false);
+    for (const m of map.twin ? [map, map.twin] : [map]) m.put("uFelled", W.nx, W.ny, "rg", z, false);
     map.fell = 1; this.#at = performance.now(); map.draw();
   }
   tick(now: number) {
@@ -30,7 +30,7 @@ class Blower {
     if (!map?.fell) return;
     const age = (now - this.#at) / 1000;
     map.fell = Math.max(0, Math.min(1, (RED_S - age) / (RED_S - FULL_S)));
-    if (now - this.#drawn > 100 || !map.fell) { this.#drawn = now; if (app.view === "forest") map.draw(); }
+    if (now - this.#drawn > 100 || !map.fell) { this.#drawn = now; if (app.view === "forest" || (app.split && app.other === "forest")) map.draw(); }
   }
   clear() { if (app.map) app.map.fell = 0; }
 

@@ -121,4 +121,9 @@ A finished run of the whole country, one picture a century or so, is a file in `
 at `#past` plays it, two side by side. `history.py` states the format and has a `Writer` that needs only numpy, so a
 run on another machine can write one: any named layer a cell, as whole numbers with a step, or a list of kinds with
 colours. `lead` and `share_<species>` get the chart of shares. `faults` is shown under the map at all times.
-`tools/from_landsim.py` makes one from landsim's water run, Great Britain only.
+Each file has its own extent and its own land in each frame, so sea that was land is drawn; the means are over Great
+Britain wherever a run covers it, so that two runs compare.
+`tools/from_landsim.py` makes one from landsim's water run.
+
+In a live world `c`, or the button beside the clock, puts two maps of it side by side: `Atlas.follow` gives the second
+the camera, clock and tools of the first, and only the layer is its own.

@@ -11,6 +11,8 @@ import { area, cap, rgb } from "./util";
 
 type GroundHead = { layers: Layer[]; around?: Around; rivers?: River[]; names?: unknown[]; origin?: XY };
 
+export type Past = { y: number; mean: number[]; live: Record<string, number> };
+
 const LARGEST = 10000, SMALLEST = 10; // brush radius, metres
 const LATELY = 100; // years of weather kept for the graph
 
@@ -20,7 +22,7 @@ class App {
   G = $state.raw<Ground | null>(null);
   F = $state.raw<Frame | null>(null);
   E = $state.raw<End | null>(null);
-  hist = $state.raw<{ y: number; mean: number[] }[]>([]);
+  hist = $state.raw<Past[]>([]);
   years = $state.raw<{ y: number; cover: number; felt?: Felt }[]>([]); // one by one, the last LATELY
   me = $state<string | null>(null);
   packet = $state(0); // the next one to ask for
@@ -45,6 +47,8 @@ class App {
   hover = $state.raw<{ x: number; y: number } | null>(null);
   dragging = $state(false);
   view = $state("forest");
+  split = $state(false); // two maps of this world side by side
+  other = $state("height"); // the layer of the second
   month = $state(-1);
   solo = $state<number | null>(null);
   show = $state<Show>({ rivers: true, names: true, contours: true, relief: true, cells: false, deer: true });
@@ -55,6 +59,7 @@ class App {
   year = $derived(this.F ? Math.floor(this.F.t / 12) : 0);
   recorded = $derived(this.W?.kind === "recorded");
   layer = $derived(this.G && (this.G.layers.find((l) => l.key === this.view) ?? this.G.layers[0]));
+  second = $derived(this.G && (this.G.layers.find((l) => l.key === this.other) ?? this.G.layers[0]));
   tools = $derived(!this.W ? [] : ["look", ...this.W.tools.map((t) => t.kind), ...(this.W.can_paint ? ["paint"] : []), ...(this.W.can_drift ? ["seed"] : []), ...(this.W.can_light ? ["fire"] : []), ...(this.W.can_blow ? ["storm"] : []), ...(this.W.can_deer ? ["deer"] : [])]);
   actor = $derived(this.E?.h.actors.find((a) => a.name === this.me));
   radius = $derived(this.tool === "look" ? this.brush.look : this.brush.act); // metres; 0 when inspecting is one cell
@@ -148,7 +153,9 @@ class App {
       if (e) elev = Float32Array.from(e.data!, (v) => (v === 65535 ? 0 : e.lo + v * e.step));
     }
     if (!keep) {
-      this.map.world({ nx, ny, cell: W.cell_m, elev, land, ...more });
+      const made = { nx, ny, cell: W.cell_m, elev, land, ...more };
+      this.map.world(made);
+      this.map.twin?.world(made);
       this.backdrop = !!this.map.around;
     }
     const named: Record<string, string> = { height: "Tree height", cover: "Canopy cover" }, live = { group: "Forest", status: "modelled", ramp: "green", lo: 0 };
@@ -201,7 +208,20 @@ class App {
     if (!f.end) return;
     this.E = f.end;
     const y = (f.t / 12) | 0, old = this.hist.at(-1)?.y === y ? this.hist.slice(0, -1) : this.hist;
-    this.hist = [...old, { y, mean: f.end.h.mean }];
+    this.hist = [...old, { y, mean: f.end.h.mean, live: this.#means(f) }];
+  }
+
+  /** The mean over the land of every layer that changes with time. */
+  #means(f: Frame) {
+    const W = this.W!, out: Record<string, number> = {};
+    for (const l of this.G!.layers) {
+      const v = l.live && l.live !== "basal" ? (f as unknown as Record<string, Uint8Array>)[l.live] : null;
+      if (!v) continue;
+      let s = 0, n = 0;
+      for (let i = 0; i < W.c; i++) if (W.land[i] && v[i] !== l.none) { s += v[i]; n++; }
+      if (n) out[l.key] = (s / n) * l.step;
+    }
+    return out;
   }
 
   #live(f: Frame) {
@@ -224,7 +244,7 @@ class App {
     this.#dry = performance.now();
     if (this.map) this.map.moving = on;
     if (on) return this.#pump();
-    this.map.fade = { uCover: 1, uTree: 1 };
+    this.map.fade.uCover = this.map.fade.uTree = 1;
     this.part = 1;
     this.map.draw();
   }
@@ -260,9 +280,9 @@ class App {
         this.part -= 1; moved = true; ends ||= !!f.end;
       }
       this.part = Math.min(this.part, 1);
-      const forest = this.view === "forest";
+      const on = [this.layer!, ...(this.split ? [this.second!] : [])], forest = on.some((l) => l.key === "forest");
       if (moved) {
-        if (forest || (this.layer!.live && (ends || this.view !== "basal"))) paint(true);
+        if (forest || on.some((l) => l.live && (ends || l.key !== "basal"))) paint(true);
         this.#pump();
       }
       map.fade.uCover = this.part;
@@ -341,6 +361,14 @@ class App {
     this.month = month;
     if (k !== "basal") this.solo = null;
     paint();
+  }
+
+  setOther(k: string) { this.other = k; paint(); }
+
+  setSplit(on: boolean) {
+    this.split = on;
+    if (on && this.tool === "paint") this.setTool("look");
+    if (on && this.other === this.view) this.other = this.view === "forest" ? "height" : "forest";
   }
 
   alone(species: number) {

@@ -1,5 +1,6 @@
 // Turning numbers into the pictures on the map.
 import { app } from "./app.svelte";
+import type { Atlas } from "./atlas.js";
 import { RAMPS } from "./ramps";
 import type { Layer, World } from "./types";
 import { MONTH, rgb } from "./util";
@@ -61,15 +62,21 @@ const lut = (n: string) =>
 
 /** Send the current layer to the map. `fading` when time is running and the last year should fade into this one. */
 export function paint(fading = false) {
-  const { W, F, E, map } = app, l = app.layer;
+  if (!app.map) return;
+  if (app.map.twin) { app.map.twin.keep(); one(app.map.twin, app.second, fading); }
+  one(app.map, app.layer, fading);
+}
+
+function one(map: Atlas, l: Layer | null | undefined, fading: boolean) {
+  const { W, F, E } = app;
   if (!W || !F || !E || !l) return;
   const { nx, ny, c } = W, smooth = !map.show.cells;
-  if (app.view === "forest") {
+  if (l.key === "forest") {
     const cover = new Uint8Array(4 * c); // cover, height, burned
     for (let i = 0; i < c; i++) { cover[4 * i] = W.land[i] ? F.cover[i] : 0; cover[4 * i + 1] = F.height[i]; cover[4 * i + 2] = F.burned ? F.burned[i] : 0; }
-    if (!E.drawn) { E.drawn = true; map.next("uTree", 4 * nx, 4 * ny, "c", dots(W, E.share), false); }
+    if (map.drew !== E) { map.drew = E; map.next("uTree", 4 * nx, 4 * ny, "c", dots(W, E.share), false); }
     map.next("uCover", nx, ny, "c", cover, smooth);
-    if (!fading) map.fade = { uCover: 1, uTree: 1 };
+    if (!fading) map.fade.uCover = map.fade.uTree = 1;
     map.mode = 0;
   } else {
     const v = values(l), out = new Uint8Array(4 * c), put = (i: number, r: number, g: number, b: number) => { const o = 4 * i; out[o] = r; out[o + 1] = g; out[o + 2] = b; out[o + 3] = 255; };

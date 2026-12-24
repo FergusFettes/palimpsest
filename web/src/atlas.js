@@ -78,7 +78,8 @@ export class Atlas {
   next(n, ...a) { // a new picture that the old one fades into: move `fade[n]` from 0 to 1
     const g = this.g, now = this.tex[n], old = this.tex[n + "0"]; [now[1], old[1]] = [old[1], now[1]]; g.activeTexture(g.TEXTURE0 + old[0]); g.bindTexture(g.TEXTURE_2D, old[1]); this.put(n, ...a); this.fade[n] = 0;
   }
-  world({nx, ny, cell, elev, land, around, rivers, names, origin}) {
+  world(made) {
+    this.made = made; const {nx, ny, cell, elev, land, around, rivers, names, origin} = made;
     Object.assign(this, {nx, ny, cell, W: nx * cell, H: ny * cell, elev, around, origin, names: names || []});
     this.put("uElev", nx, ny, "f", elev); this.put("uLand", nx, ny, "r", land);
     if (around) { this.put("uCE", around.nx, around.ny, "f", around.elev); this.put("uCL", around.nx, around.ny, "r", around.land); }
@@ -111,9 +112,16 @@ export class Atlas {
     }
     return hit;
   }
-  draw() { if (!this.due) { this.due = true; requestAnimationFrame(() => { this.due = false; this.now(); }); } }
+  /** Give the graphics card its memory back at once; browsers allow few of these. */
+  free() { this.nx = 0; this.g.getExtension("WEBGL_lose_context")?.loseContext(); }
+  /** Draw as `lead` does: the same camera, fading and overlays, with a layer of its own. */
+  follow(lead) { this.lead = lead; lead.twin = this; this.keep(); }
+  leave() { if (this.lead) this.lead.twin = null; this.lead = null; }
+  keep() { const l = this.lead; if (l) Object.assign(this, {cam: l.cam, fade: l.fade, show: l.show, moving: l.moving, fell: l.fell, marks: l.marks}); }
+  draw() { if (this.twin) this.twin.draw(); if (!this.due) { this.due = true; requestAnimationFrame(() => { this.due = false; this.now(); }); } }
   now() {
     if (!this.nx) return;
+    this.keep();
     const {r, w, h} = this.size(), g = this.g, u = this.u, c = this.cam;
     g.viewport(0, 0, this.el.width, this.el.height);
     g.uniform2f(u("uC"), c.x, c.y); g.uniform2f(u("uRes"), this.el.width, this.el.height); g.uniform2f(u("uSize"), this.W, this.H); g.uniform1f(u("uS"), c.s * r); g.uniform1f(u("uCell"), this.cell);
@@ -145,7 +153,7 @@ export class Atlas {
     x.stroke(); x.textAlign = "left";
   }
   labels(x, w, h) {
-    const box = [...document.querySelectorAll('section.p,#scale')].map(e => e.getBoundingClientRect()).filter(q => q.width).map(q => [q.x, q.y, q.width, q.height]), c = this.cam, ox = this.around ? this.around.x : 0, oy = this.around ? this.around.y : 0;
+    const at = this.el.getBoundingClientRect(), box = [...document.querySelectorAll('section.p,#scale')].map(e => e.getBoundingClientRect()).filter(q => q.width).map(q => [q.x - at.x, q.y - at.y, q.width, q.height]), c = this.cam, ox = this.around ? this.around.x : 0, oy = this.around ? this.around.y : 0;
     const free = (a, b, W, H) => { if (a < 4 || b < 4 || a + W > w - 4 || b + H > h - 4) return false; for (const q of box) if (a < q[0] + q[2] && q[0] < a + W && b < q[1] + q[3] && q[1] < b + H) return false; box.push([a, b, W, H]); return true; };
     const F = {town: "600 12px 'Gill Sans','Gill Sans MT',sans-serif", hill: "11.5px 'Gill Sans','Gill Sans MT',sans-serif", water: "italic 13.5px Baskerville,'Hoefler Text',Georgia,serif", wood: "italic 11.5px Baskerville,Georgia,serif"}, C = {town: "#1c2733", hill: "#5a3b22", water: "#1f5f86", wood: "#2f5a33"};
     x.lineWidth = 3; x.strokeStyle = "#f7f6f0d0"; let left = 60; const least = c.s > .12 ? 1 : c.s > .045 ? 2 : 3;

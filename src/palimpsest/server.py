@@ -30,6 +30,21 @@ class Hub:
             self.open[key] = s
             return key
 
+    def great_britain(self, h: History):
+        """The cells of a run that are Great Britain today, so runs of unlike extent have like means. None where there are none."""
+        from .models.ground import overview
+
+        try:
+            g, (_, land) = overview()
+        except (OSError, ImportError):
+            return None
+        a, y, x = h.head, h.cell // h.head["nx"], h.cell % h.head["nx"]
+        c = ((a["west"] + (x + 0.5) * a["cell_m"] - g["x0"]) // 1000).astype(int)
+        r = ((g["y1"] - a["north"] + (y + 0.5) * a["cell_m"]) // 1000).astype(int)
+        ok = (c >= 0) & (r >= 0) & (c < g["nx"]) & (r < g["ny"])
+        ok[ok] = land[r[ok], c[ok]] > 12
+        return ok if ok.any() else None
+
     def handle(self, path: str, q: dict) -> tuple[bytes, str]:
         def js(x):
             return json.dumps(x).encode(), "json"
@@ -52,9 +67,10 @@ class Hub:
                 raise ValueError("no such history")
             h = History(self.root / FOLDER / f"{q['name']}.npz")
             if path == "/history":
-                return pack(h.about(), [h.cell, h.layer("land")]), "bin"
+                return pack(h.about(), [h.cell, h.layer("land"), *([] if h.elevation is None else [h.elevation])]), "bin"
             if path == "/history-means":
-                return js(h.means([str(k) for k in q["keys"]]))
+                where = self.great_britain(h)
+                return js({"over": "the land" if where is None else "Great Britain", "means": h.means([str(k) for k in q["keys"]], where)})
             return pack({}, [h.layer(str(q["key"]))]), "bin"
         if path == "/find":
             from .models.places import find
