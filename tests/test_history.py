@@ -73,6 +73,7 @@ def test_a_tree_arrives_once_in_each_square_and_not_where_it_began(tmp_path):
         w.layer(a, key="share_oak", label="Oak", lo=0, step=1, unit="%", max=60, ramp="green")
     rows = arrivals(History(tmp_path / "x.npz"), 5, 5000)
     assert [(r["bp"], r["east"] // 1e5, r["kind"]) for r in rows] == [(100, 1, "First oak")]
+    assert arrivals(History(tmp_path / "x.npz"), 5, 5000, "crown_") == []
 
 
 def test_a_wrong_layer_is_refused_and_leaves_no_file(tmp_path):
