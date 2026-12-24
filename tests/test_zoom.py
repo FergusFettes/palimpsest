@@ -3,8 +3,10 @@
 import numpy as np
 import pytest
 
-from palimpsest.build import build
-from palimpsest.history import History, Writer
+from palimpsest import history
+from palimpsest.build import build, load
+from palimpsest.commands import Drift
+from palimpsest.history import FOLDER, History, Writer
 from palimpsest.models import zoom
 
 TAXA = ["birch", "oak", "pine"]
@@ -79,3 +81,50 @@ def test_a_world_of_the_past_has_that_dates_weather():
     for bad in ({"past": 6000, "weather": "recorded"}, {"past": 20_000}, {"past": 6000, "world": "island", "square": "", "size": 32}):
         with pytest.raises(ValueError):
             build(s | bad)
+
+
+@pytest.fixture
+def made(tmp_path, monkeypatch):
+    """A made-up history around the Humber square: oak in the west, alder alone in one square."""
+    land = np.ones((1, 30, 30), bool)
+    oak, alder = np.zeros((2, 1, 30, 30), "u2")
+    oak[..., :15], alder[..., 12, 12] = 4000, 6000
+    oak[..., 12, 12] = 0
+    about = dict(lo=0, step=1, unit="m2/ha", max=10000, ramp="green")
+    with Writer(tmp_path / FOLDER / "made.npz", years_bp=[6000], land=land, west=470_000, north=438_000, cell_m=1000, title="Made up", credit="", faults="") as w:
+        w.layer(oak, key="crown_oak", label="Oak", **about)
+        w.layer(alder, key="crown_alder", label="Alder", **about)
+        w.head["void"] = {"crown": "alder", "from": 0.9, "text": "made up."}
+    monkeypatch.setattr(history, "ROOT", tmp_path)
+    monkeypatch.setattr(zoom, "SETTLE", 5)
+    return dict(world="place", box=[480_000, 418_000, 490_000, 428_000], size=1000, precision="float32", deer=-1, opened={"history": "made", "bp": 6000})
+
+
+def test_a_box_opens_as_a_world(made, tmp_path):
+    """Expect year 0 to hold what is filed, seed from the squares around, the void square told of, and a saved one to come back alike without growing again."""
+    w = build(made)
+    t = next(p for p in w.parts if p.name == "trees")
+    have, oak = t.crown_m2() / 100, t.taxa.index("oak")
+    assert w.t == 0 and have[:, :5, oak].mean() == pytest.approx(4000, rel=0.05) and have[:, 5:, oak].sum() == 0
+    assert t.void.sum() == 1 == t.opened["void"] and t.void[2, 2]
+    assert t.arriving[5, 0, oak] > 0 and t.arriving[..., t.taxa.index("pine")].sum() == 0
+    assert w.settings["past"] == 6000 and "made up." in t.notes()[0]["text"]
+    assert w.board.now("cover")[:, :5].mean() > 0.2  # the others hear of the trees at once
+    usual = t.usual
+    w.drift(Drift.from_dict({"time": 0, "how": {"edges": [], "amount": {"seeds": 1}, "mix": {"pine": 1}}}))
+    assert t.arriving[..., t.taxa.index("pine")].sum() > 0
+    w.drift(Drift.from_dict({"time": 0, "how": usual}))
+    assert t.arriving[..., t.taxa.index("pine")].sum() == 0
+    w.advance(12)
+    w.save(tmp_path / "kept")
+    was, zoom.SETTLE = zoom.SETTLE, 10**6  # growing again would never end
+    try:
+        assert load(tmp_path / "kept").digest() == w.digest()
+    finally:
+        zoom.SETTLE = was
+
+
+@pytest.mark.parametrize("wrong", [{"opened": {"history": "none", "bp": 6000}}, {"opened": {"history": "made", "bp": 5900}}, {"disturbance": "storm"}, {"past": 100}, {"weather": "recorded"}, {"box": [480_000, 438_000, 490_000, 448_000]}])
+def test_a_box_that_cannot_be_opened_says_so(made, wrong):
+    with pytest.raises(ValueError):
+        build(made | wrong)

@@ -30,6 +30,7 @@
     <h3 id="who">{title}</h3>
     {#if pick}<button class="tab" id="unpick" title="Back to the whole map (Esc)" onclick={() => (app.pick = null)}>Whole map</button>{/if}
     {#each [["trees", "Trees", "tree"], ["folk", "People", "folk"]] as [k, name, icon] (k)}<button class="tab" aria-pressed={tab === k} title={name} onclick={() => (tab = k)}><Icon name={icon} /></button>{/each}
+    <button class="tab" title={app.split ? "Close" : "Fold these panels away (h: both sides)"} aria-label="Fold away" onclick={() => { if (app.split) { app.table = false; app.pick = null; } else app.left = false; }}>‹</button>
   </header>
   {#if tab === "folk"}<People />{:else}
     <div id="facts">{#each facts as [value, what], i (i)}<div><b>{value}</b><small>{what}</small></div>{/each}</div>

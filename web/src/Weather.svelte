@@ -18,7 +18,8 @@
 
   let at = $state<number | null>(null);
   const years = $derived(app.years), step = $derived(WIDE / Math.max(1, years.length - 1));
-  const i = $derived(at === null ? years.length - 1 : Math.min(years.length - 1, Math.max(0, Math.round(at * (years.length - 1)))));
+  const here = $derived(Math.max(0, years.findLastIndex((m) => m.y <= app.year)));
+  const i = $derived(at === null ? here : Math.min(years.length - 1, Math.max(0, Math.round(at * (years.length - 1)))));
   const rows = $derived(ALL.map((r) => {
     const v = years.map(r.of), has = v.filter((x) => x !== undefined), lo = Math.min(...has), span = Math.max(...has) - lo || 1;
     const y = (x: number) => HIGH - 1.5 - ((HIGH - 3) * (x - lo)) / span;
@@ -31,14 +32,15 @@
 </script>
 
 {#if rows.length}
-  <div id="weather" role="group" aria-label="The last years, one by one" onmousemove={over} onmouseleave={() => (at = null)}>
-    <small class="cap">{at === null ? `Last ${fmt(years.length)} years` : app.tell(years[i].y)}{#if falls.length}<em>Red: cover fell sharply</em>{/if}</small>
+  <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
+  <div id="weather" role="group" title="Click a year to see the map as it was then" aria-label="The last years, one by one" onmousemove={over} onmouseleave={() => (at = null)} onclick={() => { if (at !== null) app.goto(years[i].y); }}>
+    <small class="cap">{at === null ? (app.year < years.at(-1)!.y ? app.tell(app.year) : `Last ${fmt(years.length)} years`) : app.tell(years[i].y)}{#if falls.length}<em>Red: cover fell sharply</em>{/if}</small>
     {#each rows as r (r.name)}
       <span title={r.tip}>{r.name}</span>
       <svg viewBox="0 0 {WIDE} {HIGH}" preserveAspectRatio="none" aria-hidden="true">
         {#each falls as j (j)}<line class="fall" x1={j * step} x2={j * step} y1="0" y2={HIGH} />{/each}
         <path d={r.path} />
-        {#if at !== null}<line class="now" x1={i * step} x2={i * step} y1="0" y2={HIGH} />{/if}
+        {#if at !== null || app.year < years.at(-1)!.y}<line class="now" x1={i * step} x2={i * step} y1="0" y2={HIGH} />{/if}
       </svg>
       <b class="num">{r.v[i] === undefined ? "–" : `${fmt(r.v[i], r.digits)} ${r.unit}`}</b>
     {/each}

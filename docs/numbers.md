@@ -7,7 +7,7 @@ Fire, native ranges, seed from outside and boxes opened from a history. Made by 
 |  | measured | published | adapted | assumed | all |
 |---|---|---|---|---|---|
 | rules | 0 | 3 | 6 | 6 | 15 |
-| tables | 2 | 7 | 3 | 15 | 27 |
+| tables | 2 | 7 | 3 | 16 | 28 |
 
 ## Rules
 
@@ -27,7 +27,7 @@ Fire, native ranges, seed from outside and boxes opened from a history. Made by 
 | the usual seed from outside | `0.02 seeds per m2 a year of every species native there, alike` | assumed |  | a floor that lets a species come back, not a measurement; that all species send alike is the weakest part | 6 places of rounding | `models.drift.usual`, `models.drift.arriving` |
 | seed from a wood beyond the edge | `1/2 (1 - d / sqrt(u^2 + d^2)), averaged over each cell` | adapted, read there | weald | weald's own dispersal curve added up over a half plane, so the seed is the one its trees send |  | `models.drift.beyond` |
 | seed from larger cells around | `the same curve added up over each cell of the rim, by its corners` | adapted, read there | weald | exact but for the mean over a cell, taken at four points; what lies beyond the rim is left out, under 1 part in 500 at 3 km |  | `models.drift.ring`, `models.drift._corner` |
-| a box opened from a history | `crowns of a coarse cell go to ground by area x growth there; after 150 years of growth each species is scaled to what is filed` | assumed |  | sizes and places inside a cell are the model's own, not the history's; tools/zoom_hold.py tries whether the box then holds |  | `models.zoom.share_out`, `models.zoom.back_to` |
+| a box opened from a history | `crowns of a coarse cell go to ground by area x growth there; after 150 years of growth each species is scaled to what is filed` | assumed |  | sizes and places inside a cell are the model's own, not the history's; tools/zoom_hold.py tries whether the box then holds |  | `models.zoom.share_out`, `models.zoom.back_to`, `models.zoom.begin` |
 
 ## Numbers and tables
 
@@ -58,5 +58,6 @@ Fire, native ranges, seed from outside and boxes opened from a history. Made by 
 | `models.drift.USUAL` | seeds per m2 a year of every species | 0.02 | assumed |  |
 | `models.zoom.INTERVAL` | years between wipings that the first ages come from; weald's own reset | 300.0 | adapted, read there | weald |
 | `models.zoom.SETTLE` | years an opened box grows by itself before it is scaled | 150 | assumed |  |
+| `models.zoom.LEAST` | share of full growth under which a species is given no ground | 0.1 | assumed |  |
 | `models.zoom.MOST` | most a species' stems are scaled up at once | 8.0 | assumed |  |
 | `models.zoom.RIM` | coarse cells around a box that send seed | 3 | assumed |  |

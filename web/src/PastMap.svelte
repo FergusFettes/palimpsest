@@ -4,7 +4,7 @@
   import { fmt, sum, toRef, words } from "./util";
 
   type View = { x: number; y: number; s: number };
-  let { run, key, list, year, relief, at, hover, view = $bindable(), mark, pick, change }: { run: Run; key: string; list: Entry[]; year: number; relief: boolean; at: { e: number; n: number } | null; hover: (p: { e: number; n: number } | null) => void; view: View; mark: Event | null; pick: (e: Event | null) => void; change: (run: string, key?: string) => void } = $props();
+  let { run, key, list, year, relief, at, hover, view = $bindable(), mark, pick, change, box: want }: { box: ((e: number, n: number, bp: number) => void) | null; run: Run; key: string; list: Entry[]; year: number; relief: boolean; at: { e: number; n: number } | null; hover: (p: { e: number; n: number } | null) => void; view: View; mark: Event | null; pick: (e: Event | null) => void; change: (run: string, key?: string) => void } = $props();
 
   let box: HTMLDivElement, canvas: HTMLCanvasElement, w = $state(0), h = $state(0), data: Awaited<ReturnType<typeof layer>> | null = $state.raw(null), of = $state(""), failed = $state(""), line: (number | null)[][] = $state.raw([]);
   const H = $derived(run.h), a = $derived(H.layers.find((l) => l.key === key)!), km = $derived(H.cell_m / 1000);
@@ -53,6 +53,9 @@
   }
 
   const place = (e: { clientX: number; clientY: number }) => { const b = box.getBoundingClientRect(); return { e: view.x + (e.clientX - b.left - w / 2) / view.s, n: view.y - (e.clientY - b.top - h / 2) / view.s }; };
+  const crowned = $derived(H.layers.some((l) => l.key.startsWith("crown_")));
+  const corner = $derived(want && at && crowned && !over ? { e: Math.round(at.e - 5), n: Math.round(at.n - 5) } : null); // south-west, whole km
+  let from = { x: 0, y: 0 };
   let held: { x: number; y: number } | null = null;
   function move(e: PointerEvent) {
     if (held) { view = { ...view, x: view.x - (e.clientX - held.x) / view.s, y: view.y + (e.clientY - held.y) / view.s }; held = { x: e.clientX, y: e.clientY }; }
@@ -89,8 +92,8 @@
     </select>
   </header>
   <!-- svelte-ignore a11y_no_static_element_interactions -->
-  <div class="map" bind:this={box} bind:clientWidth={w} bind:clientHeight={h} onwheel={wheel} onpointermove={move} onpointerleave={() => hover(null)} onpointerup={() => (held = null)} onpointercancel={() => (held = null)}
-    onpointerdown={(e) => { held = { x: e.clientX, y: e.clientY }; box.setPointerCapture(e.pointerId); }}>
+  <div class="map" bind:this={box} bind:clientWidth={w} bind:clientHeight={h} onwheel={wheel} onpointermove={move} onpointerleave={() => hover(null)} onpointerup={(e) => { const still = held && Math.hypot(e.clientX - from.x, e.clientY - from.y) < 4; held = null; if (still && corner && want) want(corner.e, corner.n, H.years_bp[frame]); }} onpointercancel={() => (held = null)}
+    onpointerdown={(e) => { from = { x: e.clientX, y: e.clientY }; held = { x: e.clientX, y: e.clientY }; box.setPointerCapture(e.pointerId); }}>
     <canvas bind:this={canvas} class={{ stale: over }}></canvas>
     {#if now.length}
       <svg class="marks" width={w} height={h} role="group" aria-label="What happened here in these years">
@@ -107,6 +110,7 @@
         {#each [...now].sort((a, b) => (b.km2 ?? 0) - (a.km2 ?? 0)).slice(0, 4) as e (e)}<button class={["ev", { on: mark === e }]} onclick={() => pick(e)}>{e.text}</button>{/each}
       </div>
     {/if}
+    {#if corner}{const q = $derived(px(corner.e * 1000, (corner.n + 10) * 1000))}<i class="box" style:left="{q.x}px" style:top="{q.y}px" style:width="{10 * view.s}px" style:height="{10 * view.s}px"></i>{/if}
     {#if at}<i class="cross" style:left="{w / 2 + (at.e - view.x) * view.s}px" style:top="{h / 2 + (view.y - at.n) * view.s}px"></i>{/if}
     {#if failed}<p class="p note">{failed}</p>{:else if !ready}<p class="p note">Reading {a.label.toLowerCase()}</p>{:else if over}<p class="p note ended">{over}{words(over.includes("ends") ? H.years_bp.at(-1)! : H.years_bp[0])}</p>{/if}
   </div>

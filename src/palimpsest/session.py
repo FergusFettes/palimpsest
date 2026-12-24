@@ -12,6 +12,8 @@ import time
 import zlib
 from pathlib import Path
 
+import numpy as np
+
 from .build import build, load, settle, title
 from .commands import RULES, WORK_MAX, Blow, Command, Drift, Experiment, Light, Paint
 from .parts import YEAR
@@ -26,6 +28,16 @@ def pack(head: dict, arrays: list) -> bytes:
     return zlib.compress(len(h).to_bytes(4, "little") + h + b"".join(a.tobytes() for a in arrays), 1)
 
 
+def _ends(packet: bytes) -> int:
+    """The year a packet ends with, from its head alone."""
+    z = zlib.decompressobj()
+    n = int.from_bytes(z.decompress(packet, 4), "little")
+    head = b""
+    while len(head) < n:
+        head += z.decompress(z.unconsumed_tail, n - len(head))
+    return json.loads(head)["times"][-1] // YEAR
+
+
 def _named(name: str):
     if not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,60}", name):
         raise ValueError("a name is small letters, digits and dashes")
@@ -35,7 +47,7 @@ class Reel:
     """Packets one after another in a file that goes when its world does, so a long run does not fill the memory."""
 
     def __init__(self, packets=()):
-        self.file, self.spans = tempfile.TemporaryFile(prefix="palimpsest-"), []
+        self.file, self.spans, self.ends = tempfile.TemporaryFile(prefix="palimpsest-"), [], []
         for p in packets:
             self.append(p)
 
@@ -51,6 +63,7 @@ class Reel:
         at = self.file.seek(0, 2)
         self.file.write(p)
         self.spans.append((at, len(p)))
+        self.ends.append(_ends(p))
 
 
 class Live:
@@ -111,6 +124,8 @@ class Live:
             g = next(p for p in self.world.parts if hasattr(p, "layers"))
             made = g.layers()
             head, arrays = g.scenery()
+            if self.trees.opened:
+                head = head | {"opened": self.trees.opened, "void": [[int(x), int(y)] for y, x in np.argwhere(self.trees.void)]}
         return pack(dict(layers=[m for m, _ in made], year=self.world.t // YEAR, **head), [a for _, a in made] + arrays)
 
     def _packet(self, frames: list, ms: float, why: str = ""):
@@ -139,6 +154,10 @@ class Live:
         for p in (self.trees, *self.marks):
             now |= p.pixels()
         self._packet([(self.world.t, now)], 0, why)
+
+    def ends(self) -> list[int]:
+        """The year each packet ends with."""
+        return self.packets.ends
 
     def packet(self, i: int) -> bytes | None:
         """Packet i, running the world on if it does not exist yet."""
@@ -260,6 +279,9 @@ class Recorded:
         with open(self.path, "rb") as f:
             f.seek(self.spans[i][0])
             return f.read(self.spans[i][1])
+
+    def ends(self) -> list[int]:
+        return [_ends(self._read(i)) for i in range(1, len(self.spans))]
 
     def head_bytes(self) -> bytes:
         return self._read(0)

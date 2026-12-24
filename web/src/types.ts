@@ -1,10 +1,11 @@
 export type Edge = "north" | "east" | "south" | "west";
-export type Drift = { native?: "" | "today"; edges: Edge[]; amount: Record<string, number>; mix: Record<string, number> };
+export type Opened = { title: string; bp: number; coarse: number; void: number; of: number };
+export type Drift = { around?: boolean; native?: "" | "today"; edges: Edge[]; amount: Record<string, number>; mix: Record<string, number> };
 export type Knob = { part: string; key: string; label: string; min: number; max: number; step: number; value: number; unit: string };
 export type Note = { what: string; status: string; text: string };
 export type Tool = { kind: string; per_ha: number };
 export type Habitat = { name: string; label: string; share: number };
-export type Settings = { world: string; name: string; seed: number; precision: string; begins?: number; versions: Record<string, string> };
+export type Settings = { world: string; name: string; seed: number; precision: string; begins?: number; past?: number | null; versions: Record<string, string> };
 
 /** What a world says about itself when it is opened. */
 export type Head = {

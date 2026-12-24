@@ -124,8 +124,28 @@ class Trees(Process):
         """Share of the land where each species is native. None for a world that is nowhere."""
         return None if self.native is None else {t: round(float(self.native[self.grid.land][..., i].mean()), 3) if self.grid.land.any() else 0.0 for i, t in enumerate(self.taxa)}
 
+    around, opened, void = None, None, None  # of a world opened from a history: the seed of the cells around, what is told of it, and the ground whose trees are void
+
+    def surround(self, seeds):
+        """Take the seed of a history's cells around the box as the usual one."""
+        self.around = seeds
+        self.usual = self.usual | {"native": "", "around": True}
+        self.drift(self.usual)
+
+    def take(self, other):
+        """Go on from another world's trees, on the same ground."""
+        self.trees, self.acts = dict(other.trees), 0
+        self.ledger = {k: np.zeros(len(self.taxa)) for k in self.ledger} | {"planted": np.asarray(self.trees["n"], float).sum((0, 1, 2, 4))}
+        self.seen = self._see()
+
     def drift(self, how):
         """Set the seed that comes from outside the map."""
+        if how.get("around"):
+            if self.around is None:
+                raise Refused("only a world opened from a history has cells around it")
+            self.arriving = self.ground.seed_in = self.around
+            self.outside = how
+            return
         lib = self.runner.lib.arrays(("disp_m", "seed_m2"))
         self.arriving = self.ground.seed_in = drift.arriving(self.grid, self.taxa, lib["disp_m"], lib["seed_m2"], how, self.native)
         self.outside = how
@@ -468,11 +488,25 @@ class Trees(Process):
         self.seen = self._see()
 
     def notes(self):
-        return [dict(what="Trees", status="prior", text=f"weald, {self.cfg['n_bins']} {'height' if self.runner.model.fixed_h else 'diameter'} classes. {self._seed_note()}"
+        return self._opened_note() + [dict(what="Trees", status="prior", text=f"weald, {self.cfg['n_bins']} {'height' if self.runner.model.fixed_h else 'diameter'} classes. {self._seed_note()}"
                      + (" Run in 32-bit numbers, for trying things." if self.precision == "float32" else "")),
                 dict(what="Work costs", status="invented", text="Game rules. They describe nobody.")]
 
+    def _opened_note(self):
+        o = self.opened
+        if not o:
+            return []
+        text = (f"From {o['title']}, {o['bp']:,} years before 1950: how much crown each species has in each {o['coarse'] / 1000:g} km square. Sizes, ages and places inside a square are this model's own, grown for {o['grown']} years and "
+                "then scaled to what is filed. After 100 years of its own, a box in the Chilterns had 7 to 14% more crown than the history, and one by the Humber 20 to 24%.")
+        if o["lost"] >= 0.005:
+            text += f" {100 * o['lost']:.0f}% of the filed crowns found no ground here that suits them and were left out."
+        if o["void"]:
+            text += f" In {o['void']} of {o['of']} squares, hatched, the trees are void: {o['why']}"
+        return [dict(what="Opened from a history", status="modelled", text=text)]
+
     def _seed_note(self):
+        if self.outside.get("around"):
+            return "Seed from outside comes from the trees that stand in the history's squares around this box in the year it was opened, and stays so. It spreads by each species' own distance."
         how, sent = self.outside, {k for k, v in self.outside["mix"].items() if v > 0}
         only = ""
         if how.get("native"):

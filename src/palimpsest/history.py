@@ -28,7 +28,7 @@ from pathlib import Path
 
 import numpy as np
 
-FOLDER = "histories"
+ROOT, FOLDER = Path("runs"), "histories"  # the server sets its own root
 KINDS = {"u1", "u2", "i2"}
 NEEDS = {"nx", "ny", "west", "north", "cell_m", "title", "credit", "faults", "layers"}
 EVENT = {"bp": int, "east": (int, float), "north": (int, float), "kind": str, "text": str}

@@ -6,7 +6,7 @@
   import type { Layer } from "./types";
   import { cap, fmt, MONTH } from "./util";
 
-  let { l }: { l: Layer } = $props();
+  let { l, aside = false }: { l: Layer; aside?: boolean } = $props();
   const W = $derived(app.W!), month = $derived(app.month);
   const turn = (m: number) => app.setView(app.view, m);
   const name = $derived((l.key === "basal" && app.solo !== null ? `${cap(W.detail.labels[app.solo])} alone` : l.label) + (l.months ? `, ${month < 0 ? "whole year" : MONTH[month]}` : ""));
@@ -34,7 +34,7 @@
   });
 </script>
 
-<section id="key" class="p" aria-label="Key">
+<section id="key" class={["p", { aside }]} aria-label="Key">
   <header><h3 id="kname">{name}</h3><span class="st {l.status}">{cap(l.status)}</span></header>
   {#if ends}
     <div id="bar" style:background="linear-gradient(90deg,{RAMPS[l.ramp!]})">{#if under !== null}<u style:left="calc({under}% - 1px)"></u>{/if}</div>

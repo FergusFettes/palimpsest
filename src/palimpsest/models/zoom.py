@@ -7,11 +7,15 @@ from __future__ import annotations
 
 import numpy as np
 
+from .. import history
+from ..parts import YEAR
 from .drift import ring
+
 
 INTERVAL = 300.0  # years; weald's own reset, which is all that wipes stands in the joined history
 SETTLE = 150  # years an opened box grows its own sizes and places before it is scaled; tried at 0 and 150
 MOST = 8.0  # times a species' stems may be scaled up at once
+LEAST = 0.1  # of full growth, under which a species is given no ground
 RIM = 3  # coarse cells around the box that send seed
 
 
@@ -55,3 +59,49 @@ def back_to(coarse_m2, have_m2) -> np.ndarray:
 def seed_around(h, bp: int, box, taxa, shape, cell_m: float, disp_m, seed_m2) -> np.ndarray:
     """Seeds per m² a year, (ny, nx, species), from the coarse cells around the box."""
     return ring(shape, cell_m, crowns(h, bp, box, taxa, RIM), h.head["cell_m"], disp_m, seed_m2)
+
+
+def void(h, want) -> np.ndarray:
+    """Coarse cells whose trees the history itself calls void, by the rule in its head: more of one tree's crowns than `from`."""
+    rule, taxa, m = h.head.get("void"), want[1], want[0]
+    if not rule or rule["crown"] not in taxa:
+        return np.zeros(m.shape[:2], bool)
+    total = m.sum(-1)
+    return (total > 0) & (m[..., taxa.index(rule["crown"])] >= rule["from"] * total)
+
+
+def begin(world, trees, s: dict, build) -> None:
+    """Open a box: give `trees` what stands in the history, grown for SETTLE years in a world apart and then scaled, and the seed of the cells around for good.
+    build: makes the world apart; None leaves the trees as they are, for a saved state to replace."""
+    name, bp = s["opened"]["history"], s["opened"]["bp"]
+    if not (path := history.ROOT / history.FOLDER / f"{name}.npz").exists():
+        raise ValueError(f"the history {name} is not on this disk")
+    h, box, taxa, cell = history.History(path), s["box"], trees.taxa, s["size"]
+    coarse, ha = h.head["cell_m"], (h.head["cell_m"] / 100) ** 2
+    if not any(x["key"].startswith("crown_") for x in h.head["layers"]):
+        raise ValueError(f"{h.head['title']} holds no crowns by species, so it cannot be opened")
+    want = crowns(h, bp, box, taxa)
+    if not want.any():
+        raise ValueError("no trees stand there in that year of the history")
+    lib = trees.runner.lib.arrays(("disp_m", "seed_m2"))
+    around = seed_around(h, bp, box, taxa, trees.grid.shape, cell, lib["disp_m"], lib["seed_m2"])
+    area = np.asarray(trees.trees["frac"], float) * cell**2 * np.array([not c.treeless for c in trees.classes])
+    fit = trees.vigour()
+    crown, lost = share_out(want * ha, area, np.where(fit >= LEAST, fit, 0))
+    bad = void(h, (want, taxa))
+    trees.opened = dict(title=h.head["title"], bp=bp, coarse=coarse, grown=SETTLE, lost=float(lost.sum() / (want.sum() * ha)), void=int(bad.sum()), of=int(bad.size), why=h.head.get("void", {}).get("text", ""))
+    trees.void = bad.repeat(coarse // cell, 0).repeat(coarse // cell, 1)
+    trees.surround(around)
+    if s["drift"]:
+        trees.drift(s["drift"])
+    if build is None:
+        return
+    apart = build(s | {"opened": {}, "drift": {}, "start": [], "deer": -1})
+    t = next(p for p in apart.parts if p.name == "trees")
+    t.open(crown, INTERVAL)
+    t.surround(around)
+    apart.advance(SETTLE * YEAR)
+    for _ in range(3):  # whole stems and a limit on each step leave a little over
+        t.scale(back_to(want * ha, t.crown_m2()))
+    trees.take(t)
+    world.show(trees)

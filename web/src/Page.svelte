@@ -41,6 +41,8 @@
     else if (e.key === "+" || e.key === "=") zoom(1.3);
     else if (e.key === "-") zoom(1 / 1.3);
     else if (e.key === "c") app.setSplit(!app.split);
+    else if (e.key === "," || e.key === ".") app.goto(app.year + (e.key === "." ? 1 : -1));
+    else if (e.key === "h") { const on = !(app.left || app.right); app.left = app.right = on; }
     else if (e.key === "0") app.map.fit();
     else if (e.key === "Escape") { if (app.tool !== "look") app.setTool("look"); else app.pick = null; }
   }
@@ -65,13 +67,14 @@
 
 <MapView />
 {#if app.W && app.G && app.E}
-  {#if app.tool === "paint"}<Paint keep={() => (keeping = true)} />{:else if app.tool === "seed"}<Seed />{:else if !app.split}<Stand />{/if}
-  {#if app.split}<Split />{:else}<Layers />{/if}
+  {#if app.tool === "paint"}<Paint keep={() => (keeping = true)} />{:else if app.tool === "seed"}<Seed />{:else if app.split ? app.table || app.pick : app.left}<Stand />{:else if !app.split}<button class="p fold l" title="Show what grows here (h)" onclick={() => (app.left = true)}>What grows here</button>{/if}
+  {#if app.split}<Split />{:else if app.right}<Layers />{:else}<button class="p fold r" title="Show the map layers (h)" onclick={() => (app.right = true)}>Layers</button>{/if}
   {#if app.climate}<Climate />{/if}
-  {#if !side && !app.split}<Key l={app.layer!} />{/if}
+  {#if !app.split && (side ? app.right : app.left)}<Key l={app.layer!} aside={side} />{/if}
   <Dock {side} />
 {/if}
 <Time about={() => (about = true)} save={() => (saving = true)} />
+{#if app.opened && !app.split && !side}<div id="told" class="p"><b>{app.opened.title}, {app.tell(0)}.</b> Sizes and places inside each {app.opened.coarse / 1000} km square are the model's own.{#if app.opened.void}{" "}Hatched: bog in the history, whose trees are void ({app.opened.void} of {app.opened.of} squares).{/if}</div>{/if}
 {#if app.message}<div id="say" class="p" role="status">{app.message}</div>{/if}
 {#if app.doing}<div id="doing" class="p" role="status"><i></i>{app.doing}…</div>{/if}
 {#if app.waiting}<div id="wait"><div><b>{app.waiting.title}</b><br><small>{app.waiting.text}</small><i></i></div></div>{/if}

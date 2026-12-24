@@ -6,15 +6,15 @@ import { herder } from "./herder.svelte";
 import { painter } from "./painter.svelte";
 import { seeder } from "./seeder.svelte";
 import { ask, bin } from "./server";
-import type { Drift, End, Felt, Frame, Ground, Head, Knob, Layer, Note, PacketHead, Pick, Reply, World } from "./types";
-import { area, cap, rgb } from "./util";
+import type { Drift, End, Felt, Frame, Ground, Head, Knob, Layer, Note, Opened, PacketHead, Pick, Reply, World } from "./types";
+import { area, cap, rgb, words } from "./util";
 
-type GroundHead = { layers: Layer[]; around?: Around; rivers?: River[]; names?: unknown[]; origin?: XY };
+type GroundHead = { layers: Layer[]; around?: Around; rivers?: River[]; names?: unknown[]; origin?: XY; opened?: Opened; void?: XY[] };
 
 export type Past = { y: number; mean: number[]; live: Record<string, number> };
 
 const LARGEST = 10000, SMALLEST = 10; // brush radius, metres
-const LATELY = 100; // years of weather kept for the graph
+const LATELY = 100, KEPT = 5000; // years of weather in the graph, and kept
 
 class App {
   id = $state<string | null>(null);
@@ -23,9 +23,20 @@ class App {
   F = $state.raw<Frame | null>(null);
   E = $state.raw<End | null>(null);
   hist = $state.raw<Past[]>([]);
-  years = $state.raw<{ y: number; cover: number; felt?: Felt }[]>([]); // one by one, the last LATELY
-  me = $state<string | null>(null);
+  all = $state.raw<{ y: number; cover: number; felt?: Felt }[]>([]); // the years seen, one by one
+  /** The last LATELY of them, or those around the year on show when it is further back. */
+  years = $derived.by(() => {
+    const n = this.all.length, k = this.all.findLastIndex((m) => m.y <= this.year), from = k < 0 || k >= n - LATELY ? n - LATELY : k - LATELY / 2;
+    return this.all.slice(Math.max(0, from), Math.max(0, from) + LATELY);
+  });
+  ends = $state.raw<number[]>([]); // the year each packet ends with, as far as is known
+  latest = $derived(this.ends.at(-1) ?? 0);
   packet = $state(0); // the next one to ask for
+  behind = $derived(this.packet < this.ends.length); // looking back at years already worked out
+  left = $state(true); // are the panels at the sides open
+  right = $state(true);
+  table = $state(false); // is what grows here open beside two maps
+  me = $state<string | null>(null);
 
   // Parts of a world that change while it is open.
   knobs = $state.raw<Knob[]>([]);
@@ -54,13 +65,15 @@ class App {
   show = $state<Show>({ rivers: true, names: true, contours: true, relief: true, cells: false, deer: true });
   crown = $state(+(localStorage.trees ?? 4)); // how a tree is drawn
   backdrop = $state(false);
+  opened = $state.raw<Opened | null>(null); // the history this world was opened from
+  void = $state.raw<Set<number>>(new Set()); // its cells whose trees are not to be believed
   climate = $state(false); // is its panel open
   worlds = $state(false);
 
   year = $derived(this.F ? Math.floor(this.F.t / 12) : 0);
   /** A year as it is told: its date, where the world has dates. */
-  dated = $derived((this.W?.settings.begins ?? 0) > 0);
-  tell = (y: number) => (this.dated ? String(this.W!.settings.begins! + y) : `Year ${y.toLocaleString("en-GB")}`);
+  dated = $derived((this.W?.settings.begins ?? 0) > 0 || this.W?.settings.past != null);
+  tell = (y: number) => (this.W?.settings.past != null ? words(this.W.settings.past - y) : this.dated ? String(this.W!.settings.begins! + y) : `Year ${y.toLocaleString("en-GB")}`);
   recorded = $derived(this.W?.kind === "recorded");
   layer = $derived(this.G && (this.G.layers.find((l) => l.key === this.view) ?? this.G.layers[0]));
   second = $derived(this.G && (this.G.layers.find((l) => l.key === this.other) ?? this.G.layers[0]));
@@ -106,7 +119,7 @@ class App {
 
   open(id: string, then?: "play" | "paint") {
     const g = ++this.#gen;
-    Object.assign(this, { id, F: null, E: null, me: null, pick: null, solo: null, hist: [], years: [], packet: 0, rate: 0 });
+    Object.assign(this, { id, F: null, E: null, me: null, pick: null, solo: null, hist: [], all: [], ends: [], packet: 0, rate: 0 });
     this.#queue = []; herder.clear(); blower.clear(); this.#ended = false; this.#flow = this.pace = 0; this.part = 1;
     this.setPlay(false);
     location.hash = id;
@@ -119,6 +132,7 @@ class App {
       await this.ground();
       const recorded = h.kind === "recorded";
       this.packet = recorded ? 0 : h.packets - 1;
+      this.ends = (await ask<{ ends: number[] }>(this.at("years"))).ends;
       if (!recorded) {
         this.me = sessionStorage["me" + id] ?? null;
         if (!this.me) {
@@ -156,6 +170,8 @@ class App {
       const e = layers.find((l) => l.key === "elevation");
       if (e) elev = Float32Array.from(e.data!, (v) => (v === 65535 ? 0 : e.lo + v * e.step));
     }
+    this.opened = r?.h.opened ?? null;
+    this.void = new Set(r?.h.void?.map(([x, y]) => y * nx + x));
     if (!keep) {
       const made = { nx, ny, cell: W.cell_m, elev, land, ...more };
       this.map.world(made);
@@ -177,8 +193,9 @@ class App {
     this.#since = performance.now();
     const W = this.W!, r = await bin<PacketHead>(this.at("packet"), { i: this.packet });
     if (!r) { this.#ended = true; return; }
-    this.packet++;
     const h = r.h, n = h.times.length;
+    if (this.packet >= this.ends.length) this.ends = [...this.ends, (h.times[n - 1] / 12) | 0];
+    this.packet++;
     if (!h.why) {
       const now = performance.now(), v = (n * 1000) / Math.max(1, now - this.#since);
       this.#flow = v < this.#flow || !this.#flow ? v : 0.7 * this.#flow + 0.3 * v; // slow down at once, or the years run out and the picture stops
@@ -211,7 +228,8 @@ class App {
     this.#live(f);
     if (!f.end) return;
     this.E = f.end;
-    const y = (f.t / 12) | 0, old = this.hist.at(-1)?.y === y ? this.hist.slice(0, -1) : this.hist;
+    const y = (f.t / 12) | 0, last = this.hist.at(-1)?.y ?? -1, old = last === y ? this.hist.slice(0, -1) : this.hist;
+    if (y < last) return; // looking back
     this.hist = [...old, { y, mean: f.end.h.mean, live: this.#means(f) }];
   }
 
@@ -229,11 +247,12 @@ class App {
   }
 
   #live(f: Frame) {
-    const W = this.W!, y = (f.t / 12) | 0;
+    const W = this.W!, y = (f.t / 12) | 0, last = this.all.at(-1);
+    if (last && y < last.y) return; // looking back
     let s = 0, n = 0;
     for (let i = 0; i < W.c; i++) if (W.land[i]) { s += f.cover[i]; n++; }
-    const old = this.years.at(-1)?.y === y ? this.years.pop() : undefined;
-    this.years = [...this.years.slice(1 - LATELY), { y, cover: s / 2.55 / Math.max(1, n), felt: f.felt ?? old?.felt }];
+    const old = last?.y === y ? last : undefined;
+    this.all = [...this.all.slice(1 - KEPT, old ? -1 : undefined), { y, cover: s / 2.55 / Math.max(1, n), felt: f.felt ?? old?.felt }];
   }
 
   flush() {
@@ -254,17 +273,37 @@ class App {
   }
 
   togglePlay() {
-    if (this.#ended && !this.playing) { this.packet = 0; this.#ended = false; this.hist = []; this.years = []; }
+    if (this.#ended && !this.playing) { this.packet = 0; this.#ended = false; this.#queue = []; }
     this.setPlay(!this.playing);
   }
 
-  seek(i: number) {
+  #want: number | null = null;
+  #going = false;
+  /** Show a year: one already worked out, or the next. Asked again before it is there, only the last asked for counts. */
+  goto(year: number) {
+    this.#want = Math.max(this.ends[0] ?? 0, Math.min(this.latest + (this.recorded ? 0 : 1), year));
+    if (this.#going || !this.W) return;
+    this.#going = true;
+    this.setPlay(false);
     this.serial(async () => {
-      this.#queue = []; this.hist = []; this.years = []; this.packet = i; this.#ended = false;
-      await this.pull();
-      this.flush();
-      this.#pump();
+      try { while (this.#want !== null) { const y = this.#want; this.#want = null; await this.#go(y); } } finally { this.#going = false; }
     });
+  }
+
+  async #go(year: number) {
+    const y = (f: Frame) => (f.t / 12) | 0;
+    if (!(year === this.year + 1 && this.#queue.length)) {
+      let i = this.ends.findIndex((e) => e >= year);
+      if (i < 0) i = this.ends.length;
+      while (this.ends[i] === year && this.ends[i + 1] === year) i++; // after all that was done in it
+      this.#queue = []; this.#ended = false;
+      if (i && this.ends[i] !== year) { this.packet = i - 1; await this.pull(); this.#see(this.#queue.at(-1)!); this.#queue = []; } // what every species had before it
+      this.packet = i;
+      await this.pull();
+    }
+    while (this.#queue.length) { this.#see(this.#queue.shift()!); if (y(this.F!) >= year) break; }
+    this.part = 1;
+    paint();
   }
 
   /** Time runs evenly at the chosen speed, or at the speed the model keeps up with, and each year fades into the next. */
@@ -312,6 +351,7 @@ class App {
   async send<T = object>(what: string, body?: unknown): Promise<(T & Reply) | null> {
     const r = await ask<T & Reply>(this.at(what), body);
     if (r.ok === false) { this.say(`Refused: ${r.reason}.`); return null; }
+    if (this.behind) { this.#queue = []; this.packet = r.packet; } // it was done to the land as it stands now
     this.flush();
     while (this.packet <= r.packet) await this.pull();
     this.flush();

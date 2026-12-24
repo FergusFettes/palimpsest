@@ -155,11 +155,12 @@ def test_a_failure_inside_the_model_is_told_to_the_page(ask, monkeypatch):
 
 def test_packets_wait_in_a_file():
     """Expect every packet back as it went in, in any order, and the file gone from the folder listing."""
-    from palimpsest.session import Reel
+    from palimpsest.session import Reel, pack
 
-    r = Reel([b"one", b"", b"three"])
-    r.append(b"four")
-    assert [r[i] for i in (3, 0, 2, 1)] == [b"four", b"one", b"three", b""] and list(r) == [b"one", b"", b"three", b"four"]
+    p = [pack({"times": [12 * (y - 1), 12 * y], "long": "x" * y}, [np.arange(9)]) for y in (5, 5000, 7)]
+    r = Reel(p[:2])
+    r.append(p[2])
+    assert [r[i] for i in (2, 0, 1)] == [p[2], p[0], p[1]] and list(r) == p and r.ends == [5, 5000, 7]
 
 
 def test_a_history_is_read_once_until_its_file_changes(tmp_path):

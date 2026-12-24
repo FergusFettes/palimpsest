@@ -4,7 +4,7 @@
   import PastMap from "./PastMap.svelte";
   import { ask } from "./server";
   import { open, type Entry, type Event, type Run } from "./playback";
-  import { fmt, words } from "./util";
+  import { fmt, toRef, words } from "./util";
 
   type Side = { run: string; key: string };
   let list: Entry[] = $state([]), sides: Side[] = $state([]), got: Record<string, Run> = $state.raw({});
@@ -14,6 +14,17 @@
   let at: { e: number; n: number } | null = $state(null);
 
   const years = $derived([...new Set(sides.flatMap((s) => got[s.run]?.h.years_bp ?? []))].sort((a, b) => b - a));
+  let opening = $state(false), cell = $state(250), busy = $state("");
+  const can = $derived(sides.some((s) => got[s.run]?.h.layers.some((l) => l.key.startsWith("crown_"))));
+  /** Start a live world on the 10 km under the pointer, with what stands there in this frame. */
+  async function openBox(run: string, bp: number, e: number, n: number) {
+    if (busy) return;
+    const box = [e, n, e + 10, n + 10].map((v) => v * 1000), ref = toRef((e / 10) | 0, (n / 10) | 0);
+    playing = false; trouble = "";
+    busy = `Opening ${ref}, ${words(bp)}`;
+    try { location.hash = (await ask<{ id: string }>("/new", { world: "place", box, size: cell, name: ref, precision: "float32", deer: -1, seed: 1 + ((Math.random() * 99999) | 0), opened: { history: run, bp } })).id; }
+    catch (x) { trouble = (x as Error).message; busy = ""; }
+  }
   const i = $derived(Math.max(0, years.findIndex((y) => y <= year)));
   const problems = $derived([...new Set(sides.map((s) => got[s.run]).filter(Boolean).map((r) => `${r.h.title}: ${r.h.faults}`))]);
 
@@ -66,6 +77,7 @@
   function toggle() { if (!playing && i === years.length - 1) year = years[0]; playing = !playing; }
   function keys(e: KeyboardEvent) {
     if (/SELECT/.test((e.target as HTMLElement).tagName)) return;
+    if (e.key === "Escape") opening = false;
     if (e.key === " " && (e.target as HTMLElement).tagName !== "BUTTON") { e.preventDefault(); toggle(); }
     else if ((e.key === "ArrowLeft" || e.key === "ArrowRight") && (e.target as HTMLElement).tagName !== "INPUT") { playing = false; year = years[Math.max(0, Math.min(years.length - 1, i + (e.key === "ArrowLeft" ? -1 : 1)))]; }
   }
@@ -76,10 +88,11 @@
 <main id="past">
   <div id="pair">
     {#each sides as s, k (k)}
-      {#if got[s.run]}<PastMap run={got[s.run]} key={s.key} {list} {year} {relief} {at} {mark} {pick} hover={(p) => (at = p)} bind:view change={(r, key) => change(k, r, key)} />{/if}
+      {#if got[s.run]}<PastMap run={got[s.run]} key={s.key} {list} {year} {relief} {at} {mark} {pick} hover={(p) => (at = p)} box={opening ? (e, n, bp) => openBox(s.run, bp, e, n) : null} bind:view change={(r, key) => change(k, r, key)} />{/if}
     {/each}
     {#if trouble}<p class="p note">{trouble}</p>{/if}
   </div>
+  {#if busy}<div id="wait"><div><b>{busy}</b><br><small>Cutting the ground, then growing sizes and places for 150 years. Half a minute to two minutes.</small><i></i></div></div>{/if}
   {#if years.length}
     <footer>
       <button class="ib" title="Play or pause (space)" aria-label={playing ? "Pause" : "Play"} onclick={toggle}><Icon name={playing ? "pause" : "play"} /></button>
@@ -87,6 +100,8 @@
       <input id="when" type="range" min="0" max={years.length - 1} value={i} aria-label="Time" aria-valuetext={words(years[i])} oninput={(e) => { playing = false; year = years[+e.currentTarget.value]; }} />
       <label><small>Frames a second</small><select bind:value={speed}>{#each [2, 4, 8, 16, 30] as v (v)}<option value={v}>{v}</option>{/each}</select></label>
       <label class="tick"><input type="checkbox" bind:checked={relief} />Relief</label>
+      {#if can}<button class="b" aria-pressed={opening} title="Pick 10 km on the map and carry on from what stands there, live" onclick={() => (opening = !opening)}>Open a place</button>{/if}
+      {#if opening}<label><small>Cells</small><select bind:value={cell}><option value={250}>250 m</option><option value={100}>100 m, slower</option><option value={1000}>1 km, coarse</option></select></label>{/if}
       <button class="b" onclick={second}>{sides.length > 1 ? "One map" : "Compare"}</button>
       <button class="b" onclick={() => (location.hash = "")}>Local worlds</button>
     </footer>

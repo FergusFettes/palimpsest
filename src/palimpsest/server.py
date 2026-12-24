@@ -10,6 +10,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib import resources
 from pathlib import Path
 
+from . import history
 from .history import FOLDER, History, histories
 from .session import Live, Recorded, runs, start_settings, starts
 
@@ -21,6 +22,7 @@ class Hub:
     def __init__(self, root: Path):
         self.root, self.open, self.lock, self.britain, self.kept = root, {}, threading.Lock(), None, {}
         root.mkdir(parents=True, exist_ok=True)
+        history.ROOT = root
 
     def add(self, s) -> str:
         with self.lock:
@@ -114,6 +116,8 @@ class Hub:
 
             with s.lock:
                 return pack(*_with_place(s)), "bin"
+        if what == "years":
+            return js({"ends": s.ends()})
         if what == "ground":
             b = s.ground()
             return (b, "bin") if b is not None else js({"none": True})
