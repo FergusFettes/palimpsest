@@ -3,7 +3,7 @@ export const SEA = "#8bbcdc", LAND = "#e8e5dd";
 export const KINDS: Record<string, string> = {
   None: LAND, Fen: "#6fae8f", "Raised bog": "#b0577a", "Blanket bog": "#7d5a8c", Carr: "#3f6b3a", Marsh: "#a7c957", Saltmarsh: "#d4a373",
 };
-export const LAYERS: Record<string, string> = { peat_depth: "peat", water_table: "viridis" };
+export const LAYERS: Record<string, string> = { peat_depth: "peat", peat_bog: "peat", peat_fen: "peat", water_table: "viridis" };
 
 export const RAMPS: Record<string, string[]> = {
   heat: ["#fbf3c4", "#f5c56b", "#e5823f", "#bd3f35", "#6d1d3a"], rain: ["#f1f3e4", "#b5dbd3", "#62aec2", "#2f72a8", "#1f3a78"], wet: ["#efeeda", "#a9d3c3", "#4f9fb0", "#215f8b", "#14305e"],
