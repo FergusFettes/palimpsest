@@ -1,5 +1,6 @@
 <script lang="ts">
   import { untrack } from "svelte";
+  import Place from "./Place.svelte";
   import Section from "./Section.svelte";
   import { DIFF, draw, drawLess, floor, layer, less, line as history, means, read, type Entry, type Event, type Run } from "./playback";
   import { RAMPS } from "./ramps";
@@ -198,7 +199,7 @@
       </svg>
     {/if}
     {#if pins && run.pollen && !over}
-      <div class="p grains" onpointerdown={(e) => e.stopPropagation()}>
+      <div class={["p grains", { beside: pinned }]} onpointerdown={(e) => e.stopPropagation()}>
         {#if told}
           <b>{told.site}</b><small>Of the tree pollen, {words(told.bp)} to {words(told.bp - run.pollen.step)}</small>
           <table><thead><tr><th></th><th>Counted</th><th>Run</th></tr></thead><tbody>{#each run.pollen.trees.map((t, k) => ({ t, a: told.seen[k], b: told.made[k] })).filter((r) => r.a >= 0.01 || r.b >= 0.01).sort((x, y) => y.a - x.a) as r (r.t)}<tr><td><i style:background={colour(r.t)}></i>{r.t}</td><td class="n">{Math.round(100 * r.a)}%</td><td class="n">{Math.round(100 * r.b)}%</td></tr>{/each}</tbody></table>
@@ -219,6 +220,7 @@
       <svg class="marks line" width={w} height={h} aria-hidden="true"><path d="M{p.x} {p.y}L{q.x} {q.y}" class="halo" /><path d="M{p.x} {p.y}L{q.x} {q.y}" /><circle cx={p.x} cy={p.y} r="5" /><circle cx={q.x} cy={q.y} r="5" /></svg>{/if}
     {#if corner}{const q = $derived(px(corner.e * 1000, (corner.n + 10) * 1000))}<i class="box" style:left="{q.x}px" style:top="{q.y}px" style:width="{10 * view.s}px" style:height="{10 * view.s}px"></i>{/if}
     {#if at}<i class={["cross", { on: pinned }]} style:left="{w / 2 + (at.e - view.x) * view.s}px" style:top="{h / 2 + (view.y - at.n) * view.s}px"></i>{/if}
+    {#if pinned}<Place {run} cell={spotCell} spot={pinned} {frame} {colour} close={() => pin(null)} />{/if}
     {#if failed}<p class="p note">{failed}</p>{:else if !ready}<p class="p note">Reading {a.label.toLowerCase()}</p>{:else if first && !same}<p class="p note">{first.h.title} has no such layer to take away</p>{:else if over}<p class="p note ended">{over}{words(over.includes("ends") ? H.years_bp.at(-1)! : H.years_bp[0])}</p>{/if}
   </div>
   {#if cut}<Section {run} {cut} {frame} {at} {hover} {colour} close={() => recut(null)} />{/if}
