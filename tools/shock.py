@@ -12,9 +12,11 @@ import numpy as np
 from palimpsest import history, starts
 from palimpsest.build import build
 from palimpsest.commands import Blow, Light
+from palimpsest.models import zoom
 from palimpsest.parts import YEAR
 
 BOXES = {"lakes": (327_000, 507_000), "humber": (480_000, 418_000), "breckland": (582_000, 278_000), "rannoch": (253_270, 749_202)}  # south-west corners of the four 10 km boxes every package shares
+HISTORY = "weald-on-wold"
 DROUGHT = [1976, 1995]
 GALE = 40.0  # m/s, one gust over the whole box: about the strongest inland in October 1987, laid on every box alike
 FIRE = dict(month=4, dry_days=20, wind=8.0, source=225.0, hours=6.0)  # a spring fire: broadleaves in leaf do not carry one
@@ -27,7 +29,20 @@ def grow(box, cell, seed, years, name=""):
     x, y = (round(v / cell) * cell for v in BOXES[box])  # cells follow the national grid
     w = build(dict(world="place", box=[x, y, x + 10_000, y + 10_000], size=cell, precision="float32", seed=int(seed), deer=-1))
     w.advance(int(years) * YEAR)
-    print(starts.keep(w, name), look(w)["ba"], f"m2/ha, {time.time() - t0:.0f} s")
+    void = bog(w)
+    print(starts.keep(w, name), look(w)["ba"], f"m2/ha, {100 * void[w.grid.land].mean():.0f}% of the land marked as bog, {time.time() - t0:.0f} s")
+
+
+def bog(w) -> np.ndarray:
+    """Cells whose middle lies in a square of grown bog, by the joined history today. The boxes grow no peat, so their wood there is void: it stands on the rock's own soil."""
+    h = history.History(history.ROOT / history.FOLDER / f"{HISTORY}.npz")
+    (x0, _, _, y1), c, g = w.settings["box"], h.head["cell_m"], w.grid
+    x, y = x0 + (np.arange(g.nx) + 0.5) * g.cell_m, y1 - (np.arange(g.ny) + 0.5) * g.cell_m
+    a, b = h.head["west"] + (x[0] - h.head["west"]) // c * c, h.head["north"] - (h.head["north"] - y[0]) // c * c
+    rows, cols = ((b - y) // c).astype(int), ((x - a) // c).astype(int)
+    taxa = [k["key"][6:] for k in h.head["layers"] if k["key"].startswith("crown_")]
+    box = (int(a), int(b - (rows[-1] + 1) * c), int(a + (cols[-1] + 1) * c), int(b))
+    return zoom.void(h, (zoom.crowns(h, 0, box, taxa), taxa))[np.ix_(rows, cols)]
 
 
 def look(w) -> dict:
@@ -37,10 +52,10 @@ def look(w) -> dict:
     return dict(ba=round(float(each.sum()), 3), cover=round(float(s["cover"][land].mean()), 4), stems=round(float(s["stems"][land].mean()), 1), cells=np.round(s["ba"].sum(-1)[land], 3).tolist(), by={t: round(float(v), 3) for t, v in zip(trees.taxa, each, strict=True)})
 
 
-def burn(w, how) -> dict:
+def burn(w, how, void) -> dict:
     """Light one fire where needles are thickest; the next cell if that one will not carry it."""
     f, c = w.board.now("cover_needle"), w.grid.cell_m
-    for k in np.argsort(-np.where(w.grid.land, f, -1), axis=None)[:50]:
+    for k in np.argsort(-np.where(w.grid.land & ~void, f, -1), axis=None)[:50]:
         j, i = divmod(int(k), w.grid.nx)
         if (e := w.light(Light(w.t, ((i + 0.5) * c, (j + 0.5) * c), how)))["ok"]:
             return e["did"]
@@ -51,12 +66,13 @@ def run(name, years=30):
     t0, out, base = time.time(), {}, starts.settings(name) | {"seed": starts.head(name)["seed"], "deer": -1, "disturbance": "fire", "starts": 0.0}
     for event, how in EVENTS.items():
         w = build(base | {"lived": how.get("lived", [])})
-        r = {"at": {0: look(w)}, "did": {}}
+        void = bog(w)
+        r = {"at": {0: look(w)}, "did": {}, "bog": np.flatnonzero(void[w.grid.land]).tolist()}
         if "gust" in how:
             r["did"] = w.blow(Blow(0, {"gust": how["gust"]}))["did"]
         for y in range(1, int(years) + 1):
             if "fire" in how and y == len(how["lived"]) + 1:
-                r["did"] = burn(w, how["fire"])
+                r["did"] = burn(w, how["fire"], void)
             w.advance(y * YEAR)
             r["at"][y] = look(w)
         out[event] = r
@@ -68,16 +84,34 @@ def run(name, years=30):
 
 def tell(*names):
     runs = [json.loads((history.ROOT / "shock" / f"{n}.json").read_text()) for n in names]
-    print(f"{len(runs)} starts. Basal area against the same start without the event, % of it: mean (lowest to highest)")
+    n, marked = len(runs[0]["none"]["at"]["0"]["cells"]), runs[0]["none"]["bog"]
+    print(f"{len(runs)} starts, {100 * len(marked) / n:.0f}% of the land marked as grown bog, where the wood is void. Basal area against the same start without the event, % of it: mean (lowest to highest)")
+    dry = np.setdiff1d(np.arange(n), marked)
+    for what, on in (("the whole box", np.arange(n)), *([("off the bog", dry)] if len(marked) and len(dry) else [])):
+        print(what)
+        table(runs, on)
+    fires(runs)
+    last = max(runs[0]["none"]["at"], key=int)
+    for event in list(EVENTS)[1:]:
+        moved = {t: np.mean([r[event]["at"][last]["by"][t] - r["none"]["at"][last]["by"][t] for r in runs]) for t in runs[0]["none"]["at"][last]["by"]}
+        print(f"  {event}, year {last}, m2/ha by species, whole box:", ", ".join(f"{t} {v:+.2f}" for t, v in sorted(moved.items(), key=lambda x: -abs(x[1]))[:4]))
+
+
+def table(runs, on):
+    ba = lambda r, event, y: np.array(r[event]["at"][y]["cells"])[on].mean()  # noqa: E731
     print(f"{'':18s}" + "".join(f"{f'year {y}':>22s}" for y in AT))
     for event in EVENTS:
         cells = []
         for y in map(str, AT):
             if y not in runs[0]["none"]["at"]:
                 continue
-            v = [r[event]["at"][y]["ba"] if event == "none" else 100 * (r[event]["at"][y]["ba"] / r["none"]["at"][y]["ba"] - 1) for r in runs]
+            v = [ba(r, event, y) if event == "none" else 100 * (ba(r, event, y) / ba(r, "none", y) - 1) for r in runs]
             cells.append(f"{np.mean(v):.1f} ({min(v):.1f} to {max(v):.1f})")
         print(f"{event + (', m2/ha' if event == 'none' else ''):18s}" + "".join(f"{c:>22s}" for c in cells))
+
+
+def fires(runs):
+    """What the fire alone did, on the ground it reached."""
     dry, lit = "drought", "drought and fire"
     kept = [y for y in map(str, AT) if y in runs[0]["none"]["at"] and int(y) > len(DROUGHT)]
     lost = []
@@ -87,10 +121,6 @@ def tell(*names):
         lost.append([100 * (b[y][burned].sum() / a[y][burned].sum() - 1) if burned.any() else np.nan for y in kept] + [int(burned.sum())])
     print("the fire alone, against the same droughts, on the cells it thinned:", ", ".join(f"year {y} {np.nanmean(v):.1f} ({np.nanmin(v):.1f} to {np.nanmax(v):.1f})" for y, v in zip(kept, np.array(lost).T)), "| cells", [x[-1] for x in lost], "| ha", [r[lit]["did"].get("ha") for r in runs])
     print("Nothing clears ground by chance in these thirty years, in either arm, so the wood left alone goes on filling up.")
-    last = max(runs[0]["none"]["at"], key=int)
-    for event in list(EVENTS)[1:]:
-        moved = {t: np.mean([r[event]["at"][last]["by"][t] - r["none"]["at"][last]["by"][t] for r in runs]) for t in runs[0]["none"]["at"][last]["by"]}
-        print(f"  {event}, year {last}, m2/ha by species:", ", ".join(f"{t} {v:+.2f}" for t, v in sorted(moved.items(), key=lambda x: -abs(x[1]))[:4]))
 
 
 if __name__ == "__main__":
