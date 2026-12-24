@@ -22,10 +22,9 @@ WATER = ("bucket", "engine")  # weald's monthly bucket on the average year, or w
 CELLS = (100, 250, 1000)  # metres, for a place anyone picks
 MOST_CELLS, LEAST_SIDE = 40_000, 10
 SIZES["place"] = {c: f"{c} m cells" for c in CELLS}
-DEFAULTS = {"world": "island", "size": 64, "square": "", "box": [], "name": "", "start": [], "model": "light", "precision": "float64", "seed": 1, "scientific": False, "exchange_years": 5, "begins": 0, "climate": {}, "drift": {}, "water": "", "weather": "", "streams": "", "ground": "", "rain": "", "deer": None, "disturbance": "reset", "starts": 1.0, "storm_adapt": 0.0, "tree_rules": "now"}
+DEFAULTS = {"world": "island", "size": 64, "square": "", "box": [], "name": "", "start": [], "model": "light", "precision": "float64", "seed": 1, "scientific": False, "exchange_years": 5, "begins": 0, "climate": {}, "drift": {}, "water": "", "weather": "", "streams": "", "ground": "", "rain": "", "deer": None, "disturbance": "reset", "starts": 1.0, "storm_adapt": 0.0}
 DISTURBANCE = ("reset", "none", "fire", "storm", "storm+fire")
-TREE_RULES = ("now", "earlier")
-OLD = {"water": "bucket", "weather": "average", "streams": "river", "ground": "dry", "rain": "terraclimate", "deer": -1, "tree_rules": "earlier"}  # what a run saved without a word on them was made with
+OLD = {"water": "bucket", "weather": "average", "streams": "river", "ground": "dry", "rain": "terraclimate", "deer": -1}  # what a run saved without a word on them was made with
 
 
 def _git(*args) -> str | None:
@@ -105,8 +104,6 @@ def settle(given: dict) -> dict:
         raise ValueError("a scientific run must use float64")
     if s["disturbance"] not in DISTURBANCE:
         raise ValueError(f"disturbance must be one of {', '.join(DISTURBANCE)}. The reset already stands for storms and fire, so it cannot run beside them")
-    if s["tree_rules"] not in TREE_RULES:
-        raise ValueError(f"tree_rules must be one of {', '.join(TREE_RULES)}")
     s["storm_adapt"] = float(s["storm_adapt"])
     if not 0 <= s["storm_adapt"] <= 1:
         raise ValueError("storm_adapt must be between 0 and 1")
@@ -172,7 +169,7 @@ def build(given: dict | None = None) -> World:
 
         water = Water(ground.root, ground.box, ground.grid.land, ground.publish()["site_fraction"], ground.classes, s["seed"], s["weather"], s["streams"], s["ground"] == "wet", s["rain"], s["begins"])
         s["streams"] = water.streams
-    trees = Trees(ground.classes, s["model"], int(s["exchange_years"]), s["precision"], s["drift"], native, water, wet=s["ground"] == "wet", disturbance=s["disturbance"], storm_adapt=s["storm_adapt"], rules=s["tree_rules"])
+    trees = Trees(ground.classes, s["model"], int(s["exchange_years"]), s["precision"], s["drift"], native, water, wet=s["ground"] == "wet", disturbance=s["disturbance"], storm_adapt=s["storm_adapt"])
     parts = [ground, trees]
     if trees.burns:
         ground.for_fire()

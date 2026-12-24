@@ -78,9 +78,9 @@ eight worlds used last. *Save run* writes to `runs/<name>/`: settings, versions,
 invented numbers for play: clearing costs 1 a hectare, planting 2, walking 1 a kilometre. An actor starts with 1000,
 gains 100 a year and can hold 2000. A player on the page has no limit until they tick *Limit my work*; scripted actors always do.
 
-**Runs saved before 24 December 2026** go on under weald's rules of that time for how trees die and how yew grows (setting `tree_rules`, *earlier*).
-New worlds have its present ones: the larger a tree is for its kind the sooner it dies, and yew is slower and rarer. An old run no longer replays
-from its log bit for bit, as weald's arithmetic has changed besides.
+**Runs saved before 24 December 2026** open and go on, but under weald's newer rules: big trees now die the sooner the larger they are for their
+kind, so an old pine wood thins (Insch lost a fifth of its basal area in 25 years, nearly all pine), and yew is slower and rarer. They no longer replay
+from their log to the same forest.
 
 **Bare squares.** weald clears each stand once in 300 years on average, all at once, for storms and fire. A stand here is one habitat in one cell, so at 100 m a hole is
 up to a hectare with straight sides. The page blends dots across cell edges; *Show cells* turns that off.
