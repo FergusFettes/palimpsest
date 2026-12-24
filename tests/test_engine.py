@@ -260,3 +260,19 @@ def test_a_run_saved_before_wolds_steps_keeps_its_one():
     assert (settle(OLD | old)["water_steps"], settle(OLD | old)["level_years"]) == (1, 1)
     e = water_of(build(OLD | old)).engine
     assert (e.steps["simple"], e.level) == (1, "start")
+    dry = settle(SQUARE | {"ground": "dry"})
+    assert (dry["water_steps"], dry["level_years"]) == (1, 1)
+
+
+@have
+def test_a_save_from_before_wolds_steps_goes_on_under_one(tmp_path):
+    w = build(SQUARE | {"water_steps": 1, "level_years": 1})
+    w.advance(5 * YEAR)
+    meta = json.loads((w.save(tmp_path) / "run.json").read_text())
+    for k in ("water_steps", "level_years"):
+        del meta["settings"][k]
+    (tmp_path / "run.json").write_text(json.dumps(meta))
+    again = load(tmp_path)
+    assert water_of(again).engine.steps["simple"] == 1 and replay(tmp_path)[1]
+    again.advance(8 * YEAR), w.advance(8 * YEAR)
+    assert again.digest() == w.digest()
