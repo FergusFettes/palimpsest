@@ -81,6 +81,10 @@ void main(){
  if(!inn){float y=dot(c,vec3(.3,.6,.1));c=mix(mix(c,vec3(y),.45),vec3(.88,.88,.84),.38);}
  o=vec4(c,1);}`;
 
+// Where the panels lie, which names keep clear of. Measured four times a second at most: asking makes the browser lay out the page.
+let seen = [], asked = -1e9;
+const panels = () => { const t = performance.now(); if (t - asked > 250) { asked = t; seen = [...document.querySelectorAll("section.p,#scale")].map(e => e.getBoundingClientRect()).filter(q => q.width); } return seen; };
+
 export class Atlas {
   constructor(gl, top) {
     this.el = gl; this.top = top; this.x = top.getContext("2d");
@@ -104,7 +108,8 @@ export class Atlas {
   put(n, w, h, kind, data, smooth) {
     const g = this.g, [i, t] = this.tex[n], F = {f: [g.R32F, g.RED, g.FLOAT], r: [g.R8, g.RED, g.UNSIGNED_BYTE], rg: [g.RG8, g.RG, g.UNSIGNED_BYTE], c: [g.RGBA8, g.RGBA, g.UNSIGNED_BYTE]}[kind];
     g.activeTexture(g.TEXTURE0 + i); g.bindTexture(g.TEXTURE_2D, t);
-    g.texImage2D(g.TEXTURE_2D, 0, F[0], w, h, 0, F[1], F[2], data);
+    if (t.size === `${kind}${w}x${h}`) g.texSubImage2D(g.TEXTURE_2D, 0, 0, 0, w, h, F[1], F[2], data);
+    else { g.texImage2D(g.TEXTURE_2D, 0, F[0], w, h, 0, F[1], F[2], data); t.size = `${kind}${w}x${h}`; }
     const q = smooth ? g.LINEAR : g.NEAREST;
     for (const [k, v] of [[g.TEXTURE_MIN_FILTER, q], [g.TEXTURE_MAG_FILTER, q], [g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE], [g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE]]) g.texParameteri(g.TEXTURE_2D, k, v);
   }
@@ -128,7 +133,7 @@ export class Atlas {
     this.rivers = [...bins].sort((a, b) => a[0] - b[0]).map(([b, path]) => ({w: 2 ** (b / 3), path}));
     this.links = (rivers || []).filter(r => !r.lake).map(r => { const p = r.p.map((v, i) => v - (i % 2 ? oy : ox)), X = p.filter((_, i) => !(i % 2)), Y = p.filter((_, i) => i % 2); return {r, p, a: Math.min(...X), b: Math.max(...X), c: Math.min(...Y), d: Math.max(...Y)}; });
     this.riverNames = [...long.values()].sort((a, b) => b.km - a.km);
-    this.fit();
+    this.under = null; this.fit();
   }
   size() { const r = Math.min(2, devicePixelRatio || 1), w = this.el.clientWidth, h = this.el.clientHeight; for (const c of [this.el, this.top]) if (c.width !== Math.round(w * r) || c.height !== Math.round(h * r)) { c.width = Math.round(w * r); c.height = Math.round(h * r); } return {r, w, h}; }
   fit() { const w = this.el.clientWidth, h = this.el.clientHeight; this.min = Math.min(w / this.W, h / this.H) * (this.around ? .62 : .5); this.cam = {x: this.W / 2, y: this.H / 2, s: Math.min(w / this.W, h / this.H) * .94}; this.draw(); }
@@ -165,21 +170,33 @@ export class Atlas {
     g.uniform2f(u("uCtx"), this.around ? this.around.x : 0, this.around ? this.around.y : 0);
     const st = [5, 10, 25, 50, 100, 250].find(v => v * this.ex * c.s > 1.3 * Math.sqrt(this.ex)) || 250; this.step = st; g.uniform1f(u("uStep"), this.show.contours ? st : 0);
     g.drawArrays(g.TRIANGLES, 0, 3);
-    const x = this.x; x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, this.top.width, this.top.height); x.lineJoin = x.lineCap = "round";
-    if (this.show.rivers) {
-      const kx = r * c.s; x.setTransform(kx, 0, 0, kx, (w / 2 - c.x * c.s) * r, (h / 2 - c.y * c.s) * r);
-      const least = 1.3 * (.35 / c.s / 25) ** .45, z = Math.min(1.6, .75 + c.s * 6);
-      for (const b of this.rivers) { if (b.w < least) continue; x.lineWidth = Math.max(Math.min(7, .45 + .34 * b.w ** .8) * z / c.s, b.w); x.strokeStyle = b.w < 3 ? "#3f82a8b0" : b.w > 60 ? "#6ea1ba" : "#33789f"; x.stroke(b.path); }
-      if (this.moving) { // the water runs while time does
-        x.strokeStyle = "#e9f6fb90"; x.lineCap = "butt"; x.setLineDash([7 / c.s, 26 / c.s]); x.lineDashOffset = -performance.now() / 40 % 33 / c.s;
-        for (const b of this.rivers) if (b.w > 6 && b.w > least) { x.lineWidth = Math.max(1 / c.s, b.w * .3); x.stroke(b.path); }
-        x.setLineDash([]); x.lineCap = "round";
-      }
-    }
-    x.setTransform(r, 0, 0, r, 0, 0);
     const [l, t] = this.toPx(0, 0), S = [this.W * c.s, this.H * c.s];
+    this.still(r, w, h, l, t, S);
+    const x = this.x; x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, this.top.width, this.top.height); x.lineJoin = x.lineCap = "round";
+    x.drawImage(this.under.rivers, 0, 0);
+    if (this.show.rivers && this.moving) { // the water runs while time does
+      this.onLand(x, r, w, h); x.strokeStyle = "#e9f6fb90"; x.lineCap = "butt"; x.setLineDash([7 / c.s, 26 / c.s]); x.lineDashOffset = -performance.now() / 40 % 33 / c.s;
+      for (const b of this.rivers) if (b.w > 6 && b.w > this.least) { x.lineWidth = Math.max(1 / c.s, b.w * .3); x.stroke(b.path); }
+      x.setLineDash([]); x.lineCap = "round"; x.setTransform(1, 0, 0, 1, 0, 0);
+    }
+    x.drawImage(this.under.names, 0, 0);
+    x.setTransform(r, 0, 0, r, 0, 0); this.marks(x);
+  }
+  onLand(x, r, w, h) { const c = this.cam, k = r * c.s; x.setTransform(k, 0, 0, k, (w / 2 - c.x * c.s) * r, (h / 2 - c.y * c.s) * r); }
+  /** Rivers, frame, grid ticks and names, kept as two pictures until the camera, the panels or a switch moves. */
+  still(r, w, h, l, t, S) {
+    const c = this.cam, at = this.el.getBoundingClientRect(), box = panels().map(q => [q.x - at.x, q.y - at.y, q.width, q.height]), key = [r, w, h, c.x, c.y, c.s, this.show.rivers, this.show.names, box].join();
+    if (this.under?.key === key) return;
+    const page = k => { const e = this.under?.[k] || document.createElement("canvas"); e.width = this.top.width; e.height = this.top.height; return e; };
+    this.under = {key, rivers: page("rivers"), names: page("names")};
+    let x = this.under.rivers.getContext("2d"); x.lineJoin = x.lineCap = "round";
+    if (this.show.rivers) {
+      this.onLand(x, r, w, h); const least = this.least = 1.3 * (.35 / c.s / 25) ** .45, z = Math.min(1.6, .75 + c.s * 6);
+      for (const b of this.rivers) { if (b.w < least) continue; x.lineWidth = Math.max(Math.min(7, .45 + .34 * b.w ** .8) * z / c.s, b.w); x.strokeStyle = b.w < 3 ? "#3f82a8b0" : b.w > 60 ? "#6ea1ba" : "#33789f"; x.stroke(b.path); }
+    }
+    x = this.under.names.getContext("2d"); x.lineJoin = x.lineCap = "round"; x.setTransform(r, 0, 0, r, 0, 0);
     x.strokeStyle = "#f7f6f0"; x.lineWidth = 4; x.strokeRect(l, t, ...S); x.strokeStyle = "#1c2733"; x.lineWidth = 1.25; x.strokeRect(l, t, ...S);
-    this.ticks(x, l, t, S); if (this.show.names) this.labels(x, w, h); this.marks(x);
+    this.ticks(x, l, t, S); if (this.show.names) this.labels(x, w, h, box);
   }
   ticks(x, l, t, S) {
     if (!this.origin) return; const c = this.cam, d = [1, 2, 5, 10].find(k => k * 1000 * c.s > 54) || 10; x.font = "500 10px 'Avenir Next Condensed',sans-serif"; x.fillStyle = "#1c2733"; x.lineWidth = 1; x.beginPath();
@@ -188,8 +205,8 @@ export class Atlas {
     x.textAlign = "right"; for (let n = Math.floor(N0 / 1000 / d) * d * 1000; n >= N0 - this.H; n -= d * 1000) { const q = t + (N0 - n) * c.s; x.moveTo(l, q); x.lineTo(l - 5, q); x.moveTo(l + S[0], q); x.lineTo(l + S[0] + 5, q); x.fillText(lab(n), l - 8, q + 3.5); x.textAlign = "left"; x.fillText(lab(n), l + S[0] + 8, q + 3.5); x.textAlign = "right"; }
     x.stroke(); x.textAlign = "left";
   }
-  labels(x, w, h) {
-    const at = this.el.getBoundingClientRect(), box = [...document.querySelectorAll('section.p,#scale')].map(e => e.getBoundingClientRect()).filter(q => q.width).map(q => [q.x - at.x, q.y - at.y, q.width, q.height]), c = this.cam, ox = this.around ? this.around.x : 0, oy = this.around ? this.around.y : 0;
+  labels(x, w, h, box) {
+    const c = this.cam, ox = this.around ? this.around.x : 0, oy = this.around ? this.around.y : 0;
     const free = (a, b, W, H) => { if (a < 4 || b < 4 || a + W > w - 4 || b + H > h - 4) return false; for (const q of box) if (a < q[0] + q[2] && q[0] < a + W && b < q[1] + q[3] && q[1] < b + H) return false; box.push([a, b, W, H]); return true; };
     const F = {town: "600 12px 'Gill Sans','Gill Sans MT',sans-serif", hill: "11.5px 'Gill Sans','Gill Sans MT',sans-serif", water: "italic 13.5px Baskerville,'Hoefler Text',Georgia,serif", wood: "italic 11.5px Baskerville,Georgia,serif"}, C = {town: "#1c2733", hill: "#5a3b22", water: "#1f5f86", wood: "#2f5a33"};
     x.lineWidth = 3; x.strokeStyle = "#f7f6f0d0"; let left = 60; const least = c.s > .12 ? 1 : c.s > .045 ? 2 : 3;

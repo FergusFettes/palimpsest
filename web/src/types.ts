@@ -1,17 +1,18 @@
 export type Edge = "north" | "east" | "south" | "west";
-export type Drift = { native?: "" | "today"; edges: Edge[]; amount: Record<string, number>; mix: Record<string, number> };
+export type Opened = { title: string; bp: number; coarse: number; void: number; of: number };
+export type Drift = { around?: boolean; native?: "" | "today"; edges: Edge[]; amount: Record<string, number>; mix: Record<string, number> };
 export type Knob = { part: string; key: string; label: string; min: number; max: number; step: number; value: number; unit: string };
 export type Note = { what: string; status: string; text: string };
 export type Tool = { kind: string; per_ha: number };
 export type Habitat = { name: string; label: string; share: number };
-export type Settings = { world: string; name: string; seed: number; precision: string; begins?: number; versions: Record<string, string> };
+export type Settings = { world: string; name: string; seed: number; precision: string; begins?: number; past?: number | null; versions: Record<string, string> };
 
 /** What a world says about itself when it is opened. */
 export type Head = {
   kind: string; nx: number; ny: number; cell_m: number; packets: number; size: string; settings: Settings;
   detail: { labels: string[]; colours: string[]; per: number };
   layers: { key: string; type: string; label: string; unit: string; per: number; max: number; group?: string; ramp?: string; none?: number; text?: string }[];
-  tools: Tool[]; choices?: { plant?: string[] }; knobs: Knob[]; notes: Note[]; habitats?: Habitat[]; names?: Record<string, string[]>;
+  stops?: { label: string; colour: string }[]; tools: Tool[]; choices?: { plant?: string[] }; knobs: Knob[]; notes: Note[]; habitats?: Habitat[]; names?: Record<string, string[]>;
   work_max?: number; can_paint?: boolean; can_drift?: boolean; can_light?: boolean; can_blow?: boolean; can_deer?: boolean; gust_years?: Record<string, number> | null; drift?: Drift; usual_drift?: Drift; native?: Record<string, number> | null; painted?: number;
 };
 /** The deer at the end of a packet, and how many each season shows. */
@@ -27,9 +28,9 @@ export type Layer = {
 export type Ground = { layers: Layer[]; elev: Float32Array };
 
 export type Actor = { name: string; policy: string | null; free: boolean; work: number; place: [number, number] };
-export type PacketHead = { why?: string; times: number[]; layers: string[]; ms?: number; mean: number[]; stats: string[]; actors: Actor[]; deer?: Herd; felt?: Record<keyof Felt, number[]> };
+export type PacketHead = { why?: string; fate?: Record<string, number>; times: number[]; layers: string[]; ms?: number; mean: number[]; stats: string[]; actors: Actor[]; deer?: Herd; felt?: Record<keyof Felt, (number | null)[]> };
 /** One year as drawn: a byte a cell for each picture. */
-export type Felt = { warm: number; summer: number; winter: number; rain: number; drink: number };
+export type Felt = Partial<Record<"warm" | "summer" | "winter" | "rain" | "drink" | "deer" | "born" | "died" | "fat", number>>;
 export type Frame = { t: number; felt?: Felt; cover: Uint8Array; height: Uint8Array; taxon: Uint8Array; blown?: Uint8Array; burned?: Uint8Array; end?: End; deer?: Uint16Array[] };
 /** The last year of a packet, which also says what every species has. */
 export type End = { h: PacketHead; frame: Frame; total: Uint8Array; share: Uint8Array };

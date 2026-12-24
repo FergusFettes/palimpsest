@@ -271,6 +271,10 @@ class World:
             return self._record(self.experiments, out | {"ok": False, "reason": str(e)})
         return self._record(self.experiments, out | {"ok": True})
 
+    def show(self, part):
+        """Post a part's fields anew, after it was given another beginning."""
+        self._post(part, part.publish())
+
     MOST_UNDO = 10
 
     def paint(self, p: Paint, record: bool = True) -> dict:

@@ -156,3 +156,15 @@ def test_someone_who_waits_to_act_ends_the_packet_at_the_year(tmp_path):
     assert s.world.t == 5 * YEAR
     s.world.save(tmp_path / "s")
     assert replay(tmp_path / "s")[1]
+
+
+def test_each_year_tells_how_the_herd_did():
+    """Expect a row a year beside the weather, whose births and deaths account for the count."""
+    import zlib
+
+    s = Live(dict(world="place", box=[480_000, 418_000, 490_000, 428_000], size=250, precision="float32", deer=200))
+    b = zlib.decompress(s.packet(len(s.packets)))
+    felt = json.loads(b[4 : 4 + int.from_bytes(b[:4], "little")])["felt"]
+    assert len(felt["deer"]) == len(felt["warm"]) == 5 and all(0 < f < 25 for f in felt["fat"])
+    before = [200, *felt["deer"][:-1]]
+    assert [a + n - d for a, n, d in zip(before, felt["born"], felt["died"], strict=True)] == felt["deer"]

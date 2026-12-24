@@ -23,13 +23,18 @@
     return !r ? "One cell" : `${r < 1000 ? `${fmt(r)} m` : `${fmt(r / 1000, 1)} km`} radius, ${h}`;
   });
   const brush = $derived(app.tool !== "seed" && app.tool !== "fire" && app.tool !== "storm" && app.tool !== "deer" && !(app.tool === "paint" && painter.shape !== "brush"));
-  const last = $derived(app.W!.packets - 1);
 </script>
 
 <section id="dock" class={["p", { side, wide: app.W!.can_blow, both: app.W!.can_light }]} aria-label="Act on the land">
-  {#if app.recorded}
-    <div id="tape"><b>Recorded</b><input id="seek" type="range" min="0" max={last} value={app.packet - 1} aria-label="Position in the run" onchange={(e) => app.seek(+e.currentTarget.value)}><span class="num">{app.tell((app.E!.h.times.at(-1)! / 12) | 0)}</span></div>
-  {:else}
+  {#if app.latest > app.ends[0]}
+    <div id="tape">
+      <button class="b sm" title="One year back (,)" aria-label="One year back" disabled={app.year <= app.ends[0]} onclick={() => app.goto(app.year - 1)}>‹</button>
+      <input id="seek" type="range" min={app.ends[0]} max={app.latest} value={app.year} aria-label="Year on show" aria-valuetext={app.tell(app.year)} oninput={(e) => app.goto(+e.currentTarget.value)}>
+      <button class="b sm" title="One year on (.)" aria-label="One year on" disabled={app.recorded && app.year >= app.latest} onclick={() => app.goto(app.year + 1)}>›</button>
+      {#if app.recorded}<b>Recorded</b>{:else}<button class="b sm" title="Back to the last year worked out" disabled={!app.behind} onclick={() => app.goto(app.latest)}>{app.tell(app.latest)}</button>{/if}
+    </div>
+  {/if}
+  {#if !app.recorded}
     {#if me && !me.free}
       <div id="work"><b>Work</b><div id="purse"><i style:width="{(100 * me.work) / most}%"></i><u style:left="{(100 * (me.work - spend)) / most}%" style:width="{(100 * spend) / most}%"></u></div><span class="num" id="left">{fmt(me.work)} of {fmt(most)}</span></div>
     {/if}

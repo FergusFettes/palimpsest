@@ -61,3 +61,41 @@ def test_a_changed_climate_is_called_invented_and_moves_its_layers():
 def test_river_length_adds_up_and_splits():
     up = scenery._upstream(np.array([1000.0, 2000, 500, 1000, 1000]), np.array(list("abccd")), np.array(list("ccdee")))
     assert np.allclose(up, [1, 2, 2, 2.5, 3])
+
+
+def test_the_ground_inside_a_cell_adds_up_to_the_cell():
+    """Expect shares of ground that sum to 1, trunk area that sums to what the map shows, and every stem in one group of sizes."""
+    from palimpsest.build import build
+
+    w = build(dict(world="britain", square="SE82", size=10, precision="float32", deer=-1))
+    w.advance(12 * 30)
+    t = next(p for p in w.parts if p.name == "trees")
+    i = int(t.seen["ba"].sum(-1).argmax())
+    r = t.inside([i])
+    assert sum(h["share"] for h in r["habitats"]) == pytest.approx(1, abs=0.02)
+    assert sum(h["share"] * h["basal"] for h in r["habitats"]) == pytest.approx(t.seen["ba"].reshape(-1, len(t.taxa))[i].sum(), rel=0.03)
+    assert all(0 <= h["drink"] <= 1 for h in r["habitats"])
+    whole = t.inside()
+    assert np.sum(whole["stems"]) == pytest.approx(t.seen["stems"][w.grid.land].mean(), rel=0.02)
+    for bad in ([-1], [10**6], []):
+        with pytest.raises(ValueError):
+            t.inside(bad)
+
+
+def test_what_stops_a_species_is_told_by_cell():
+    """Expect "grows" just where it does, "no seed" for one sent none, and the limit weald names where growth fails."""
+    from palimpsest.build import build
+    from palimpsest.commands import Drift
+    from palimpsest.models.trees import STOPS
+
+    w = build(dict(world="britain", square="SE82", size=10, precision="float32", deer=-1))
+    w.drift(Drift.from_dict({"time": 0, "how": {"edges": [], "amount": {"seeds": 1}, "mix": {"birch": 1, "oak": 1}}}))
+    w.advance(12 * 40)
+    t, names = next(p for p in w.parts if p.name == "trees"), list(STOPS)
+    oak, elm = t.stops("oak"), t.stops("elm")
+    assert np.array_equal(oak == names.index("grows"), (t.seen["ba"][..., t.taxa.index("oak")] >= 0.25) & (oak != 255)) and (oak == 0).any()
+    assert (elm == names.index("seed")).any() and not (elm == names.index("grows")).any()
+    t._vigour = (t._vigour[0], np.zeros_like(t._vigour[1]), {"cold": np.ones_like(t._vigour[1]), "dry": np.full_like(t._vigour[1], 0.02), "wet": np.ones_like(t._vigour[1])})
+    assert set(np.unique(t.stops("elm"))) <= {names.index("dry"), 255}
+    with pytest.raises(ValueError):
+        t.stops("palm")

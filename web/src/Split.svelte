@@ -35,7 +35,7 @@
 {/snippet}
 
 <div id="two">
-  <header><b>{W.settings.name || W.size}</b>{@render choose(app.layer!, (k) => app.setView(k), "Layer of the first map")}</header>
+  <header><b>{W.settings.name || W.size}</b><button class="b sm" aria-pressed={app.table} onclick={() => { app.table = !app.table; if (!app.table) app.pick = null; }}>What grows here</button>{@render choose(app.layer!, (k) => app.setView(k), "Layer of the first map")}</header>
   <header class="right">{@render choose(app.second!, (k) => app.setOther(k), "Layer of the second map")}
     <span class="over">{#each OVER.filter(([k]) => app.backdrop || (k !== "rivers" && k !== "names")) as [k, name] (k)}<label><input type="checkbox" checked={app.show[k]} onchange={(e) => app.overlay(k, e.currentTarget.checked)}>{name}</label>{/each}</span></header>
   <div class="low">{@render low(app.layer!)}</div>

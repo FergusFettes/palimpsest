@@ -59,20 +59,36 @@ export async function means(run: Run, keys: string[]) {
   return keys.map((k) => run.means[k]);
 }
 
+const floors = new WeakMap<About, number>();
+/** The value at the left end of the colours: 0, or less where the layer goes below it. One in a hundred values may lie under it. */
+export function floor(a: About, data: Raw): number {
+  let v = floors.get(a);
+  if (v === undefined) {
+    v = Math.min(0, a.lo);
+    if (a.type === "i2") {
+      const some: number[] = [], every = Math.max(1, Math.floor(data.length / 20000));
+      for (let i = 0; i < data.length; i += every) if (data[i] !== a.none) some.push(a.lo + data[i] * a.step);
+      v = Math.min(v, some.sort((x, y) => x - y)[(some.length * 0.01) | 0] ?? 0);
+    }
+    floors.set(a, v = v && +v.toPrecision(2));
+  }
+  return v;
+}
+
 /** 65,536 colours at most, one for each number a layer can hold. */
 const tables = new WeakMap<About, Uint8Array>();
-function table(a: About) {
+function table(a: About, data: Raw) {
   let t = tables.get(a);
   if (t) return t;
   const wide = a.type === "u1" ? 256 : 65536, off = a.type === "i2" ? 32768 : 0;
   t = new Uint8Array(3 * wide);
-  const c = (a.labels ? a.colours! : RAMPS[a.ramp]).map(rgb);
+  const c = (a.labels ? a.colours! : RAMPS[a.ramp]).map(rgb), least = floor(a, data);
   for (let i = 0; i < wide; i++) {
     const v = i - off;
     let k = [205, 203, 192];
     if (v !== a.none) {
       if (a.labels) k = c[v] ?? k;
-      else { const q = Math.max(0, Math.min(1, (a.lo + v * a.step) / a.max)) * (c.length - 1), j = Math.min(c.length - 2, q | 0); k = c[j].map((x, m) => x + (c[j + 1][m] - x) * (q - j)); }
+      else { const q = Math.max(0, Math.min(1, (a.lo + v * a.step - least) / (a.max - least))) * (c.length - 1), j = Math.min(c.length - 2, q | 0); k = c[j].map((x, m) => x + (c[j + 1][m] - x) * (q - j)); }
     }
     t.set(k, 3 * i);
   }
@@ -82,12 +98,40 @@ function table(a: About) {
 
 /** One colour a cell, into a picture one pixel a cell. */
 export function draw(run: Run, a: About, data: Raw, frame: number, img: ImageData, relief: boolean) {
-  const n = run.h.cells, o = frame * n, off = a.type === "i2" ? 32768 : 0, t = table(a), px = img.data;
+  const n = run.h.cells, o = frame * n, off = a.type === "i2" ? 32768 : 0, t = table(a, data), px = img.data;
   for (let i = 0; i < n; i++) {
     const p = 4 * run.cell[i];
     if (!run.land[o + i]) { px[p + 3] = 0; continue; }
     const k = 3 * (data[o + i] + off), s = relief ? run.shade[i] : 1;
     px[p] = t[k] * s; px[p + 1] = t[k + 1] * s; px[p + 2] = t[k + 2] * s; px[p + 3] = 255;
+  }
+}
+
+export type Side = { run: Run; a: About; data: Raw; frame: number };
+/** What one run has more than another, by cell of the second, at the same place; NaN where either has none. */
+export function less(one: Side, two: Side): Float32Array {
+  const n = two.run.h.cells, out = new Float32Array(n).fill(NaN), H = two.run.h, G = one.run.h;
+  for (let i = 0; i < n; i++) {
+    const c = two.run.cell[i], v = two.data[two.frame * n + i];
+    if (!two.run.land[two.frame * n + i] || v === two.a.none) continue;
+    const x = Math.floor((H.west + ((c % H.nx) + 0.5) * H.cell_m - G.west) / G.cell_m), y = Math.floor((G.north - H.north + (((c / H.nx) | 0) + 0.5) * H.cell_m) / G.cell_m);
+    const j = x < 0 || y < 0 || x >= G.nx || y >= G.ny ? -1 : one.run.at[y * G.nx + x], k = one.frame * G.cells + j;
+    if (j < 0 || !one.run.land[k] || one.data[k] === one.a.none) continue;
+    out[i] = one.a.lo + one.data[k] * one.a.step - (two.a.lo + v * two.a.step);
+  }
+  return out;
+}
+
+const PLUS = ["#2166ac", "#92c5de", "#f4f2ea", "#f4a582", "#b2182b"].map(rgb);
+export const DIFF = `linear-gradient(90deg,${["#2166ac", "#92c5de", "#f4f2ea", "#f4a582", "#b2182b"]})`;
+export function drawLess(run: Run, d: Float32Array, frame: number, most: number, img: ImageData, relief: boolean) {
+  const n = run.h.cells, px = img.data;
+  for (let i = 0; i < n; i++) {
+    const p = 4 * run.cell[i];
+    if (!run.land[frame * n + i]) { px[p + 3] = 0; continue; }
+    const v = d[i], q = 2 + 2 * Math.max(-1, Math.min(1, v / most)), j = Math.min(3, q | 0), s = relief ? run.shade[i] : 1;
+    for (let k = 0; k < 3; k++) px[p + k] = (Number.isNaN(v) ? 200 : PLUS[j][k] + (PLUS[j + 1][k] - PLUS[j][k]) * (q - j)) * s;
+    px[p + 3] = 255;
   }
 }
 

@@ -15,6 +15,8 @@
       for (let j = H.length - 1; j >= 0; j--) g.lineTo(j * dx, h - (any[j] && i ? cum[j][i - 1] : 0) * h);
       g.fill();
     });
+    const k = H.findLastIndex((m) => m.y <= app.year);
+    if (k >= 0 && k < H.length - 1) { g.fillStyle = "#b0134f"; g.fillRect(k * dx - r / 2, 0, 1.5 * r, h); }
   });
 
   const under = $derived.by(() => {
@@ -26,6 +28,7 @@
 </script>
 
 <div id="past">
-  <canvas id="hist" aria-label="Share of each species over time" bind:this={canvas} bind:clientWidth={wide} bind:clientHeight={high} onmousemove={(e) => (at = e.offsetX / wide)} onmouseleave={() => (at = null)}></canvas>
+  <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
+  <canvas id="hist" aria-label="Share of each species over time" bind:this={canvas} bind:clientWidth={wide} bind:clientHeight={high} title="Click to see the map as it was then" onclick={() => { const m = at === null ? null : app.hist[Math.round(at * (app.hist.length - 1))]; if (m) app.goto(m.y); }} onmousemove={(e) => (at = e.offsetX / wide)} onmouseleave={() => (at = null)}></canvas>
   <div id="histcap"><small>{under}</small><small>{app.tell(app.hist.at(-1)?.y ?? 0)}</small></div>
 </div>
