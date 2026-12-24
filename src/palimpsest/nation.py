@@ -21,7 +21,7 @@ def _nice(v: float) -> float:
     return float(next(k for k in (1, 1.5, 2, 3, 4, 5, 6, 8, 10) if k * t >= v * 0.999) * t)
 
 
-DAMMED = " Wrong at some dammed lakes: Loch Awe, Loch Shin, Loch Ericht, Haweswater, Thirlmere and others are shown as dry land."
+GIVEN_BACK = " The 24 natural lakes that a dam has changed have their size surveyed about 1904, good to a quarter."
 
 
 def _layers(f, m):
@@ -36,9 +36,9 @@ def _layers(f, m):
         yield classes(key, "Ground", name, "measured", {k: table.get(k, "#999999") for k in kinds[f"{key}_class"]["enum"]}, f[f"{key}_class"], land=land, text=text + ", from the 1:625,000 geology map.")
     share = np.nan_to_num(f["site_fraction[class]"])
     names = [c["name"] for c in m["classes"]]
-    yield classes("habitat", "Ground", "Habitat", "assumed", {k: HABITAT.get(k, "#999999") for k in names}, share.argmax(-1), land=land & (share.sum(-1) > 0), text="What covers most of the cell. wold's rules, from height above the nearest stream." + DAMMED)
+    yield classes("habitat", "Ground", "Habitat", "assumed", {k: HABITAT.get(k, "#999999") for k in names}, share.argmax(-1), land=land & (share.sum(-1) > 0), text="What covers most of the cell. wold's rules, from height above the nearest stream.")
     yield layer("base", "Ground", "Lime in soil", "0 to 1", "assumed", "lime", f["base_status"], land=land, digits=2, text="0 is acid, 1 is chalky. A lookup from rock and cover.")
-    yield layer("water", "Water", "Lakes and rivers", "%", "measured", "wet", 100 * f["open_water_fraction"], land=land, text="Share of the cell under mapped inland water, without what people dug." + DAMMED)
+    yield layer("water", "Water", "Lakes and rivers", "%", "measured", "wet", 100 * f["open_water_fraction"], land=land, text="Share of the cell under mapped inland water, without what people dug." + GIVEN_BACK)
     yield layer("runoff", "Water", "Runoff", "mm a year", "derived", "wet", habitat.runoff(f["pr"], f["pet"]), land=land, text="Rain that is not evaporated and leaves by rivers, by wold's yearly rule (Turc 1954, Pike 1964).")
     average = "The 1981 to 2010 average."
     yield layer("tas", "Climate", "Temperature", "°C", "measured", "heat", f["tas"].mean(-1), land=land, digits=1, text=f"Mean over the year. {average}")
