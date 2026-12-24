@@ -98,7 +98,7 @@ def settle(given: dict) -> dict:
     s["name"] = " ".join(str(s["name"]).split())[:60]
     if (s["world"] == "place") != bool(s["box"]):
         raise ValueError("a place needs a box, and only a place has one")
-    if s["world"] not in SIZES or s["size"] not in SIZES[s["world"]] or s["model"] not in ("light", "full", "height"):
+    if s["world"] not in SIZES or s["size"] not in SIZES[s["world"]] or s["model"] not in ("light", "shared", "full", "height"):
         raise ValueError("unknown world, size or model")
     if s["world"] == "place":
         s["box"] = _box(s["box"], s["size"])
@@ -128,7 +128,7 @@ def _opened(s: dict, given: dict) -> dict:
     if not isinstance(o, dict) or set(o) != {"history", "bp"} or not isinstance(o["history"], str) or isinstance(o["bp"], bool) or not isinstance(o["bp"], int):
         raise ValueError("an opened world needs the name of a history and a year before 1950")
     if s["world"] != "place" or s["water"] != "engine" or s["model"] != "light" or s["ground"] != "wet":
-        raise ValueError("a history is opened as a place, with wold's water and 20 diameter classes")
+        raise ValueError("a history is opened as a place, with wold's water and the light trees")
     if s["disturbance"] != "reset":
         raise ValueError("a history is opened under the random clearing it was made with, not storms or fire of its own")
     if given.get("past", o["bp"]) not in (None, o["bp"]) or given.get("weather", "average") not in ("", "average") or s["begins"]:
@@ -223,13 +223,19 @@ def build(given: dict | None = None, fresh: bool = True) -> World:
     return w
 
 
+def saved(meta: dict) -> dict:
+    """The settings of a saved run, in today's words."""
+    s = OLD | meta["settings"]
+    return s | {"model": "shared"} if meta.get("format", 1) < 3 and s.get("model", "light") == "light" else s
+
+
 def load(path) -> World:
-    return build(OLD | read_run(path)[0]["settings"], fresh=False).restore(path)
+    return build(saved(read_run(path)[0]), fresh=False).restore(path)
 
 
 def replay(path) -> tuple[World, bool]:
     """Rebuild a saved run from its settings and log alone. True if it ends in the same state, bit for bit."""
     meta, (log, experiments) = read_run(path)
-    w = build(OLD | meta["settings"]).replay(log, experiments, meta["t"])
+    w = build(saved(meta)).replay(log, experiments, meta["t"])
     w.waiting = []
     return w, w.digest() == meta["digest"]

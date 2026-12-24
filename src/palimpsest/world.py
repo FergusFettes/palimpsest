@@ -26,7 +26,7 @@ from .commands import Account, Blow, Command, Drift, Experiment, Light, Paint, R
 from .parts import YEAR, Board, Fields, Grid, Process, painted
 
 
-FORMAT = 2  # of a saved run. 1, until 24 December 2026, kept the water inside the trees
+FORMAT = 3  # of a saved run. 1 kept the water inside the trees; under 2, both until 24 December 2026, the light trees were what is now called shared
 
 
 class World:
@@ -362,7 +362,7 @@ class World:
         """Put a freshly built world, with the same settings, into a saved state."""
         path = Path(path)
         meta, books = read_run(path)
-        if meta.get("format", 1) != FORMAT:
+        if meta.get("format", 1) not in (2, FORMAT):
             raise ValueError("this run was saved before weather and water were a part of their own, and cannot go on; it can still be watched")
         with np.load(path / "state.npz") as z:
             saved = {k: z[k] for k in z.files}
