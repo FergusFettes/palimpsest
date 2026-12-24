@@ -5,6 +5,8 @@ One chapter is open at a time. A new question comes here first.
 | Question | What it would answer | Worth opening when |
 |---|---|---|
 | Strength of a fire over a cell | burned ground takes the speed away from the start as the front's speed, wrong on the flanks: inside one cell, 0.9 (pine, light wind) to 2 times (gale) the true mean over the ground burned | fire gets its card |
+| Speed of a pine fire in dry fuel | the published drought factor on speed is left out though fuel is taken at a buildup index of 30, so pine fires run 28 % too fast (case 3 of GLC-X-10: 103.12 m/min for 80.52); broadleaves 1 %. With it, mark the 0.2 for broadleaves in leaf as assumed (tree-lib reports/library/fire-records-1.md) | first after deer and trees land; fire arms of shocks-on-grown-woods stand on the old speed |
+| Crowns that burn | only ground fuel is counted: in the worst weather a pine fire is about half as hot as published (18,562 kW/m for 42,315). The published rule is for pine with its lowest branches at 8 m; ours have heights of their own | the speed is mended |
 | Air by cell for the deer | whether high ground empties in winter; wights takes one air a map | deer and trees run both ways, after wights' winter |
 | Pinewoods with deer, Rum on real ground, wood pasture | what deer do to a wood that is known | deer and trees run both ways |
 | One adapter for wold's tiles | three copies of the same reader | the pins move, if it is easy there |
