@@ -1,5 +1,7 @@
 <script lang="ts">
-  import { untrack } from "svelte";
+  import { untrack, type Snippet } from "svelte";
+  import FindPlace, { type Found } from "./FindPlace.svelte";
+  import { nav } from "./nav.svelte";
   import Place from "./Place.svelte";
   import Section from "./Section.svelte";
   import { DIFF, draw, drawLess, floor, layer, less, line as history, means, read, type Entry, type Event, type Run } from "./playback";
@@ -7,9 +9,10 @@
   import { fmt, sum, toRef, words } from "./util";
 
   type Spot = { e: number; n: number }; type Cut = { a: Spot; b: Spot }; type Lines = { coast: Path2D; rivers: { path: Path2D; wide: number }[] };
-  type View = { x: number; y: number; s: number };
-  let { run, key, list, year, relief, at, hover, view = $bindable(), mark, pick, change, box: want, first = null, pins = false, lines = null, coast = true, rivers = true, cut = null, cutting = false, recut, pinned = null, pin }: { pins?: boolean; lines?: Lines | null; coast?: boolean; rivers?: boolean; cut?: Cut | null; cutting?: boolean; recut: (c: Cut | null) => void; pinned?: Spot | null; pin: (p: Spot | null) => void; first?: Run | null; /* take this run's layer of the same name and show how much more it has */ box: ((e: number, n: number, bp: number) => void) | null; run: Run; key: string; list: Entry[]; year: number; relief: boolean; at: { e: number; n: number } | null; hover: (p: { e: number; n: number } | null) => void; view: View; mark: Event | null; pick: (e: Event | null) => void; change: (run: string, key?: string) => void } = $props();
+  let { solo = false, marks = false, reading = false, nums = {}, dock, ticks, faults = "", can = null, run: given, key, list, year, relief, at, hover,  mark, pick, change, box: want, first = null, pins = false, lines = null, coast = true, rivers = true, cut = null, cutting = false, recut, pinned = null, pin }: { solo?: boolean /* the only map: it fills the page and the panels lie on it */; marks?: boolean; reading?: boolean; nums?: Record<string, number>; dock?: Snippet; ticks?: Snippet; faults?: string; can?: ((e: number, n: number, bp: number, name: string) => void) | null; pins?: boolean; lines?: Lines | null; coast?: boolean; rivers?: boolean; cut?: Cut | null; cutting?: boolean; recut: (c: Cut | null) => void; pinned?: Spot | null; pin: (p: Spot | null) => void; first?: Run | null; /* take this run's layer of the same name and show how much more it has */ box: ((e: number, n: number, bp: number) => void) | null; run: Run; key: string; list: Entry[]; year: number; relief: boolean; at: { e: number; n: number } | null; hover: (p: { e: number; n: number } | null) => void; mark: Event | null; pick: (e: Event | null) => void; change: (run: string, key?: string) => void } = $props();
 
+  const run = $derived(given), view = $derived(nav.view);
+  let foot = $state(0), all = $state(false);
   let box: HTMLDivElement, canvas: HTMLCanvasElement, w = $state(0), h = $state(0), data: Awaited<ReturnType<typeof layer>> | null = $state.raw(null), of = $state(""), failed = $state(""), line: (number | null)[][] = $state.raw([]);
   const H = $derived(run.h), a = $derived(H.layers.find((l) => l.key === key)!), km = $derived(H.cell_m / 1000);
   const frame = $derived.by(() => { const k = H.years_bp.findIndex((y) => y <= year); return k < 0 ? H.years_bp.length - 1 : k; });
@@ -86,7 +89,9 @@
   let pic: HTMLCanvasElement | null = null, img: ImageData | null = null;
   $effect(() => {
     if (!w || !h) return;
-    if (!view.s) view = { x: H.west / 1000 + (H.nx * km) / 2, y: H.north / 1000 - (H.ny * km) / 2, s: Math.min(w / (H.nx * km), h / (H.ny * km)) * 0.96 };
+    const low = solo ? 100 : 0, z = Math.min(w / 640, (h - low) / 1240) * 0.97, whole = { x: 368, y: 612 - low / 2 / z, s: z }; // Great Britain, clear of the panel below
+    nav.whole = whole;
+    if (!view.s) nav.view = whole;
     if (!pic || pic.width !== H.nx || pic.height !== H.ny) { pic = document.createElement("canvas"); pic.width = H.nx; pic.height = H.ny; img = new ImageData(H.nx, H.ny); }
     if (!ready) return;
     if (first && !more) return;
@@ -121,9 +126,10 @@
   let held: { x: number; y: number } | null = null;
   /** The section takes room from the map: bring its line back into sight. */
   function recentre(c: Cut) {
+    const high = solo ? h - foot - 110 : h; // what the section leaves of the map
     const [P, Q] = [c.a, c.b].map((p) => px(p.e * 1000, p.n * 1000));
-    if ([P, Q].some((p) => p.x < 10 || p.y < 10 || p.x > w - 10 || p.y > h - 10))
-      view = { x: (c.a.e + c.b.e) / 2, y: (c.a.n + c.b.n) / 2, s: Math.min(view.s, (0.8 * w) / Math.max(1, Math.abs(c.a.e - c.b.e)), (0.7 * h) / Math.max(1, Math.abs(c.a.n - c.b.n))) };
+    if ([P, Q].some((p) => p.x < 10 || p.y < 10 || p.x > w - 10 || p.y > high - 10))
+{ const z = Math.min(view.s, (0.5 * w) / Math.max(1, Math.abs(c.a.e - c.b.e)), (0.6 * high) / Math.max(1, Math.abs(c.a.n - c.b.n))); nav.fly({ x: (c.a.e + c.b.e) / 2, y: (c.a.n + c.b.n) / 2 - (h - high) / 2 / z, s: z }, 500); }
   }
   let end: "a" | "b" | null = null, laid: Cut | null = null; // the end of the line being drawn, and the line so far
   function down(e: PointerEvent) {
@@ -136,20 +142,26 @@
   }
   function up(e: PointerEvent) {
     const still = Math.hypot(e.clientX - from.x, e.clientY - from.y) < 4, p = place(e);
-    if (end) { if (still && cutting && laid && laid.a.e === laid.b.e) recut({ a: { e: p.e - 30, n: p.n }, b: { e: p.e + 30, n: p.n } }); end = null; laid = null; setTimeout(() => cut && recentre(cut), 60); return; }
+    if (end) { if (still && cutting && laid && laid.a.e === laid.b.e) recut({ a: { e: p.e - 30, n: p.n }, b: { e: p.e + 30, n: p.n } }); end = null; laid = null; setTimeout(() => cut && recentre(cut), 120); return; }
     if (held && still) { if (corner) want!(corner.e, corner.n, H.years_bp[frame]); else pin(pinned && Math.hypot(pinned.e - p.e, pinned.n - p.n) * view.s < 8 ? null : p); }
     held = null;
   }
   function move(e: PointerEvent) {
     if (end && laid) { laid = { ...laid, [end]: place(e) }; if (Math.hypot(laid.a.e - laid.b.e, laid.a.n - laid.b.n) > 2) recut(laid); hover(place(e)); return; }
-    if (held) { view = { ...view, x: view.x - (e.clientX - held.x) / view.s, y: view.y + (e.clientY - held.y) / view.s }; held = { x: e.clientX, y: e.clientY }; }
+    if (held) { nav.view = { ...view, x: view.x - (e.clientX - held.x) / view.s, y: view.y + (e.clientY - held.y) / view.s }; held = { x: e.clientX, y: e.clientY }; }
     hover(place(e));
   }
   function wheel(e: WheelEvent) {
     e.preventDefault();
-    const p = place(e), s = Math.max(0.3, Math.min(40, view.s * Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0015))));
-    view = { s, x: p.e - ((p.e - view.x) * view.s) / s, y: p.n - ((p.n - view.y) * view.s) / s };
+    if (nav.moving) return;
+    const p = place(e), s = Math.max(0.3, Math.min(150, view.s * Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0015))));
+    nav.view = { s, x: p.e - ((p.e - view.x) * view.s) / s, y: p.n - ((p.n - view.y) * view.s) / s };
   }
+
+  /** A place found by name: go there and keep it. */
+  function found(q: Found) { const p = { e: q.x / 1000, n: q.y / 1000 }; pin(p); nav.fly({ x: p.e, y: p.n, s: Math.max(view.s, 12) }, 900); }
+  const swatch = (l: typeof a) => (l.colours ? `linear-gradient(90deg,${(l.colours.length > 9 ? l.colours.slice(1, 7) : l.colours).map((c, i, x) => `${c} ${(100 * i) / x.length}% ${(100 * (i + 1)) / x.length}%`).join(",")})` : `linear-gradient(90deg,${RAMPS[l.ramp]})`);
+  const boxes = $derived(nav.spots.filter((q) => q.box && !q.error).map((q) => { const [x0, y0, x1, y1] = q.box!, p = px(x0, y1), z = px(x1, y0); return { ...q, x: p.x, y: p.y, w: z.x - p.x, h: z.y - p.y }; }));
 
   // the chart under each map
   const T = $derived(H.years_bp.length), X = (i: number) => (300 * i) / Math.max(1, T - 1);
@@ -168,17 +180,17 @@
   const near = (v: number) => v.toFixed(a.digits ?? 0);
 </script>
 
-<section class="half" aria-label={H.title}>
-  <header>
+<section class={["half", { solo, cutting: cut }]} aria-label={H.title} style:--foot="{solo && cut ? foot : 0}px">
+  {#if !solo}<header>
     <select aria-label="Run" value={run.name} onchange={(e) => change(e.currentTarget.value)}>{#each list as x (x.name)}<option value={x.name}>{x.title}</option>{/each}</select>
     <select aria-label="Layer" value={key} onchange={(e) => change(run.name, e.currentTarget.value)}>
       {#each groups as g (g)}<optgroup label={g || "Layers"}>{#each H.layers.filter((l) => (l.group ?? "") === g) as l (l.key)}<option value={l.key}>{l.label}</option>{/each}</optgroup>{/each}
     </select>
-  </header>
+  </header>{/if}
   <!-- svelte-ignore a11y_no_static_element_interactions -->
   <div class="map" bind:this={box} bind:clientWidth={w} bind:clientHeight={h} onwheel={wheel} onpointermove={move} onpointerleave={() => hover(null)} onpointerup={up} onpointercancel={() => { held = null; end = null; }} onpointerdown={down}>
     <canvas bind:this={canvas} class={{ stale: over }}></canvas>
-    {#if now.length && !pins}
+    {#if marks && now.length && !pins}
       <svg class="marks" width={w} height={h} role="group" aria-label="What happened here in these years">
         {#each now as e (e)}{const p = $derived(px(e.east, e.north))}
           {#if e.path}<polyline points={e.path.map(([a, b]) => { const q = px(a, b); return `${q.x},${q.y}`; }).join(" ")} />{/if}
@@ -210,7 +222,7 @@
         <small>{run.pollen.credit}. England only: the rest is kept back for tests.</small>
       </div>
     {/if}
-    {#if H.events.length}
+    {#if marks && H.events.length}
       <div class="p happened" onpointerdown={(e) => e.stopPropagation()}>
         <div class="row"><b>{now.length ? `${now.length} ${now.length === 1 ? "event" : "events"}` : "Nothing marked"}</b><span><button class="b" disabled={!before} onclick={() => pick(before!)}>Last</button> <button class="b" disabled={!after} onclick={() => pick(after!)}>Next</button></span></div>
         {#each [...now].sort((a, b) => (b.km2 ?? 0) - (a.km2 ?? 0)).slice(0, 4) as e (e)}<button class={["ev", { on: mark === e }]} onclick={() => pick(e)}>{e.text}</button>{/each}
@@ -218,13 +230,17 @@
     {/if}
     {#if cut}{const p = $derived(px(cut.a.e * 1000, cut.a.n * 1000)), q = $derived(px(cut.b.e * 1000, cut.b.n * 1000))}
       <svg class="marks line" width={w} height={h} aria-hidden="true"><path d="M{p.x} {p.y}L{q.x} {q.y}" class="halo" /><path d="M{p.x} {p.y}L{q.x} {q.y}" /><circle cx={p.x} cy={p.y} r="5" /><circle cx={q.x} cy={q.y} r="5" /></svg>{/if}
+    {#each boxes as b (b.key)}
+      <div class={["spot", { busy: !b.id, small: b.w < 60 }]} style:left="{b.x}px" style:top="{b.y}px" style:width="{b.w}px" style:height="{b.h}px">
+        <button disabled={!b.id} title={b.id ? "Go there" : "Still opening"} onpointerdown={(v) => v.stopPropagation()} onclick={() => nav.enter(b.id)}>{b.name}</button></div>
+    {/each}
     {#if corner}{const q = $derived(px(corner.e * 1000, (corner.n + 10) * 1000))}<i class="box" style:left="{q.x}px" style:top="{q.y}px" style:width="{10 * view.s}px" style:height="{10 * view.s}px"></i>{/if}
     {#if at}<i class={["cross", { on: pinned }]} style:left="{w / 2 + (at.e - view.x) * view.s}px" style:top="{h / 2 + (view.y - at.n) * view.s}px"></i>{/if}
-    {#if pinned}<Place {run} cell={spotCell} spot={pinned} {frame} {colour} close={() => pin(null)} />{/if}
+    {#if pinned && !solo}<Place {run} cell={spotCell} spot={pinned} {frame} {colour} close={() => pin(null)} />{/if}
     {#if failed}<p class="p note">{failed}</p>{:else if !ready}<p class="p note">Reading {a.label.toLowerCase()}</p>{:else if first && !same}<p class="p note">{first.h.title} has no such layer to take away</p>{:else if over}<p class="p note ended">{over}{words(over.includes("ends") ? H.years_bp.at(-1)! : H.years_bp[0])}</p>{/if}
   </div>
-  {#if cut}<Section {run} {cut} {frame} {at} {hover} {colour} close={() => recut(null)} />{/if}
-  <div class="under">
+  {#if cut}<div class="slice" bind:offsetHeight={foot}><Section {run} {cut} {frame} {at} {hover} {colour} close={() => recut(null)} /></div>{/if}
+  {#snippet legend()}
     <div class="key">
       <div class="row"><b>{more ? `${a.label}: left less right` : a.label}</b><span>{more ? under : spot && at ? `${at.e >= 0 && at.n >= 0 && at.e < 700 && at.n < 1300 ? toRef((at.e / 10) | 0, (at.n / 10) | 0) + ", " : ""}${spot.text}` : ""}</span></div>
       {#if a.labels}<div class="kinds">{#each a.labels as l, k (l)}<span><i style:background={a.colours![k]}></i>{l}</span>{/each}</div>
@@ -233,6 +249,8 @@
       {#if a.text}<small>{a.text}</small>{/if}
       <small>{H.credit}</small>
     </div>
+  {/snippet}
+  {#snippet chart()}
     {#if path || bands.length}
       <figure>
         <svg viewBox="0 0 300 46" preserveAspectRatio="none" role="img" aria-label="Mean over {whose} through time">
@@ -243,5 +261,30 @@
         <figcaption><small>{bands.length ? `Shares over ${whose}` : `Mean over ${whose}`}</small><small>{path && shown[0][frame] !== null ? `${near(shown[0][frame]!)} ${a.unit}` : ""}</small></figcaption>
       </figure>
     {/if}
-  </div>
+  {/snippet}
+  {#if solo}
+    <div class="p west">
+      <FindPlace {found} first={false} />
+      <select aria-label="Run" title="Which run of the country is on show" value={run.name} onchange={(e) => change(e.currentTarget.value)}>{#each list as x (x.name)}<option value={x.name}>{x.title}</option>{/each}</select>
+      <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
+      <p class={["faults", { all }]} title={all ? "Click to shorten" : "Click for all of it"} onclick={() => (all = !all)}><b>Known faults.</b> {faults}</p>
+      {#if pinned}<Place {run} cell={spotCell} spot={pinned} {frame} {colour} close={() => pin(null)} within>{#if can && spotCell >= 0 && crowned && !over}<button class="b go" onclick={() => can!(Math.round(pinned!.e - 5), Math.round(pinned!.n - 5), H.years_bp[frame], toRef(Math.floor(pinned!.e / 10), Math.floor(pinned!.n / 10)))}>Open these 10 km as a live world</button>{/if}</Place>
+      {:else}<p class="ask">Click the map for the trees, ground and climate of a place.</p>{/if}
+      <div class="under">{@render chart()}</div>
+    </div>
+    <div class="p legend under">{@render legend()}</div>
+    <div class="p east">
+      <div class="groups">
+        {#each groups as g (g)}<details open><summary>{g || "Layers"}</summary>{#each H.layers.filter((l) => (l.group ?? "") === g) as l (l.key)}<button class="lay" title={l.text} aria-pressed={l.key === key} onclick={() => change(run.name, l.key)}><i style:background={swatch(l)}></i>{l.label}<span class="st">{nums[l.key] ?? ""}</span></button>{/each}</details>{/each}
+        {#if reading}<p>Reading today's ground, water and climate…</p>{/if}
+      </div>
+      {@render ticks?.()}
+    </div>
+    {@render dock?.()}
+  {:else}
+    <div class="under">
+      {@render legend()}
+      {@render chart()}
+    </div>
+  {/if}
 </section>

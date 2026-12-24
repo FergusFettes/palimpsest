@@ -1,10 +1,12 @@
 <script lang="ts">
   // One kept place: what the run has there in this picture, and the ground and climate it has today.
   import { line, nation, still, type About, type Run } from "./playback";
+  import type { Snippet } from "svelte";
   import { cap, fmt, sum, toRef, words } from "./util";
 
-  let { run, cell, spot, frame, colour, close }: { run: Run; cell: number; spot: { e: number; n: number }; frame: number; colour: (name: string) => string; close: () => void } = $props();
+  let { run: given, cell, spot, frame, colour, close, within = false, children }: { within?: boolean; children?: Snippet; run: Run; cell: number; spot: { e: number; n: number }; frame: number; colour: (name: string) => string; close: () => void } = $props();
   const GROUND = ["elevation", "slope", "habitat", "bedrock", "superficial", "base", "water", "runoff", "tas", "t_cold", "pr", "pet"].map((k) => "now_" + k);
+  const run = $derived(given); // the same run stays the same when another layer is chosen
   const H = $derived(run.h), own = $derived(H.layers.filter((l) => !l.still)), sort = $derived(own.some((l) => l.key.startsWith("share_")) ? "share_" : "crown_"), kinds = $derived(own.filter((l) => l.key.startsWith(sort)));
   let ran = $state.raw<Awaited<ReturnType<typeof line>> | null>(null), now = $state.raw<Record<string, { a: About; v: number }> | null>(null), river = $state<number | null>(null), failed = $state("");
 
@@ -49,7 +51,7 @@
 </script>
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
-<div class="p kept" onpointerdown={(e) => e.stopPropagation()} onpointermove={(e) => e.stopPropagation()} onwheel={(e) => e.stopPropagation()}>
+<div class={["kept", within ? "within" : "p"]} onpointerdown={(e) => e.stopPropagation()} onpointermove={(e) => e.stopPropagation()} onwheel={(e) => e.stopPropagation()}>
   <div class="row"><b>{spot.e >= 0 && spot.n >= 0 && spot.e < 700 && spot.n < 1300 ? toRef((spot.e / 10) | 0, (spot.n / 10) | 0) : "Here"}, {words(H.years_bp[frame])}</b><button aria-label="Let go of this place" title="Let go (Esc)" onclick={close}>×</button></div>
   {#if failed}<p>{failed}</p>{/if}
   {#if cell < 0}<p>Sea all through this run.</p>
@@ -63,6 +65,7 @@
     {/if}
     {#if rest.length}<dl>{#each rest as l (l.key)}<dt>{l.label}</dt><dd>{tell(l)}</dd>{/each}</dl>{/if}
   {/if}
+  {@render children?.()}
   <h4>The ground today</h4>
   {#if !now}<p>{failed ? "" : "Reading today's ground…"}</p>
   {:else if !now.elevation}<p>Sea.</p>

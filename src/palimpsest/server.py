@@ -28,6 +28,21 @@ class Hub:
         root.mkdir(parents=True, exist_ok=True)
         history.ROOT = root
 
+    def warm(self) -> None:
+        """Do what is slow only the first time before somebody waits for it: read today's ground and the names, and make one opened place, which is thrown away."""
+        try:
+            from .models.places import find
+            from .nation import britain
+
+            with self.once:
+                britain()
+            find("Rannoch")
+            name = "weald-on-wold"
+            if name in [x["name"] for x in histories(self.root)]:
+                Live(dict(world="place", box=[350000, 320000, 360000, 330000], size=250, name="SJ52", precision="float32", deer=-1, seed=1, opened=dict(history=name, bp=6600)))
+        except Exception as e:  # a machine without the stores still serves its worlds
+            print(f"not warmed: {type(e).__name__}: {e}", flush=True)
+
     def add(self, s) -> str:
         with self.lock:
             while len(self.open) >= MAX_WORLDS:
@@ -222,5 +237,8 @@ def handler(hub: Hub, port: int):
 
 def serve(port: int = 8795, root: Path = Path("runs")) -> ThreadingHTTPServer:
     s = ThreadingHTTPServer(("127.0.0.1", port), None)
-    s.RequestHandlerClass = handler(Hub(root), s.server_address[1])
+    hub = Hub(root)
+    s.RequestHandlerClass = handler(hub, s.server_address[1])
+    if port:  # not for the tests, which take any port
+        threading.Thread(target=hub.warm, daemon=True).start()
     return s
