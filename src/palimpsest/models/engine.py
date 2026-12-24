@@ -14,10 +14,10 @@ from weald.processes import water as rules
 
 from .cuts import HOME, RAW
 from .ground import STORE
+from .scenery import LINES, checked
 
 DRY_M = 10.0  # stands for no water within reach of roots
 STREAMS = ("limited", "river")  # lend at most what they carry that month to the land they reach, or without limit to all of it
-LINES = STORE.parents[1] / "rivers/britain-terrain.npz"
 MEMORY = 10  # years over which `usual` forgets
 WEATHER = ("recorded", "average")
 
@@ -39,14 +39,15 @@ def nearest(box) -> tuple[float, float, float]:
 class Water:
     """`year(y, climate)` gives the trees their water for year y; `accept(cover)` hears of the crowns that stood at its end."""
 
-    def __init__(self, root, box, land, share, classes, seed: int, weather: str = "recorded", streams: str = "", wet: bool = True):
+    def __init__(self, root, box, land, share, classes, seed: int, weather: str = "recorded", streams: str = "", wet: bool = True, rain: str = "haduk"):
         """streams: one of STREAMS, or "" for the first if wold's river lines are on this disk and the second if not.
-        wet: wold's rules of 23 December 2026: grass between crowns, floodplain soil that holds its water, fens, and a floor at sea level. Not wet: as before."""
+        wet: wold's rules of 23 December 2026: grass between crowns, floodplain soil that holds its water, fens, and a floor at sea level. Not wet: as before.
+        rain: how it differs between years. haduk: the Met Office's 5 km grid at the middle of the box. terraclimate: the record that gives warmth and evaporation, whose rain swings too little."""
         from wold.engine import DRY_GROUND, Engine, Record
         from wold.engine.site import read_cells
         from wold.engine.stream import limits
         from wold.sources import MissingRaw, Raw
-        from wold.sources.records import terraclimate
+        from wold.sources.records import haduk_rain, terraclimate
 
         if weather not in WEATHER:
             raise ValueError(f"weather must be one of {', '.join(WEATHER)}")
@@ -59,20 +60,24 @@ class Water:
         if list(places.habitats) != [c.name for c in classes]:
             raise ValueError("wold's engine and the ground name their habitats differently")
         self.ground = places.area > 0
-        self.record, self.off_km, self.picks, self.stream, raw = None, 0.0, np.zeros(0, int), None, Raw(list(RAW), download=False)
+        self.rain, self.record, self.off_km, self.picks, self.stream, raw = rain, None, 0.0, np.zeros(0, int), None, Raw(list(RAW), download=False)
         if weather == "recorded" or streams != "river":
             lon, lat, self.off_km = nearest(box)
-            record = Record.of([terraclimate(raw, lon, lat)])
+            series = terraclimate(raw, lon, lat)
+            if rain == "haduk":
+                series |= {"pr": haduk_rain(raw, (box[0] + box[2]) / 2, (box[1] + box[3]) / 2, int(series["years"][0]), int(series["years"][-1]))["pr"]}
+            record = Record.of([series])
             self.record = record if weather == "recorded" else None
         if streams != "river":
             try:
-                self.stream = limits(places, box, (box[2] - box[0]) / land.shape[1], *np.nonzero(self.land), record, LINES, STORE, raw, cache=HOME / "streams")
+                self.stream = limits(places, box, (box[2] - box[0]) / land.shape[1], *np.nonzero(self.land), record, checked(LINES), STORE, raw, cache=HOME / "streams")
                 places.near = self.stream.near
             except (FileNotFoundError, MissingRaw):
                 if streams:
                     raise
         self.streams = "limited" if self.stream else "river"
         self.engine = Engine(places, ["simple"], [self.streams], ["on" if wet else "bare"], **({} if wet else DRY_GROUND))
+        self.felt = {}  # by the year's number, what its weather was like on the whole map, for the page; nothing reads it back
         self.usual = None  # index, wetness and depth to water, a mean that forgets
 
     def _pick(self, y: int) -> int:
@@ -105,7 +110,16 @@ class Water:
             new["depth"] = np.full((*self.shape, 12), DRY_M)
             new["depth"][self.land] = np.where(self.ground[..., None], np.minimum(np.nan_to_num(out["water_depth"][0], nan=DRY_M), DRY_M), DRY_M)
         self.usual = new if self.usual is None else {k: v + (new[k] - v) / MEMORY for k, v in self.usual.items()}
+        self._feel(y, c, new["index"])
         return c | {"gdd55": (np.maximum(c["tas"] - rules.TM_DTT, 0.0) * MONTH_DAYS).sum(-1)} | self.given(new)
+
+    def _feel(self, y: int, c: dict, index):
+        part = np.zeros(self.shape)
+        part[self.land] = self.engine.places.area
+        summer = lambda v: v[self.land][:, 5:8]  # noqa: E731
+        self.felt[y] = {"warm": c["tas"][self.land].mean(), "summer": summer(c["tas"]).mean(), "winter": c["tas"][self.land][:, [0, 1, 11]].mean(),
+                        "rain": summer(c["pr"]).sum(1).mean(), "drink": 100 * (index * part).sum() / part.sum()}
+        self.felt = {k: v for k, v in self.felt.items() if k > y - 20}
 
     def given(self, now: dict) -> dict:
         """The index and wetness as weald's fields."""
@@ -138,4 +152,4 @@ class Water:
     def note(self) -> dict:
         return dict(what="Water", status="modelled", text="wold's engine, year by year: soil, snow and a water table in every habitat, and the trees' own shade and thirst. "
                     + ("Streams lend what they carry that month, to the ground they reach; what one square kilometre takes is not missed by the next. " if self.stream else "Streams lend water without limit, so dry years beside them are too mild. ")
-                    + (f"Years are dealt from {self.record.years[0]} to {self.record.years[-1]}, as departures recorded {self.off_km:.0f} km from here." if self.record else "Every year is the average year."))
+                    + (f"Years are dealt from {self.record.years[0]} to {self.record.years[-1]}, as departures recorded {self.off_km:.0f} km from here" + (", the rain by the Met Office's 5 km grid." if self.rain == "haduk" else ".") if self.record else "Every year is the average year."))

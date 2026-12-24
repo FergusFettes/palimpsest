@@ -84,7 +84,8 @@
     if (painter.stroke) return painter.up();
     const clicked = drag && !app.dragging;
     drag = null; app.dragging = false; app.climate = false;
-    if (clicked && app.E) app.choose(e.clientX, e.clientY);
+    if (clicked && e.button === 2) app.pick = null;
+    else if (clicked && app.E) app.choose(e.clientX, e.clientY);
   }
 
   const cell = $derived(app.hover && app.W && app.F && app.E && app.map.cellAt(app.hover.x, app.hover.y));

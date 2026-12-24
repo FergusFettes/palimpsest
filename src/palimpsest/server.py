@@ -62,6 +62,8 @@ class Hub:
         if w != "w" or key not in self.open:
             raise LookupError("this world is closed; start a new one")
         s = self.open[key]
+        if what == "again":
+            return js({"id": self.add(Live(s.again()))})
         if what == "head":
             if s.kind == "recorded":
                 return s.head_bytes(), "bin"
@@ -75,6 +77,9 @@ class Hub:
         if what == "packet":
             b = s.packet(int(q["i"]))
             return (b, "bin") if b is not None else js({"end": True})
+        if what == "hurry":
+            s.hurry = True  # without the lock, which the packet holds
+            return js({"ok": True})
         if what == "save":
             return js(s.save(self.root, str(q.get("name", ""))))
         if what == "keep-start":

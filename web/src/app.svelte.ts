@@ -1,16 +1,18 @@
 // What is open, what is shown, and how time runs. Panels read this and redraw themselves; the map is drawn by hand.
 import type { Around, Atlas, River, Show, XY } from "./atlas.js";
 import { paint } from "./layers";
+import { blower } from "./blower.svelte";
 import { herder } from "./herder.svelte";
 import { painter } from "./painter.svelte";
 import { seeder } from "./seeder.svelte";
 import { ask, bin } from "./server";
-import type { Drift, End, Frame, Ground, Head, Knob, Layer, Note, PacketHead, Pick, Reply, World } from "./types";
+import type { Drift, End, Felt, Frame, Ground, Head, Knob, Layer, Note, PacketHead, Pick, Reply, World } from "./types";
 import { area, cap, rgb } from "./util";
 
 type GroundHead = { layers: Layer[]; around?: Around; rivers?: River[]; names?: unknown[]; origin?: XY };
 
 const LARGEST = 10000, SMALLEST = 10; // brush radius, metres
+const LATELY = 100; // years of weather kept for the graph
 
 class App {
   id = $state<string | null>(null);
@@ -19,6 +21,7 @@ class App {
   F = $state.raw<Frame | null>(null);
   E = $state.raw<End | null>(null);
   hist = $state.raw<{ y: number; mean: number[] }[]>([]);
+  years = $state.raw<{ y: number; cover: number; felt?: Felt }[]>([]); // one by one, the last LATELY
   me = $state<string | null>(null);
   packet = $state(0); // the next one to ask for
 
@@ -31,6 +34,7 @@ class App {
   playing = $state(false);
   speed = $state(15);
   rate = $state(0);
+  doing = $state(""); // what the page waits for, said in a corner
   message = $state("");
   waiting = $state.raw<{ title: string; text: string } | null>({ title: "Opening the world", text: "" });
 
@@ -64,9 +68,12 @@ class App {
   #queue: Frame[] = [];
   #ended = false;
   #busy = false;
+  #waits = 0;
+  #dry = 0; // since when play has had no year to show
   #since = 0;
   #flow = 0; // years a second that really reach this page
   #last = 0;
+  before: Frame | null = null; // the one shown before F
   pace = 0; // years a second just now
   part = 1; // how far the year on show has run
 
@@ -90,8 +97,8 @@ class App {
 
   open(id: string, then?: "play" | "paint") {
     const g = ++this.#gen;
-    Object.assign(this, { id, F: null, E: null, me: null, pick: null, solo: null, hist: [], packet: 0, rate: 0 });
-    this.#queue = []; herder.clear(); this.#ended = false; this.#flow = this.pace = 0; this.part = 1;
+    Object.assign(this, { id, F: null, E: null, me: null, pick: null, solo: null, hist: [], years: [], packet: 0, rate: 0 });
+    this.#queue = []; herder.clear(); blower.clear(); this.#ended = false; this.#flow = this.pace = 0; this.part = 1;
     this.setPlay(false);
     location.hash = id;
     this.waiting = { title: "Opening the world", text: "Reading the ground, rivers and names." };
@@ -168,6 +175,7 @@ class App {
     if (h.why !== "paint" && h.why !== "undo") painter.undo = 0;
     const frames = h.times.map((t) => ({ t }) as Frame);
     for (const k of h.layers) for (const f of frames) (f as unknown as Record<string, Uint8Array>)[k] = r.take(W.c);
+    if (h.felt) frames.forEach((f, i) => (f.felt = Object.fromEntries(Object.entries(h.felt!).map(([k, v]) => [k, v[i]])) as Felt));
     const last = frames[n - 1];
     last.end = { h, frame: last, total: r.take(W.c), share: r.take(W.c * W.detail.labels.length) };
     if (h.ms) this.rate = (n * 1000) / h.ms;
@@ -186,12 +194,22 @@ class App {
   }
 
   #see(f: Frame) {
+    this.before = this.F;
     this.F = f;
     herder.year(f);
+    this.#live(f);
     if (!f.end) return;
     this.E = f.end;
     const y = (f.t / 12) | 0, old = this.hist.at(-1)?.y === y ? this.hist.slice(0, -1) : this.hist;
     this.hist = [...old, { y, mean: f.end.h.mean }];
+  }
+
+  #live(f: Frame) {
+    const W = this.W!, y = (f.t / 12) | 0;
+    let s = 0, n = 0;
+    for (let i = 0; i < W.c; i++) if (W.land[i]) { s += f.cover[i]; n++; }
+    const old = this.years.at(-1)?.y === y ? this.years.pop() : undefined;
+    this.years = [...this.years.slice(1 - LATELY), { y, cover: s / 2.55 / Math.max(1, n), felt: f.felt ?? old?.felt }];
   }
 
   flush() {
@@ -202,6 +220,8 @@ class App {
 
   setPlay(on: boolean) {
     this.playing = on;
+    if (!on && !this.#waits) this.doing = "";
+    this.#dry = performance.now();
     if (this.map) this.map.moving = on;
     if (on) return this.#pump();
     this.map.fade = { uCover: 1, uTree: 1 };
@@ -210,13 +230,13 @@ class App {
   }
 
   togglePlay() {
-    if (this.#ended && !this.playing) { this.packet = 0; this.#ended = false; this.hist = []; }
+    if (this.#ended && !this.playing) { this.packet = 0; this.#ended = false; this.hist = []; this.years = []; }
     this.setPlay(!this.playing);
   }
 
   seek(i: number) {
     this.serial(async () => {
-      this.#queue = []; this.hist = []; this.packet = i; this.#ended = false;
+      this.#queue = []; this.hist = []; this.years = []; this.packet = i; this.#ended = false;
       await this.pull();
       this.flush();
       this.#pump();
@@ -227,6 +247,7 @@ class App {
   tick = (now: number) => {
     const dt = Math.min(0.1, (now - this.#last) / 1000), map = this.map;
     this.#last = now;
+    blower.tick(now);
     if (this.playing && this.W && this.F) {
       const want = Math.min(this.speed, (this.#flow || this.speed) * (0.55 + 0.08 * this.#queue.length));
       this.pace += (want - this.pace) * Math.min(1, 2 * dt);
@@ -245,11 +266,21 @@ class App {
         this.#pump();
       }
       map.fade.uCover = this.part;
+      if (this.part < 1 || this.#queue.length || this.#ended) this.#dry = now;
+      if (!this.#waits) { const text = now - this.#dry > 600 ? "Working out the next years" : ""; if (this.doing !== text) this.doing = text; }
       if (forest || herder.herd?.all) map.draw();
       if (this.#ended && !this.#queue.length && this.part >= 1) { this.setPlay(false); this.say("End of the recorded run."); }
     }
     requestAnimationFrame(this.tick);
   };
+
+  /** Run `f` in its turn, and say what is going on while it takes long. The model stops at the end of its year for it. */
+  during(text: string, f: () => Promise<unknown>) {
+    this.#waits++;
+    const slow = setTimeout(() => (this.doing = text), 200);
+    if (this.#busy) ask(this.at("hurry")).catch(() => {});
+    return this.serial(async () => { try { await f(); } finally { clearTimeout(slow); this.#waits--; if (!this.#waits) this.doing = ""; } });
+  }
 
   // ---- acting ----------------------------------------------------------------------------------------------
 

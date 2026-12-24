@@ -117,6 +117,20 @@ def test_a_saved_run_can_be_carried_on(ask):
     assert ask(f"/w/{b}/packet", {"i": n["packets"]})[1]["mean"] == ask(f"/w/{a}/packet", {"i": n["packets"] - 1})[1]["mean"]
 
 
+def test_a_world_can_be_started_again_from_year_0(ask):
+    """Expect the painted start and the same first years, no trace of the storm, and the old world still open."""
+    a = ask("/new", dict(size=32))[1]["id"]
+    assert ask(f"/w/{a}/paint", dict(area={"shape": "brush", "points": [[3840, 3840]], "radius": 900}, where={}, how=dict(mode="replace", amount={"cover": 80}, mix=[dict(what="oak", share=1, ages=[80, 80])])))[1]["ok"]
+    n = ask(f"/w/{a}/head")[1]["packets"]
+    first = ask(f"/w/{a}/packet", {"i": n})[1]
+    assert ask(f"/w/{a}/blow", {"how": {"gust": 60}})[1]["did"]["stems felled"] > 0
+    b = ask(f"/w/{a}/again")[1]["id"]
+    h = ask(f"/w/{b}/head")[1]
+    assert b != a and h["painted"] == 1 and ask(f"/w/{a}/head")[1]["packets"] > n + 1
+    again = ask(f"/w/{b}/packet", {"i": h["packets"]})[1]
+    assert again["times"] == first["times"] and again["mean"] == first["mean"]
+
+
 def test_other_sites_and_bad_requests_are_turned_away(ask):
     assert ask("/menu", **{"X-Viewer": "0"})[0] == 403
     assert ask("/menu", Host="evil.example")[0] == 403

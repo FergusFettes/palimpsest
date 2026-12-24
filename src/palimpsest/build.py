@@ -22,9 +22,9 @@ WATER = ("bucket", "engine")  # weald's monthly bucket on the average year, or w
 CELLS = (100, 250, 1000)  # metres, for a place anyone picks
 MOST_CELLS, LEAST_SIDE = 40_000, 10
 SIZES["place"] = {c: f"{c} m cells" for c in CELLS}
-DEFAULTS = {"world": "island", "size": 64, "square": "", "box": [], "name": "", "start": [], "model": "light", "precision": "float64", "seed": 1, "scientific": False, "exchange_years": 5, "climate": {}, "drift": {}, "water": "", "weather": "", "streams": "", "ground": "", "deer": None, "disturbance": "reset", "starts": 1.0, "storm_adapt": 0.0}
+DEFAULTS = {"world": "island", "size": 64, "square": "", "box": [], "name": "", "start": [], "model": "light", "precision": "float64", "seed": 1, "scientific": False, "exchange_years": 5, "climate": {}, "drift": {}, "water": "", "weather": "", "streams": "", "ground": "", "rain": "", "deer": None, "disturbance": "reset", "starts": 1.0, "storm_adapt": 0.0}
 DISTURBANCE = ("reset", "none", "fire", "storm", "storm+fire")
-OLD = {"water": "bucket", "weather": "average", "streams": "river", "ground": "dry", "deer": -1}  # what a run saved without a word on them was made with
+OLD = {"water": "bucket", "weather": "average", "streams": "river", "ground": "dry", "rain": "terraclimate", "deer": -1}  # what a run saved without a word on them was made with
 
 
 def _git(*args) -> str | None:
@@ -77,6 +77,9 @@ def settle(given: dict) -> dict:
     s["ground"] = s["ground"] or ("wet" if s["water"] == "engine" else "dry")
     if s["ground"] not in ("wet", "dry") or (s["ground"] == "wet" and s["water"] != "engine"):
         raise ValueError("ground must be wet or dry, and only wold's engine knows wet ground")
+    s["rain"] = s["rain"] or ("haduk" if s["weather"] == "recorded" else "terraclimate")
+    if s["rain"] not in ("haduk", "terraclimate") or (s["rain"] == "haduk" and s["weather"] != "recorded"):
+        raise ValueError("rain must be haduk or terraclimate, and only recorded weather uses haduk")
     if s["water"] not in WATER or s["weather"] not in ("average", "recorded"):
         raise ValueError("water must be bucket or engine, and weather average or recorded")
     if s["water"] == "bucket" and s["weather"] != "average":
@@ -162,7 +165,7 @@ def build(given: dict | None = None) -> World:
     if s["water"] == "engine":
         from .models.engine import Water
 
-        water = Water(ground.root, ground.box, ground.grid.land, ground.publish()["site_fraction"], ground.classes, s["seed"], s["weather"], s["streams"], s["ground"] == "wet")
+        water = Water(ground.root, ground.box, ground.grid.land, ground.publish()["site_fraction"], ground.classes, s["seed"], s["weather"], s["streams"], s["ground"] == "wet", s["rain"])
         s["streams"] = water.streams
     trees = Trees(ground.classes, s["model"], int(s["exchange_years"]), s["precision"], s["drift"], native, water, wet=s["ground"] == "wet", disturbance=s["disturbance"], storm_adapt=s["storm_adapt"])
     parts = [ground, trees]

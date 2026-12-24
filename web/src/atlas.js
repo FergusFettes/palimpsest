@@ -5,8 +5,8 @@ in vec2 a;void main(){gl_Position=vec4(a,0,1);}`;
 const FRAG = `#version 300 es
 precision highp float;precision highp int;
 out vec4 o;
-uniform vec2 uC,uRes,uSize,uCtx;uniform float uFc,uFt,uS,uCell,uEx,uStep,uRelief;uniform int uMode,uSmooth,uHas;
-uniform sampler2D uElev,uLand,uCE,uCL,uCol,uTree,uCover,uTree0,uCover0;
+uniform vec2 uC,uRes,uSize,uCtx;uniform float uFell,uFc,uFt,uS,uCell,uEx,uStep,uRelief;uniform int uMode,uSmooth,uHas;
+uniform sampler2D uElev,uLand,uCE,uCL,uCol,uTree,uCover,uTree0,uCover0,uFelled;
 const vec3 L=normalize(vec3(-.55,-.6,.62));
 vec3 cov(vec2 q){return mix(texture(uCover0,q).rgb,texture(uCover,q).rgb,uFc);} // cover, height, burned
 float h1(vec2 p){p=fract(p*vec2(.1031,.1137));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x*7.13);}
@@ -25,15 +25,17 @@ void main(){
  vec2 g=E.yz/k;vec3 n=normalize(vec3(-g*uEx,1.));float sh=dot(n,L)/L.z;sh=clamp(mix(1.,sh,uRelief),.5,1.28);
  vec3 c=ground(E.x);bool data=inn&&uMode==1;
  if(inn&&uMode==0){
-  float s=max(8.,exp2(floor(log2(10./uS*(uRes.x>2200.?1.6:1.)))));vec2 id=floor(p/s);float best=-1.,char=0.;
+  float s=max(8.,exp2(floor(log2(10./uS*(uRes.x>2200.?1.6:1.)))));vec2 id=floor(p/s);float best=-1.,down=-1.,char=0.;vec3 red=vec3(0);
   c=mix(c,vec3(.33,.40,.25),.55*cov(p/uSize).r);
   for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){vec2 u=id+vec2(i,j);float a=h1(u),b=h1(u+71.7),d=h1(u+13.1);vec2 q=(u+.5+.42*(vec2(a,b)*2.-1.))*s;
    if(any(lessThan(q,vec2(0)))||any(greaterThan(q,uSize)))continue;
    vec3 cv=cov(q/uSize);if(cv.b>.001&&h1(u+97.3)<cv.b){vec2 z=(p-q)/(s*.8);char=max(char,1.-smoothstep(.55,1.,dot(z,z)));}
-   if(cv.r<.003||d>cv.r*1.02)continue;
-   float r=s*(.40+.30*cv.g+.12*b);vec2 v=(p-q)/r;float l=dot(v,v);if(l>1.||a<best)continue;best=a;
+   float r=s*(.40+.30*cv.g+.12*b);vec2 v=(p-q)/r;float l=dot(v,v);if(l>1.)continue;
+   if(uFell>0.&&a>down){vec2 z=texture(uFelled,q/uSize).rg;if(z.g>.001&&d>=z.r&&d<z.r+z.g){down=a;red=vec3(.86,.10,.10)*(.9+.12*b)*(1.-.17*dot(v,vec2(.62,.68))-.26*l*l);}}
+   if(cv.r<.003||d>cv.r*1.02||a<best)continue;best=a;
    vec2 J=uSmooth==1?vec2(h1(u+3.7)+h1(u+41.3),h1(u+17.9)+h1(u+53.1))-1.:vec2(0);ivec2 cl=clamp(ivec2(floor(q/uCell+.8*J)),ivec2(0),textureSize(uTree,0)/4-1),tx=cl*4+ivec2(vec2(h1(u+5.3),h1(u+29.9))*3.999);vec3 t=mix(texelFetch(uTree0,tx,0).rgb,texelFetch(uTree,tx,0).rgb,uFt);c=t*(.84+.13*b)*(1.-.17*dot(v,vec2(.62,.68))-.26*l*l);}
   c=mix(c,vec3(.13,.10,.09),char*(best<0.?.82:.6));
+  if(down>=0.)c=mix(c,red,uFell);
  }
  if(data){vec4 v=texture(uCol,p/uSize);
   if(v.a<.5){float t=mod(f.x+f.y,9.);c=mix(vec3(.86,.86,.83),vec3(.62,.62,.60),step(t,1.6));}else c=v.rgb/v.a;}
@@ -61,10 +63,10 @@ export class Atlas {
     g.bindBuffer(g.ARRAY_BUFFER, g.createBuffer()); g.bufferData(g.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), g.STATIC_DRAW);
     const a = g.getAttribLocation(pr, "a"); g.enableVertexAttribArray(a); g.vertexAttribPointer(a, 2, g.FLOAT, false, 0, 0);
     g.pixelStorei(g.UNPACK_ALIGNMENT, 1);
-    this.tex = {}; ["uElev", "uLand", "uCE", "uCL", "uCol", "uTree", "uCover", "uTree0", "uCover0"].forEach((n, i) => { this.tex[n] = [i, g.createTexture()]; g.uniform1i(g.getUniformLocation(pr, n), i); });
+    this.tex = {}; ["uElev", "uLand", "uCE", "uCL", "uCol", "uTree", "uCover", "uTree0", "uCover0", "uFelled"].forEach((n, i) => { this.tex[n] = [i, g.createTexture()]; g.uniform1i(g.getUniformLocation(pr, n), i); });
     this.u = n => g.getUniformLocation(pr, n);
     this.cam = {x: 0, y: 0, s: 1}; this.show = {rivers: true, names: true, contours: true, relief: true, cells: false}; this.moving = false;
-    this.mode = 0; this.fade = {uCover: 1, uTree: 1}; this.marks = () => {};
+    this.mode = 0; this.fade = {uCover: 1, uTree: 1}; this.fell = 0; this.marks = () => {};
   }
   put(n, w, h, kind, data, smooth) {
     const g = this.g, [i, t] = this.tex[n], F = {f: [g.R32F, g.RED, g.FLOAT], r: [g.R8, g.RED, g.UNSIGNED_BYTE], rg: [g.RG8, g.RG, g.UNSIGNED_BYTE], c: [g.RGBA8, g.RGBA, g.UNSIGNED_BYTE]}[kind];
@@ -85,7 +87,7 @@ export class Atlas {
     const ox = around ? around.x : 0, oy = around ? around.y : 0, bins = new Map(), long = new Map();
     for (const r of rivers || []) {
       const p = r.p; if (r.n) { const l = long.get(r.n), d = Math.hypot(p[0] - p[p.length - 2], p[1] - p[p.length - 1]); if (!l || d > l.d) long.set(r.n, {n: r.n, d, km: r.km, x: (p[0] + p[p.length - 2]) / 2 - ox, y: (p[1] + p[p.length - 1]) / 2 - oy, a: Math.atan2(p[p.length - 1] - p[1], p[p.length - 2] - p[0])}); }
-      if (r.lake) continue;
+      if (r.lake || (!r.w && r.km > 1000)) continue; // a side channel of a great river, with no flow of its own
       const wide = r.w || 1.3 * Math.max(r.km, .5) ** .45, b = Math.round(Math.log2(Math.max(wide, .7)) * 3); let q = bins.get(b); if (!q) bins.set(b, q = new Path2D());
       q.moveTo(p[0] - ox, p[1] - oy); for (let i = 2; i < p.length; i += 2) q.lineTo(p[i] - ox, p[i + 1] - oy);
     }
@@ -115,7 +117,7 @@ export class Atlas {
     const {r, w, h} = this.size(), g = this.g, u = this.u, c = this.cam;
     g.viewport(0, 0, this.el.width, this.el.height);
     g.uniform2f(u("uC"), c.x, c.y); g.uniform2f(u("uRes"), this.el.width, this.el.height); g.uniform2f(u("uSize"), this.W, this.H); g.uniform1f(u("uS"), c.s * r); g.uniform1f(u("uCell"), this.cell);
-    g.uniform1f(u("uFc"), this.fade.uCover); g.uniform1f(u("uFt"), this.fade.uTree); g.uniform1f(u("uEx"), this.ex); g.uniform1f(u("uRelief"), this.show.relief ? 1 : 0); g.uniform1i(u("uMode"), this.mode); g.uniform1i(u("uSmooth"), this.show.cells ? 0 : 1); g.uniform1i(u("uHas"), this.around ? 1 : 0);
+    g.uniform1f(u("uFc"), this.fade.uCover); g.uniform1f(u("uFell"), this.fell); g.uniform1f(u("uFt"), this.fade.uTree); g.uniform1f(u("uEx"), this.ex); g.uniform1f(u("uRelief"), this.show.relief ? 1 : 0); g.uniform1i(u("uMode"), this.mode); g.uniform1i(u("uSmooth"), this.show.cells ? 0 : 1); g.uniform1i(u("uHas"), this.around ? 1 : 0);
     g.uniform2f(u("uCtx"), this.around ? this.around.x : 0, this.around ? this.around.y : 0);
     const st = [5, 10, 25, 50, 100, 250].find(v => v * this.ex * c.s > 1.3 * Math.sqrt(this.ex)) || 250; this.step = st; g.uniform1f(u("uStep"), this.show.contours ? st : 0);
     g.drawArrays(g.TRIANGLES, 0, 3);

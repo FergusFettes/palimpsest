@@ -1,5 +1,6 @@
 """wights' red deer on the trees' ground."""
 
+import hashlib
 import json
 
 import numpy as np
@@ -8,7 +9,7 @@ import pytest
 from palimpsest.build import build, load, replay
 from palimpsest.commands import Experiment
 from palimpsest.models.ground import STORE
-from palimpsest.models.scenery import LINES, rivers
+from palimpsest.models.scenery import LINES, checked, rivers
 from palimpsest.parts import YEAR
 from palimpsest.session import Live
 
@@ -98,6 +99,23 @@ def test_the_page_is_sent_every_season():
         assert (np.bincount(last[0] & 3, minlength=3) == [head["deer"][k] for k in ("hinds", "stags", "calves")]).all()
 
 
+def test_the_rivers_are_kept_and_outlive_a_broken_original(tmp_path):
+    """Expect a wrong file refused and not kept, a right one copied, and the copy used once the original is a link to itself."""
+    a, home = tmp_path / "a.npz", tmp_path / "home"
+    a.write_bytes(b"wrong")
+    want = hashlib.sha256(b"right").hexdigest()
+    with pytest.raises(ValueError, match="not the river network"):
+        checked(a, want, home)
+    assert not any((home / "rivers").iterdir())
+    a.write_bytes(b"right")
+    assert checked(a, want, home).read_bytes() == b"right"
+    a.unlink()
+    a.symlink_to(a)
+    assert checked(a, want, home).read_bytes() == b"right"
+    with pytest.raises(FileNotFoundError):
+        checked(a, want, tmp_path / "none")
+
+
 @pytest.mark.skipif(not LINES.exists(), reason="no wold rivers on this machine")
 def test_rivers_have_width_and_a_stream_does_not_take_its_rivers():
     """The Affric is a river of 5 to 20 m3/s. Expect small streams beside it to stay small, and widths by wold's rule."""
@@ -106,3 +124,23 @@ def test_rivers_have_width_and_a_stream_does_not_take_its_rivers():
     small = [v["q"] for v in r if v["km"] < 2 and not v["n"].startswith("River")]
     assert 5 < affric < 20 and np.mean(np.array(small) > 0.5) < 0.02
     assert all(abs(v["w"] - 8.04 * v["q"] ** 0.458) < 0.2 + 0.01 * v["w"] for v in r)
+
+
+def test_someone_who_waits_to_act_ends_the_packet_at_the_year(tmp_path):
+    """Expect the years run so far, whole, and the same world as in a replay that never heard of the hurry."""
+    s = Live(ISLAND)
+    assert s.act("experiment", dict(part="deer", knob="release", value=60))["deer"] == 60
+    d, step = deer(s.world), deer(s.world).run
+
+    def run(t0, t1, fields):
+        step(t0, t1, fields)
+        s.hurry = t1 >= 2 * YEAR
+    d.run = run
+    s.packet(len(s.packets))
+    del d.run
+    assert s.world.t == 2 * YEAR and s.world.covered["trees"] == 2 * YEAR and [t for t, _ in s.trees._film] == []
+    assert s.act("blow", dict(how=dict(gust=50)))["year"] == 2
+    s.packet(len(s.packets))
+    assert s.world.t == 5 * YEAR
+    s.world.save(tmp_path / "s")
+    assert replay(tmp_path / "s")[1]

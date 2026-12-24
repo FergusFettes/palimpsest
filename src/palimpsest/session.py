@@ -32,6 +32,7 @@ def _named(name: str):
 
 class Live:
     kind = "live"
+    hurry = False  # someone waits to act: end the packet with the year in hand
 
     def __init__(self, settings: dict, world=None, packets=()):
         self.settings = settle(settings)
@@ -60,7 +61,7 @@ class Live:
         knobs = [k | {"part": p.name, "value": p.values[k["key"]]} for p in w.parts for k in p.knobs]
         return dict(kind=self.kind, settings={k: v for k, v in w.settings.items() if k != "start"}, ny=g.ny, nx=g.nx, cell_m=g.cell_m, elev_max=float(elev.max()),
                     size=title(self.settings), painted=len(self.start()), notes=[n for p in w.parts for n in p.notes()],
-                    can_paint=not w.scientific and any(p.paints for p in w.parts), knobs=[] if w.scientific else knobs, work_max=WORK_MAX, can_drift=not w.scientific and any(p.drifts for p in w.parts), drift=self.trees.outside, usual_drift=self.trees.usual, native=self.trees.natives(),
+                    can_paint=not w.scientific and any(p.paints for p in w.parts), knobs=[] if w.scientific else knobs, work_max=WORK_MAX, can_drift=not w.scientific and any(p.drifts for p in w.parts), gust_years=self.odds(), drift=self.trees.outside, usual_drift=self.trees.usual, native=self.trees.natives(),
                     tools=[dict(kind=k, min=r.min_size, max=r.max_size, per_ha=r.per_ha) for k, r in RULES.items() if k in kinds],
                     can_light=not w.scientific and any(p.lights for p in w.parts), can_blow=not w.scientific and any(p.blows for p in w.parts), can_deer=self.deer is not None and not w.scientific, **self._look()), [g.land.astype("u1"), elev.clip(0, 65535).astype("<u2")]
 
@@ -76,6 +77,11 @@ class Live:
                 f |= o[t]
         return frames
 
+    def odds(self) -> dict | None:
+        """Once in how many years each gust the storm tool offers comes here; None on the island, which is nowhere."""
+        g = next((p for p in self.world.parts if hasattr(p, "gust_years")), None)
+        return g and {str(v): float(f"{y:.3g}") for v, y in zip(range(20, 81), g.gust_years(range(20, 81)), strict=True)}
+
     def ground(self) -> bytes:
         """The ground's map layers as they stand now, and the scenery around them."""
         with self.lock:
@@ -89,6 +95,10 @@ class Live:
         layers = list(frames[0][1])
         head = dict(times=[t for t, _ in frames], layers=layers, why=why, mean=d["mean"], stats=d["stats"], ms=round(ms),
                     actors=[dict(name=a.name, place=a.place, work=round(a.balance(w.t)), policy=a.policy, free=a.free) for a in w.accounts.values()])
+        if felt := self.trees.water and self.trees.water.felt:
+            years = [felt.get(t // YEAR - 1) for t, _ in frames] if ms else []
+            if years and all(years):
+                head["felt"] = {k: [round(float(v[k]), 2) for v in years] for k in years[0]}
         herd = []
         if self.deer:
             seen, ends = self.deer.film() or [(w.t, self.deer.places())], [-1, *(t for t, _ in frames)]
@@ -115,7 +125,9 @@ class Live:
                 raise ValueError("that is further ahead than the next packet")
             if i == len(self.packets):
                 t = time.perf_counter()
-                self.world.advance(self.world.t + self.trees.exchange)
+                self.hurry = False
+                x = self.trees.exchange
+                self.world.advance((self.world.t // x + 1) * x, lambda: self.hurry)
                 self._packet(self._film(), 1000 * (time.perf_counter() - t))
             return self.packets[i]
 
@@ -138,7 +150,9 @@ class Live:
             elif what == "free":
                 r = w.set_free(q["actor"], bool(q["free"])) | {"ok": True}
             elif what == "experiment":
+                herd = self.deer.counts()["all"] if self.deer else 0
                 r = w.experiment(Experiment(w.t, q["part"], q["knob"], float(q["value"])))
+                r = r | {"deer": self.deer.counts()["all"] - herd if self.deer else 0}
                 r = r | {"notes": [n for p in w.parts for n in p.notes()]}
             elif what == "paint":
                 r = w.paint(Paint.from_dict(q | {"time": w.t}))
@@ -168,6 +182,11 @@ class Live:
     def _first_drift(self) -> dict:
         """The seed from outside as it was set before time began."""
         return next((e["how"] for e in reversed(self.world.experiments) if e["type"] == "drift" and e["ok"] and e["at"] == 0), self.settings["drift"])
+
+    def again(self) -> dict:
+        """Settings for this world from year 0: its place, seed and starting forest, and nothing done to it since."""
+        with self.lock:
+            return self.settings | {"start": self.start(), "drift": self._first_drift()}
 
     def save_start(self, root: Path, name: str) -> dict:
         """Keep the starting forest: this place, and everything painted on it at year 0."""
@@ -235,6 +254,9 @@ class Recorded:
         raise ValueError("a recorded run cannot be changed")
 
     save = save_start = act
+
+    def again(self):
+        raise ValueError("a recorded run cannot be started again")
 
 
 def runs(root: Path) -> list[dict]:

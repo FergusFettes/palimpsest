@@ -4,6 +4,16 @@ import { ask } from "./server";
 
 export type Wanted = { world?: string; size?: number; model?: string; precision?: string; disturbance?: string; water?: string; weather?: string; seed: number; box?: number[]; name?: string; from?: string };
 
+/** This world again from year 0. The old one stays open, one step back in the browser. */
+export function again() {
+  app.setPlay(false);
+  app.during("Going back to year 0", async () => {
+    const { id } = await ask<{ id: string }>(app.at("again"));
+    app.open(id);
+    app.serial(() => app.say("Year 0 again. Browser Back: the old world."));
+  });
+}
+
 export function fresh(o: Wanted, then: "play" | "paint") {
   const cut = o.world === "place" && o.size! < 1000;
   app.waiting = cut

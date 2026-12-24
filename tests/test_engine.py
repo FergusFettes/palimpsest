@@ -1,6 +1,7 @@
 """wold's water engine under the trees."""
 
 import json
+import zlib
 
 import numpy as np
 import pytest
@@ -10,6 +11,7 @@ from palimpsest.commands import Command
 from palimpsest.models.cuts import RAW
 from palimpsest.models.ground import FINE, STORE
 from palimpsest.parts import YEAR
+from palimpsest.session import Live
 
 have = pytest.mark.skipif(not (STORE.exists() and (RAW[0] / "terraclimate").exists()), reason="no wold store or weather records on this machine")
 SQUARE = dict(world="britain", square="SE82", size=10, precision="float32", water="engine", weather="recorded")
@@ -45,6 +47,32 @@ def test_years_differ_water_is_kept_and_a_saved_world_goes_on(tmp_path):
     assert again.digest() == w.digest()
     w.save(tmp_path / "t")
     assert replay(tmp_path / "t")[1]
+
+
+@have
+def test_the_page_is_told_the_weather_of_every_year():
+    """Expect a value for each year of a packet, the weather the trees had, and none with a picture taken between years."""
+    s = Live(SQUARE)
+    heads = [json.loads(b[4 : 4 + int.from_bytes(b[:4], "little")]) for b in (zlib.decompress(s.packet(i)) for i in range(3))]
+    assert "felt" not in heads[0] and all(len(v) == 5 for h in heads[1:] for v in h["felt"].values())
+    water, now = trees(s.world).water, trees(s.world).ground.now
+    c = [water.climate(y, now) for y in range(10)]
+    felt = {k: heads[1]["felt"][k] + heads[2]["felt"][k] for k in heads[1]["felt"]}
+    assert np.allclose(felt["warm"], [v["tas"][water.land].mean() for v in c], atol=0.01)
+    assert np.allclose(felt["rain"], [v["pr"][water.land][:, 5:8].sum(1).mean() for v in c], atol=0.01)
+    assert all(0 < v <= 100 for v in felt["drink"]) and np.std(felt["drink"]) > 0
+
+
+@have
+def test_rain_swings_as_the_met_office_grid_has_it_and_old_runs_keep_theirs():
+    """Expect drier dry summers from the grid, the same average, warmth and thirst of the air, and TerraClimate for a run saved before."""
+    new, old = (trees(build(SQUARE | {"rain": k})).water.record for k in ("", "terraclimate"))
+    assert np.array_equal(new.years, old.years) and np.array_equal(new.tas, old.tas) and np.array_equal(new.pet, old.pet)
+    summer = [v.pr[:, 0, 5:8].mean(1) for v in (new, old)]
+    assert np.allclose(new.pr.mean(0), 1) and summer[0].std() > 1.1 * summer[1].std() and np.corrcoef(*summer)[0, 1] > 0.8
+    assert settle(SQUARE)["rain"] == "haduk" and settle(OLD | SQUARE)["rain"] == "terraclimate"
+    with pytest.raises(ValueError, match="rain"):
+        settle(SQUARE | {"weather": "average", "rain": "haduk"})
 
 
 @have
