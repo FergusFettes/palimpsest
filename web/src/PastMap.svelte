@@ -1,14 +1,17 @@
 <script lang="ts">
-  import { draw, layer, means, read, type Entry, type Run } from "./playback";
+  import { draw, layer, means, read, type Entry, type Event, type Run } from "./playback";
   import { RAMPS } from "./ramps";
   import { sum, toRef } from "./util";
 
   type View = { x: number; y: number; s: number };
-  let { run, key, list, year, relief, at, hover, view = $bindable(), change }: { run: Run; key: string; list: Entry[]; year: number; relief: boolean; at: { e: number; n: number } | null; hover: (p: { e: number; n: number } | null) => void; view: View; change: (run: string, key?: string) => void } = $props();
+  let { run, key, list, year, relief, at, hover, view = $bindable(), mark, pick, change }: { run: Run; key: string; list: Entry[]; year: number; relief: boolean; at: { e: number; n: number } | null; hover: (p: { e: number; n: number } | null) => void; view: View; mark: Event | null; pick: (e: Event | null) => void; change: (run: string, key?: string) => void } = $props();
 
   let box: HTMLDivElement, canvas: HTMLCanvasElement, w = $state(0), h = $state(0), data: Awaited<ReturnType<typeof layer>> | null = $state.raw(null), of = $state(""), failed = $state(""), line: (number | null)[][] = $state.raw([]);
   const H = $derived(run.h), a = $derived(H.layers.find((l) => l.key === key)!), km = $derived(H.cell_m / 1000);
   const frame = $derived.by(() => { const k = H.years_bp.findIndex((y) => y <= year); return k < 0 ? H.years_bp.length - 1 : k; });
+  const now = $derived(H.events.filter((e) => e.bp >= H.years_bp[frame] && (frame === 0 || e.bp < H.years_bp[frame - 1])));
+  const before = $derived(H.events.findLast((e) => e.bp >= (H.years_bp[frame - 1] ?? Infinity))), after = $derived(H.events.find((e) => e.bp < H.years_bp[frame]));
+  const px = (e: number, n: number) => ({ x: w / 2 + (e / 1000 - view.x) * view.s, y: h / 2 + (view.y - n / 1000) * view.s });
   const ready = $derived(data && of === run.name + "/" + key);
   const groups = $derived([...new Set(H.layers.map((l) => l.group ?? ""))]);
   const shares = $derived(H.layers.filter((l) => l.key.startsWith("share_")));
@@ -43,7 +46,7 @@
     if (canvas.width !== W || canvas.height !== K) { canvas.width = W; canvas.height = K; }
     g.setTransform(d, 0, 0, d, 0, 0);
     g.clearRect(0, 0, w, h);
-    g.imageSmoothingEnabled = view.s * km < 1;
+    g.imageSmoothingEnabled = view.s * km * d < 1; // whole cells, unless one is smaller than a pixel
     g.imageSmoothingQuality = "high";
     g.drawImage(pic, w / 2 + (H.west / 1000 - view.x) * view.s, h / 2 + (view.y - H.north / 1000) * view.s, H.nx * km * view.s, H.ny * km * view.s);
   }
@@ -88,6 +91,21 @@
   <div class="map" bind:this={box} bind:clientWidth={w} bind:clientHeight={h} onwheel={wheel} onpointermove={move} onpointerleave={() => hover(null)} onpointerup={() => (held = null)} onpointercancel={() => (held = null)}
     onpointerdown={(e) => { held = { x: e.clientX, y: e.clientY }; box.setPointerCapture(e.pointerId); }}>
     <canvas bind:this={canvas}></canvas>
+    {#if now.length}
+      <svg class="marks" width={w} height={h} role="group" aria-label="What happened here in these years">
+        {#each now as e (e)}{const p = $derived(px(e.east, e.north))}
+          {#if e.path}<polyline points={e.path.map(([a, b]) => { const q = px(a, b); return `${q.x},${q.y}`; }).join(" ")} />{/if}
+          <!-- svelte-ignore a11y_click_events_have_key_events -->
+          <circle class={{ on: mark === e }} cx={p.x} cy={p.y} r={Math.min(16, 5 + Math.sqrt(e.km2 ?? 0) / 5)} role="button" tabindex="-1" aria-label={e.text} onpointerdown={(v) => v.stopPropagation()} onclick={() => pick(e)}><title>{e.text}</title></circle>
+        {/each}
+      </svg>
+    {/if}
+    {#if H.events.length}
+      <div class="p happened" onpointerdown={(e) => e.stopPropagation()}>
+        <div class="row"><b>{now.length ? `${now.length} ${now.length === 1 ? "event" : "events"}` : "Nothing marked"}</b><span><button class="b" disabled={!before} onclick={() => pick(before!)}>Last</button> <button class="b" disabled={!after} onclick={() => pick(after!)}>Next</button></span></div>
+        {#each [...now].sort((a, b) => (b.km2 ?? 0) - (a.km2 ?? 0)).slice(0, 4) as e (e)}<button class={["ev", { on: mark === e }]} onclick={() => pick(e)}>{e.text}</button>{/each}
+      </div>
+    {/if}
     {#if at}<i class="cross" style:left="{w / 2 + (at.e - view.x) * view.s}px" style:top="{h / 2 + (view.y - at.n) * view.s}px"></i>{/if}
     {#if failed}<p class="p note">{failed}</p>{:else if !ready}<p class="p note">Reading {a.label.toLowerCase()}</p>{/if}
   </div>

@@ -3,7 +3,7 @@ import threading
 import numpy as np
 import pytest
 
-from palimpsest.history import FOLDER, History, Writer, histories
+from palimpsest.history import FOLDER, History, Writer, add_events, drowned, histories, pack_events
 
 LAND = np.array([[[0, 1, 1], [0, 1, 0]], [[1, 1, 0], [0, 1, 0]]], bool)
 HEAD = dict(years_bp=[200, 100], land=LAND, west=1000, north=5000, cell_m=1000, title="Small", credit="made up", faults="made up")
@@ -39,6 +39,29 @@ def test_a_mean_over_some_cells_and_the_height_for_shading(tmp_path):
     h = History(tmp_path / "x.npz")
     assert h.elevation.tolist() == [-30, 3, 0, 100]
     assert h.means(["depth"], np.array([1, 0, 1, 0], bool)) == {"depth": [1, 3]}  # each year only one of the two is land
+
+
+def test_events_are_kept_oldest_first_and_checked(tmp_path):
+    p, row = tmp_path / "x.npz", dict(bp=100, east=2500, north=4500, kind="Herd founded", text="Twelve red deer")
+    write(p)
+    assert History(p).events == [] and History(p).about()["events"] == []
+    add_events(p, [row, row | {"bp": 200, "path": [[1000, 5000], [3000, 4000]]}])
+    assert [e["bp"] for e in History(p).events] == [200, 100] and History(p).layer("lead").sum() == 8
+    with pytest.raises(ValueError, match="already"):
+        add_events(p, [row])
+    for bad in ({"bp": "100"}, {"text": "x" * 121}, {"colour": "red"}, {"east": None}):
+        with pytest.raises(ValueError, match="an event"):
+            pack_events([row | bad])
+
+
+def test_drowned_peatland_is_found_where_the_sea_took_it(tmp_path):
+    land = np.ones((2, 6, 6), bool)
+    land[1, :3, :3] = land[1, 5, 5] = False  # nine cells and one
+    with Writer(tmp_path / "x.npz", **HEAD | {"land": land}) as w:
+        w.layer(np.full((2, 6, 6), 4, "i2"), **DEPTH)
+    h = History(tmp_path / "x.npz")
+    assert drowned(h, "depth", 0.3, 5) == [dict(bp=100, east=2500, north=3500, kind="Peatland drowned", text="9 km² of peatland lost to the sea", km2=9)]
+    assert drowned(h, "depth", 1.5, 1) == [] and len(drowned(h, "depth", 0.3, 1)) == 2
 
 
 def test_a_wrong_layer_is_refused_and_leaves_no_file(tmp_path):
