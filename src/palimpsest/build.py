@@ -223,7 +223,7 @@ def build(given: dict | None = None, fresh: bool = True) -> World:
 
         water = Water(ground.root, ground.box, ground.grid.land, ground.publish()["site_fraction"], ground.classes, s["seed"], s["weather"], s["streams"], s["ground"] == "wet", s["rain"], s["begins"], s["lived"], s["water_steps"], s["level_years"])
         s["streams"] = water.streams
-    trees = Trees(ground.classes, s["model"], int(s["exchange_years"]), s["precision"], {} if s["opened"] else s["drift"], native, water.writes if water else (), wet=s["ground"] == "wet", disturbance=s["disturbance"], storm_adapt=s["storm_adapt"], browsed=bool(s["browsing"]))
+    trees = Trees(ground.classes, s["model"], int(s["exchange_years"]), s["precision"], {} if s["opened"] else s["drift"], native, water.writes if water else (), wet=s["ground"] == "wet", disturbance=s["disturbance"], storm_adapt=s["storm_adapt"], browsed=bool(s["browsing"]), past=s["past"])
     parts = [ground, trees, *([water] if water else [])]
     recorded = s["weather"] == "recorded"
     if trees.burns:

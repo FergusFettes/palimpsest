@@ -277,3 +277,9 @@ def test_a_save_from_before_wolds_steps_goes_on_under_one(tmp_path):
     assert water_of(again).engine.steps["simple"] == 1 and replay(tmp_path)[1]
     again.advance(8 * YEAR), w.advance(8 * YEAR)
     assert again.digest() == w.digest()
+
+
+@have
+def test_small_cells_say_their_valley_floors_are_too_dry():
+    told = lambda size: "too dry" in str(water_of(build(dict(world="place", box=[480_000, 418_000, 490_000, 428_000], size=size, precision="float32", deer=-1))).notes())  # noqa: E731
+    assert told(250) and not told(1000)

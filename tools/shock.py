@@ -73,10 +73,17 @@ def ordinary(w) -> list[int]:
     return years[:2]
 
 
-def run(name, years=30):
+def run(name, years=30, only=""):
+    """only: one event run again, the others kept as they lie in the file; for the fire arm, whose years before the fire must come out as the drought arm did."""
+    path = history.ROOT / "shocks" / f"{name}.json"
     t0, out, base = time.time(), {}, starts.settings(name) | {"seed": starts.head(name)["seed"], "deer": -1, "disturbance": "fire", "starts": 0.0}
     usual = ordinary(build(base))
+    if only:
+        out = json.loads(path.read_text())
+        out["was"] = {**out.get("was", {}), only: out[only]}
     for event, how in EVENTS.items():
+        if only and event != only:
+            continue
         lived = how.get("lived", [])
         w = build(base | {"lived": lived + usual[len(lived):]})
         void = bog(w)
@@ -88,9 +95,10 @@ def run(name, years=30):
                 r["did"] = burn(w, how["fire"], void)
             w.advance(y * YEAR)
             r["at"][y] = look(w)
+            if only and y <= len(how["lived"]) and r["at"][y]["cells"] != out["drought"]["at"][str(y)]["cells"]:
+                raise ValueError(f"{name}: year {y}, before the fire, is not what it was; run every event again")
         out[event] = r
         print(f"{name} {event}: {r['did']} {time.time() - t0:.0f} s", flush=True)
-    path = history.ROOT / "shocks" / f"{name}.json"
     path.parent.mkdir(exist_ok=True)
     path.write_text(json.dumps(out))
 
