@@ -179,7 +179,7 @@ class Water(Process):
         if self.level_years == 1:
             return np.where(self.ground[..., None], np.minimum(np.nan_to_num(depth, nan=DRY_M), DRY_M), DRY_M)
         self.levels.append(np.where(np.isnan(depth), 2 * ROOTED_M, depth).astype("f4"))
-        return np.where(self.ground[..., None], np.mean(self.levels, 0, dtype=float), DRY_M)
+        return np.where(self.ground[..., None], np.minimum(np.mean(self.levels, 0, dtype=float), DRY_M), DRY_M)
 
     def _feel(self, y: int, c: dict, index):
         part = np.zeros(self.shape)
