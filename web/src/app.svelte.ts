@@ -49,7 +49,7 @@ class App {
   rate = $state(0);
   doing = $state(""); // what the page waits for, said in a corner
   message = $state("");
-  waiting = $state.raw<{ title: string; text: string } | null>({ title: "Opening the world", text: "" });
+  waiting = $state.raw<{ title: string; text: string; over?: boolean } | null>({ title: "Opening the world", text: "" });
 
   tool = $state("look");
   brush = $state({ look: 0, act: 300 });

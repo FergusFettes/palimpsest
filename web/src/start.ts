@@ -1,8 +1,21 @@
 // Starting a new world.
 import { app } from "./app.svelte";
 import { ask } from "./server";
+import { words } from "./util";
 
 export type Wanted = { opened?: { history: string; bp: number }; world?: string; size?: number; model?: string; precision?: string; disturbance?: string; water?: string; weather?: string; begins?: number; seed: number; box?: number[]; name?: string; wood?: string; from?: string };
+
+/** A 10 km square of a national run, asked for by the address of a new tab: #open=<what to build>. */
+export function openAsked(asked: string) {
+  let o: Wanted;
+  try { o = JSON.parse(decodeURIComponent(asked)); } catch { return void (location.hash = ""); }
+  app.waiting = { title: `Opening ${o.name}, ${words(o.opened!.bp)}`, text: "Cutting the ground, then growing sizes and places for 150 years. Half a minute to two minutes." };
+  document.title = `Opening ${o.name}…`;
+  app.serial(async () => {
+    try { app.open((await ask<{ id: string }>("/new", o)).id); document.title = `${o.name}, ${words(o.opened!.bp)}: ready`; }
+    catch (e) { app.waiting = { title: `${o.name} could not be opened`, text: `${(e as Error).message}. Close this tab and pick another place.`, over: true }; document.title = `${o.name}: failed`; }
+  });
+}
 
 /** This world again from year 0. The old one stays open, one step back in the browser. */
 export function again() {

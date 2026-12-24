@@ -37,4 +37,4 @@
   const off = $derived(Math.max(14, Math.min(120, app.radius * app.map.cam.s) + 10));
 </script>
 
-<div id="tip" class="p" bind:offsetWidth={width} style:left="{Math.min(app.map.el.clientWidth - width - 8, at.x + off)}px" style:top="{Math.max(6, at.y - 34)}px">{#if water}<b>{water}</b>{/if}{#each said as s, k (k)}{#if k}<i class="or"></i>{/if}{#if app.split && s.l.key !== "forest"}{s.l.label}{" "}{/if}<b>{s.text[0]}</b>{s.text[1]}{/each}{more}{deer ? `  ·  ${fmt(deer)} deer` : ""}{cells.some((i) => app.void.has(i)) ? "  ·  bog in the history, trees void" : ""}</div>
+<div id="tip" class="p" bind:offsetWidth={width} style:left="{Math.min(app.map.el.clientWidth - width - 8, at.x + off)}px" style:top="{Math.max(6, at.y - 34)}px">{#if water}<b>{water}</b>{/if}{#each said as s, k (k)}{#if k}<i class="or"></i>{/if}{#if app.split && s.l.key !== "forest"}{s.l.label}{" "}{/if}<b>{s.text[0]}</b>{s.text[1]}{/each}{more}{deer ? `  ·  ${fmt(deer)} deer` : ""}{cells.some((i) => app.void.has(i)) ? "  ·  bog in the national run: do not trust its trees" : ""}</div>
