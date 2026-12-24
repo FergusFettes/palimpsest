@@ -56,3 +56,20 @@ def test_names_and_grid_references():
     assert places.find("zzz", rows=rows) == [] and places.find("", rows=rows) == []
     assert places.grid_ref("NH22") == (225000, 825000, 10000) and places.grid_ref("nh 215 228") == (221550, 822850, 100)
     assert places.grid_ref("221500 822800")[:2] == (221500, 822800) and places.grid_ref("NH 2") is None and places.grid_ref("Ayr") is None
+
+
+def test_two_programs_may_cut_the_same_ground_at_once(tmp_path, monkeypatch):
+    import importlib
+
+    def make(out):
+        (out / "open").mkdir(parents=True)
+        (out / "open/manifest.json").write_text("{}")
+
+    out = cuts.where((0, 0, 1000, 1000), 100, "abc", tmp_path)
+
+    def cut(grid, split, part, *a, **k):
+        make(part), make(out)  # the other one is done first
+
+    monkeypatch.setattr(importlib.import_module("wold.cut"), "cut", cut)
+    assert cuts.ground((0, 0, 1000, 1000), 100, "abc", tmp_path) == out
+    assert [p.name for p in out.parent.iterdir()] == [out.name]

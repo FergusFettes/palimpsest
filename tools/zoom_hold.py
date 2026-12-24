@@ -15,10 +15,10 @@ from palimpsest.parts import YEAR
 PLACES = {"chilterns": (480_000, 190_000, 490_000, 200_000), "humber": (480_000, 418_000, 490_000, 428_000)}
 
 
-def main(place="chilterns", start=100, cell=250, seed=1):
+def main(place="chilterns", start=100, cell=250, seed=1, **more):
     t0, box, start, cell, seed, end = time.time(), PLACES[place], int(start), int(cell), int(seed), int(start) - 100
     h = History(Path("runs/histories/weald-on-wold.npz"))
-    w = build(dict(world="place", box=list(box), size=cell, precision="float32", seed=seed, deer=-1, opened={"history": "weald-on-wold", "bp": start}))
+    w = build(dict(world="place", box=list(box), size=cell, precision="float32", seed=seed, deer=-1, opened={"history": "weald-on-wold", "bp": start}) | more)
     trees = {p.name: p for p in w.parts}["trees"]
     taxa, k, ha = trees.taxa, 1000 // cell, 100.0
     want, last = zoom.crowns(h, start, box, taxa), zoom.crowns(h, end, box, taxa)

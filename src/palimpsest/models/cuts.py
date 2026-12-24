@@ -50,7 +50,11 @@ def _cut(box, cell_m, out: Path, home: Path):
     try:
         cut(Grid("EPSG:27700", cell_m, *box), "open", part, Raw([mine, *RAW], download=False), habitat_preset="mosaic",
             water="natural", context=Grid("EPSG:27700", 50, *wide))
-        part.rename(out)
+        try:
+            part.rename(out)
+        except OSError:  # another program may have cut the same ground meanwhile
+            if not (out / "open/manifest.json").exists():
+                raise
     except MissingRaw as e:
         raise ValueError(f"this ground cannot be cut, a source file is not on this disk: {e}") from e
     finally:
