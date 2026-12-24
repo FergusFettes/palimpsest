@@ -25,6 +25,37 @@ def beyond(n: int, cell: float, u: np.ndarray) -> np.ndarray:
     return np.diff(0.5 * (d - np.sqrt(u**2 + d**2)), axis=0) / cell
 
 
+def _corner(x, y, u):
+    """weald's dispersal curve added up over the quarter plane west and north of (x, y), but for a constant that drops out
+    when the four corners of a rectangle are taken from each other."""
+    a, b = np.sqrt(u**2 + x**2), np.sqrt(u**2 + y**2)
+    return (x / a * np.arctan(y / a) + y / b * np.arctan(x / b)) / (2 * np.pi)
+
+
+def ring(shape, cell_m: float, crown, source_m: float, disp, seed_m2) -> np.ndarray:
+    """Seeds per m² a year, (ny, nx, species), that reach a box from the larger cells around it.
+
+    crown: m² of crown a hectare, (rows, columns, species), of the box's own large cells with a rim of the same width on
+    every side. The cells of the box itself send nothing here: its own trees do that. Seed from beyond the rim is left
+    out: with a rim of 3 km that is at most u² / (u² + 3 km²) of it, under 1 part in 500 for every species."""
+    ny, nx = shape
+    crown, u = np.asarray(crown, float), np.asarray(disp, float)
+    per_y, per_x = ny * cell_m / source_m, nx * cell_m / source_m
+    rim = (crown.shape[0] - per_y) / 2
+    if rim < 1 or rim != int(rim) or crown.shape[1] - per_x != 2 * rim:
+        raise ValueError("the rim must be whole cells, as wide on every side")
+    rim, two = int(rim), 0.5 + np.array([-0.5, 0.5]) / 3**0.5  # Gauss's two points a side of a cell, for the mean over it
+    crown = np.pad(crown, ((1, 1), (1, 1), (0, 0)))
+    crown[1 + rim:-1 - rim, 1 + rim:-1 - rim] = 0
+    # Neighbours share corners, so each corner is worked out once, times what the four cells around it add up to there.
+    corners = crown[:-1, :-1] - crown[1:, :-1] - crown[:-1, 1:] + crown[1:, 1:]
+    at = lambda n: (np.arange(n)[:, None] + two).ravel() * cell_m  # noqa: E731
+    X, Y, out = at(nx)[None, :], at(ny)[:, None], np.zeros((len(u), ny, nx))
+    for r, c, k in zip(*np.nonzero(corners), strict=True):
+        out[k] += corners[r, c, k] * _corner((c - rim) * source_m - X, (r - rim) * source_m - Y, u[k]).reshape(ny, 2, nx, 2).mean((1, 3))
+    return np.moveaxis(out, 0, -1).clip(0) / 1e4 * np.asarray(seed_m2)
+
+
 def arriving(grid, taxa, disp, seed_m2, how, native=None) -> np.ndarray:
     """Seeds per m² a year, (ny, nx, species). native: how native each species is in each cell, 0 to 1."""
     if how.get("native"):
