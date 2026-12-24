@@ -62,13 +62,14 @@ class Water(Process):
     leads = True
     reads = dict.fromkeys((*AIR, "crown_cover"), "last")
 
-    def __init__(self, root, box, land, share, classes, seed: int, weather: str = "recorded", streams: str = "", wet: bool = True, rain: str = "haduk", begins: int = 0, lived=(), water_steps: int = 0, level_years: int = 0):
+    def __init__(self, root, box, land, share, classes, seed: int, weather: str = "recorded", streams: str = "", wet: bool = True, rain: str = "haduk", begins: int = 0, lived=(), water_steps: int = 0, level_years: int = 0, by_square: bool = False):
         """streams: one of STREAMS, or "" for the first if wold's river lines are on this disk and the second if not.
         wet: wold's rules of 23 December 2026: grass between crowns, floodplain soil that holds its water, fens, and a floor at sea level. Not wet: as before.
         rain: how it differs between years. haduk: the Met Office's 5 km grid at the middle of the box. terraclimate: the record that gives warmth and evaporation, whose rain swings too little.
         begins: the date of year 0, or 0 for a world without dates. A dated year has its own recorded weather where there is any.
         lived: recorded years this world lives first, in this order, before years are dealt.
-        water_steps: of the engine a month; level_years: the trees meet the mean depth to water of this many years. 0 for wold's own; both were 1 here until 24 December 2026."""
+        water_steps: of the engine a month; level_years: the trees meet the mean depth to water of this many years. 0 for wold's own; both were 1 here until 24 December 2026.
+        by_square: cells under 1 km are worked together by the square kilometre, so that ground water passes between them, and laid back on the cells (wold.engine.squares)."""
         from wold.engine import DRY_GROUND, Engine, Record
         from wold.engine.site import read_cells
         from wold.engine.stream import limits
@@ -85,7 +86,14 @@ class Water(Process):
         places, _ = read_cells(root, box, *np.nonzero(self.land))
         if list(places.habitats) != [c.name for c in classes]:
             raise ValueError("wold's engine and the ground name their habitats differently")
-        self.ground = places.area > 0
+        self.ground, self.area, self.squares = places.area > 0, places.area, None
+        res, at = (box[2] - box[0]) / land.shape[1], np.nonzero(self.land)
+        where = (box, res, *at)
+        if by_square and res < 1000:
+            from wold.engine.squares import squares
+
+            self.squares = squares(places, share[at][:, [not c.treeless for c in classes]].sum(-1), box, res, *at)
+            places, where = self.squares.places, (self.squares.bounds, 1000, self.squares.rows, self.squares.columns)
         self.rain, self.record, self.off_km, self.picks, self.stream, raw = rain, None, 0.0, np.zeros(0, int), None, Raw(list(RAW), download=False)
         if weather == "recorded" or streams != "river":
             lon, lat, self.off_km = nearest(box)
@@ -96,7 +104,7 @@ class Water(Process):
             self.record = record if weather == "recorded" else None
         if streams != "river":
             try:
-                self.stream = limits(places, box, (box[2] - box[0]) / land.shape[1], *np.nonzero(self.land), record, checked(LINES), STORE, raw, cache=HOME / "streams")
+                self.stream = limits(places, *where, record, checked(LINES), STORE, raw, cache=HOME / "streams")
                 places.near = self.stream.near
             except (FileNotFoundError, MissingRaw):
                 if streams:
@@ -162,10 +170,12 @@ class Water(Process):
 
     def year(self, y: int, mean: dict) -> dict:
         c = self.climate(y, mean)
-        months = {k: v[self.land][None] for k, v in c.items()}
+        months = {k: (self.squares.climate(v[self.land]) if self.squares else v[self.land])[None] for k, v in c.items()}
         if self.stream:
             months["flow"] = self.stream.flow[self._pick(y) if self.record else -1][self.stream.index][None]
         out = self.engine.year(months)
+        if self.squares:
+            out = {k: self.squares.lay(out[k]) for k in ("index", "wetness", *(["water_depth"] if self.wet else []))}
         new = {k: self._map(out[k], f) for k, f in (("index", 1.0), ("wetness", 0.0))}
         if self.wet:
             new["depth"] = np.full((*self.shape, 12), DRY_M)
@@ -184,7 +194,7 @@ class Water(Process):
 
     def _feel(self, y: int, c: dict, index):
         part = np.zeros(self.shape)
-        part[self.land] = self.engine.places.area
+        part[self.land] = self.area
         summer = lambda v: v[self.land][:, 5:8]  # noqa: E731
         self.felt[y] = {"warm": c["tas"][self.land].mean(), "summer": summer(c["tas"]).mean(), "winter": c["tas"][self.land][:, [0, 1, 11]].mean(),
                         "rain": summer(c["pr"]).sum(1).mean(), "drink": 100 * (index * part).sum() / part.sum()}
@@ -193,11 +203,12 @@ class Water(Process):
     def given(self, now: dict) -> dict:
         """The index and wetness as weald's fields."""
         part = np.zeros(self.shape)
-        part[self.land] = self.engine.places.area
+        part[self.land] = self.area
         return {"aet_pet_tm": now["index"], "wetness": now["wetness"], "moisture": (now["index"] * part).sum(-1)} | ({"water_depth": now["depth"]} if self.wet else {})
 
     def accept(self, cover):
-        self.engine.accept(np.asarray(cover, float)[self.land][None])
+        cover = np.asarray(cover, float)[self.land][None]
+        self.engine.accept(self.squares.cover(cover) if self.squares else cover)
 
     def state(self) -> dict:
         e = self.engine
@@ -215,7 +226,7 @@ class Water(Process):
         if self.usual is None:
             return {}
         a = np.zeros(self.shape)
-        a[self.land] = self.engine.places.area
+        a[self.land] = self.area
         return {k: np.where(self.land, (v * a).sum(-1) / np.maximum(a.sum(-1), 1e-9), 0.0) for k, v in self.usual.items() if k != "depth"}
 
     def look(self) -> list:
@@ -235,4 +246,4 @@ class Water(Process):
                     + ("Streams lend what they carry that month, to the ground they reach; what one square kilometre takes is not missed by the next. " if self.stream else "Streams lend water without limit, so dry years beside them are too mild. ")
                     + ((f"Each year from {self.record.years[0]} to {self.record.years[-1]} has its own weather; later ones are dealt from the last {LATE} of them, which is assumed: no change of climate to come. Weather is told as" if self.begins else f"Years are dealt from {self.record.years[0]} to {self.record.years[-1]}, as")
                        + f" departures recorded {self.off_km:.0f} km from here" + (", the rain by the Met Office's 5 km grid." if self.rain == "haduk" else ".") if self.record else "Every year is the average year.") + " Trees, fire and deer all live the same year."
-                     + (" Cells this small pass each other no water under ground, so valley floors are too dry: at 100 m by 0.34 m on the Humber and 0.12 in Breckland, on wold's own trial; at 250 m it is not measured." if self.cell_m < 1000 else ""))]
+                     + (" Cells this small pass each other no water under ground, so valley floors are too dry: at 100 m by 0.34 m on the Humber and 0.12 in Breckland, on wold's own trial; at 250 m it is not measured." if self.cell_m < 1000 and not self.squares else " Its water is worked by the square kilometre and laid on the cells by kind of ground, so a hollow is no wetter than the rest of its kind there. In the Lakes at 100 m that leaves 35 % of the valley floor wet where wold's 1 km ground has 43." if self.squares else ""))]

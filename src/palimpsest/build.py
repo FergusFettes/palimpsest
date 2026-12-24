@@ -23,7 +23,7 @@ WATER = ("bucket", "engine")  # weald's monthly bucket on the average year, or w
 CELLS = (100, 250, 1000)  # metres, for a place anyone picks
 MOST_CELLS, LEAST_SIDE = 40_000, 10
 SIZES["place"] = {c: f"{c} m cells" for c in CELLS}
-DEFAULTS = {"world": "island", "size": 64, "square": "", "box": [], "name": "", "start": [], "model": "light", "precision": "float64", "seed": 1, "scientific": False, "exchange_years": 5, "begins": 0, "past": None, "lived": [], "grown": "", "water_steps": 0, "level_years": 0, "opened": {}, "climate": {}, "drift": {}, "water": "", "weather": "", "streams": "", "ground": "", "rain": "", "deer": None, "browsing": "", "held": None, "twig_mix": 0.6, "meets": 1, "body": "working", "disturbance": "reset", "starts": 1.0, "leafy": 0.2, "storm_adapt": 0.0}
+DEFAULTS = {"world": "island", "size": 64, "square": "", "box": [], "name": "", "start": [], "model": "light", "precision": "float64", "seed": 1, "scientific": False, "exchange_years": 5, "begins": 0, "past": None, "lived": [], "grown": "", "water_steps": 0, "level_years": 0, "by_square": False, "opened": {}, "climate": {}, "drift": {}, "water": "", "weather": "", "streams": "", "ground": "", "rain": "", "deer": None, "browsing": "", "held": None, "twig_mix": 0.6, "meets": 1, "body": "working", "disturbance": "reset", "starts": 1.0, "leafy": 0.2, "storm_adapt": 0.0}
 DISTURBANCE = ("reset", "none", "fire", "storm", "storm+fire")
 OLD = {"water": "bucket", "weather": "average", "streams": "river", "ground": "dry", "rain": "terraclimate", "deer": -1, "water_steps": 1, "level_years": 1, "body": "default"}  # what a run saved without a word on them was made with
 
@@ -102,6 +102,8 @@ def settle(given: dict) -> dict:
         if isinstance(s[k], bool) or not isinstance(s[k], int) or not 0 <= s[k] <= most:
             raise ValueError(f"{k} must be from 1 to {most}, or 0 for wold's own")
         s[k] = s[k] or (wolds()[k] if s["ground"] == "wet" else 1)  # dry ground is the ground as it was, its water too
+    if not isinstance(s["by_square"], bool) or (s["by_square"] and s["water"] != "engine"):
+        raise ValueError("by_square is true or false, and only wold's engine works water by the square")
     if not isinstance(s["lived"], (list, tuple)) or any(isinstance(y, bool) or not isinstance(y, int) for y in s["lived"]):
         raise ValueError("lived is a list of recorded years, in the order a world lives them first")
     s["lived"] = list(s["lived"])
@@ -221,7 +223,7 @@ def build(given: dict | None = None, fresh: bool = True) -> World:
     if s["water"] == "engine":
         from .models.engine import Water
 
-        water = Water(ground.root, ground.box, ground.grid.land, ground.publish()["site_fraction"], ground.classes, s["seed"], s["weather"], s["streams"], s["ground"] == "wet", s["rain"], s["begins"], s["lived"], s["water_steps"], s["level_years"])
+        water = Water(ground.root, ground.box, ground.grid.land, ground.publish()["site_fraction"], ground.classes, s["seed"], s["weather"], s["streams"], s["ground"] == "wet", s["rain"], s["begins"], s["lived"], s["water_steps"], s["level_years"], s["by_square"])
         s["streams"] = water.streams
     trees = Trees(ground.classes, s["model"], int(s["exchange_years"]), s["precision"], {} if s["opened"] else s["drift"], native, water.writes if water else (), wet=s["ground"] == "wet", disturbance=s["disturbance"], storm_adapt=s["storm_adapt"], browsed=bool(s["browsing"]), past=s["past"])
     parts = [ground, trees, *([water] if water else [])]
@@ -266,8 +268,21 @@ def saved(meta: dict) -> dict:
     return s | {"model": "shared"} if meta.get("format", 1) < 3 and s.get("model", "light") == "light" else s
 
 
+MOVED = 0.05  # share of a cell whose ground may be another kind on a newer map before a saved world is refused; ours
+
+
 def load(path) -> World:
-    return build(saved(read_run(path)[0]), fresh=False).restore(path)
+    meta = read_run(path)[0]
+    w = build(saved(meta), fresh=False)
+    trees, store = next((p for p in w.parts if p.name == "trees"), None), w.settings["versions"].get("ground_store")
+    if trees is None or store == meta["settings"].get("versions", {}).get("ground_store"):
+        return w.restore(path)
+    now = np.asarray(trees.trees["frac"])
+    w.restore(path)
+    was = np.asarray(trees.trees["frac"])
+    if moved := int((np.abs(was - now).max(-1) > MOVED).sum()):
+        raise ValueError(f"this world was saved on an older map of the ground, and {moved} of its {was[..., 0].size} cells have changed since, some to lake, so its trees would stand in the wrong places; it can still be watched, but not gone on with")
+    return w
 
 
 def replay(path) -> tuple[World, bool]:

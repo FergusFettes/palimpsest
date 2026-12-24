@@ -283,3 +283,66 @@ def test_a_save_from_before_wolds_steps_goes_on_under_one(tmp_path):
 def test_small_cells_say_their_valley_floors_are_too_dry():
     told = lambda size: "too dry" in str(water_of(build(dict(world="place", box=[480_000, 418_000, 490_000, 428_000], size=size, precision="float32", deer=-1))).notes())  # noqa: E731
     assert told(250) and not told(1000)
+
+
+@have
+def test_small_cells_may_share_the_water_of_their_square(tmp_path):
+    """Expect one kind of ground to stand alike wet over a square kilometre, the low ground nearer to what cells of 1 km give than cells by themselves come, and a saved one to go on alike."""
+    s = dict(world="place", box=[480_000, 418_000, 490_000, 428_000], precision="float32", deer=-1, weather="average")
+    whole, alone, shared = (build(s | how) for how in (dict(size=1000), dict(size=250), dict(size=250, by_square=True)))
+    assert water_of(build(s | dict(size=1000, by_square=True))).squares is None
+    for w in (whole, alone, shared):
+        w.advance(3 * YEAR)
+    names = [c.name for c in whole.parts[0].classes]
+    low = names.index("valley_floor")
+
+    def depth(w):
+        d, a = water_of(w).now["water_depth"].mean(-1)[..., low], np.zeros(water_of(w).shape)
+        a[water_of(w).land] = water_of(w).area
+        k = d.shape[0] // 10
+        by = lambda v: v.reshape(10, k, 10, k).transpose(0, 2, 1, 3).reshape(10, 10, -1)  # noqa: E731
+        return by(d), by(a[..., low])
+
+    d, a = depth(shared)
+    has = a > 0
+    top, least = np.where(has, d, -np.inf).max(-1), np.where(has, d, np.inf).min(-1)
+    assert np.allclose(top[has.any(-1)], least[has.any(-1)])
+    mean = lambda w: (lambda d, a: (d * a).sum() / a.sum())(*depth(w))  # noqa: E731
+    assert abs(mean(shared) - mean(whole)) < abs(mean(alone) - mean(whole)), (mean(whole), mean(alone), mean(shared))
+    shared.save(tmp_path)
+    again = load(tmp_path)
+    again.advance(5 * YEAR), shared.advance(5 * YEAR)
+    assert again.digest() == shared.digest()
+
+
+@have
+def test_water_by_the_square_keeps_bog_apart():
+    """Rannoch is part bog. Expect the bog's cells still the wetter, though many squares hold both."""
+    w = build(dict(world="place", box=[253_000, 749_000, 263_000, 759_000], size=250, precision="float32", deer=-1, weather="average", by_square=True))
+    w.advance(2 * YEAR)
+    m = water_of(w)
+    from wold.engine.site import read_cells
+
+    bog = np.asarray(read_cells(w.parts[0].root, w.parts[0].box, *np.nonzero(m.land))[0].bog)
+    bog = bog if bog.ndim == 1 else bog.any(1)
+    assert 0 < bog.mean() < 1
+    slope = [c.name for c in w.parts[0].classes].index("lower_slope")
+    d, has = m.now["water_depth"].mean(-1)[m.land][:, slope], m.area[:, slope] > 0
+    assert np.median(d[bog & has]) < np.median(d[~bog & has])
+
+
+@have
+def test_a_world_saved_on_an_older_map_opens_unless_its_ground_has_moved(tmp_path):
+    w = build(SQUARE | dict(deer=-1))
+    w.advance(YEAR)
+    w.settings["versions"]["ground_store"] = "an older map"
+    w.save(tmp_path / "same")
+    assert load(tmp_path / "same").digest() == w.digest()
+    t = trees(w).trees
+    was = np.array(t["frac"])
+    cell = tuple(np.argwhere(was.max(-1) > 0.2)[0])
+    was[cell] = np.roll(was[cell], 1)
+    t["frac"] = was
+    w.save(tmp_path / "moved")
+    with pytest.raises(ValueError, match="older map of the ground, and 1 of its 100 cells"):
+        load(tmp_path / "moved")

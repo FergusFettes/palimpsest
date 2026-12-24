@@ -1,5 +1,5 @@
 """A box of the joined history opened at one date and run to a later one that is also filed: at 250 m, and at the history's own 1 km with the same rules.
-Run: uv run python tools/zoom_hold.py [place] [years before 1950] [cell_m] [seed]"""
+Run: uv run python tools/zoom_hold.py [place] [years before 1950] [cell_m] [seed] [square, for the water of small cells worked by the square kilometre]"""
 
 import sys
 import time
@@ -15,7 +15,8 @@ from palimpsest.parts import YEAR
 PLACES = {"chilterns": (480_000, 190_000, 490_000, 200_000), "humber": (480_000, 418_000, 490_000, 428_000)}
 
 
-def main(place="chilterns", start=100, cell=250, seed=1, **more):
+def main(place="chilterns", start=100, cell=250, seed=1, water="", **more):
+    more |= {"by_square": True} if water == "square" else {}
     t0, box, start, cell, seed, end = time.time(), PLACES[place], int(start), int(cell), int(seed), int(start) - 100
     h = History(Path("runs/histories/weald-on-wold.npz"))
     w = build(dict(world="place", box=list(box), size=cell, precision="float32", seed=seed, deer=-1, opened={"history": "weald-on-wold", "bp": start}) | more)
@@ -25,7 +26,7 @@ def main(place="chilterns", start=100, cell=250, seed=1, **more):
     ok = ~zoom.void(h, (want, taxa)) & ~zoom.void(h, (last, taxa))
     big = lambda: trees.crown_m2().reshape(10, k, 10, k, -1).sum((1, 3)) / ha  # noqa: E731
     off = 100 * np.abs(want - last)[ok].sum(-1).mean() / last[ok].sum(-1).mean()
-    print(f"{place}, {start} to {end} BP, {cell} m, seed {seed}: {ok.sum()} squares; no ground for {100 * trees.opened['lost']:.1f}% of crowns; the filed maps differ by {off:.0f}% by square")
+    print(f"{place}, {start} to {end} BP, {cell} m{", water by the square" * (water == "square")}, seed {seed}: {ok.sum()} squares; no ground for {100 * trees.opened['lost']:.1f}% of crowns; the filed maps differ by {off:.0f}% by square")
     tell(taxa, "at opening", big()[ok], want[ok])
     for y in (25, 50, 100):
         w.advance(y * YEAR)

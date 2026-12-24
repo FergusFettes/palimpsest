@@ -12,8 +12,9 @@ from pathlib import Path
 HOME = Path(os.environ.get("PALIMPSEST_CACHE", "~/.cache/palimpsest")).expanduser()
 RAW = [Path("raw").expanduser(), Path("raw").expanduser()]
 SUNSHINE = "chelsa_v21/EPSG27700_0_0_660000_1230000"  # wold's crop for all Britain, where its adapter looks for a file of the source's own name
-RECIPE = 1  # raise it when the options of `cut` below change
+RECIPE = 2  # raise it when the options of `cut` below change
 CONTEXT_M = 20_000  # rivers are followed this far outside the box
+MARGIN_M = 5_000  # fine ground read about the box: with less, its floodplain hangs on where the edge lies
 _one = threading.Lock()  # a cut takes over a gigabyte
 
 
@@ -49,7 +50,7 @@ def _cut(box, cell_m, out: Path, home: Path):
     part = out.with_name(f".part-{uuid.uuid4().hex[:8]}")
     try:
         cut(Grid("EPSG:27700", cell_m, *box), "open", part, Raw([mine, *RAW], download=False), habitat_preset="mosaic",
-            water="natural", context=Grid("EPSG:27700", 50, *wide))
+            water="wild", context=Grid("EPSG:27700", 50, *wide), margin=MARGIN_M)
         try:
             part.rename(out)
         except OSError:  # another program may have cut the same ground meanwhile

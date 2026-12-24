@@ -115,3 +115,25 @@ def test_the_server_hands_out_a_history_layer_by_layer(tmp_path):
         assert ask("/history-means", name="small", keys=["lead"])[0] == 400 and ask("/history-means", name="small", keys=["other"])[0] == 400
     finally:
         s.shutdown()
+
+
+def test_the_label_of_wolds_working_bogs_reaches_the_page(tmp_path):
+    """From wold's own file, by the settings of the ground it is grown on, to what the page is sent."""
+    from wold.exchange import MapGround
+    from wold.history.grown import Grown
+
+    from palimpsest.models.ground import STORE
+
+    out = STORE.parents[1]
+    peat, bogs = out / "peat-nation/in-sea-open.npz", out / "bog-set/boxes.npz"
+    if not (STORE.exists() and peat.exists() and bogs.exists()):
+        pytest.skip("no wold store or grown bogs on this machine")
+    box = (327_000, 507_000, 337_000, 517_000)
+    bare = MapGround(STORE, box)
+    grown = Grown.read(peat, bogs, bare.at[0] + bare.grid.y0, bare.at[1] + bare.grid.x0, 6000)
+    ground = MapGround(STORE, box, grown=grown).settings()
+    label = ground["given"]["grown"]["label"]
+    assert "too late" in label
+    write(tmp_path / FOLDER / "small.npz", ground=ground)
+    sent = History(tmp_path / FOLDER / "small.npz").about()
+    assert sent["label"] == label and sent["faults"] == f"Bogs: {label}. made up"
