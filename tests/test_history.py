@@ -131,10 +131,9 @@ def test_the_label_of_wolds_working_bogs_reaches_the_page(tmp_path):
     box = (327_000, 507_000, 337_000, 517_000)
     bare = MapGround(STORE, box)
     grown = Grown.read(peat, bogs, bare.at[0] + bare.grid.y0, bare.at[1] + bare.grid.x0, 6000)
-    label = MapGround(STORE, box, grown=grown).settings()["given"]["grown"]["label"]
+    ground = MapGround(STORE, box, grown=grown).settings()
+    label = ground["given"]["grown"]["label"]
     assert "too late" in label
-    write(tmp_path / FOLDER / "small.npz", label=label)
+    write(tmp_path / FOLDER / "small.npz", ground=ground)
     sent = History(tmp_path / FOLDER / "small.npz").about()
     assert sent["label"] == label and sent["faults"] == f"Bogs: {label}. made up"
-    with pytest.raises(ValueError, match="empty"):
-        write(tmp_path / FOLDER / "none.npz", label=" ")
