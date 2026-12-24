@@ -85,6 +85,8 @@ def test_a_run_saved_before_the_working_body_keeps_its_own(tmp_path):
     from palimpsest.build import saved
 
     assert saved({"settings": {"world": "island"}})["body"] == "default" and build(ISLAND).settings["body"] == "working"
+    old = part(build(ISLAND | dict(deer=300, body="default")), "deer")
+    assert (old.body["newborn"], old.body["frail"]) == (0.004, 0.0015)  # whatever wights takes as its own later
 
 
 def test_a_held_herd_is_brought_down_in_autumn():

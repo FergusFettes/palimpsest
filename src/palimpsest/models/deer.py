@@ -14,7 +14,7 @@ ROUND_M = 3000.0  # how far round water a deer walks sooner than swim, wights' o
 WADE = 0.5  # share of a cell under water from which it is water to a deer
 KIND = ("hinds", "stags", "calves")
 CHOICES = ("scottish", "hainich")  # what deer pick among trees: two studies that disagree
-BODIES = {"default": {}, "working": dict(breed=1.0, build=0.08, womb_size=0.75)}  # wights' own, and the one it asks to be counted by: at their limit one crashes in 7 years of 100, the other in 4
+BODIES = {"default": dict(newborn=0.004, frail=0.0015), "working": dict(breed=1.0, build=0.08, womb_size=0.75)}  # wights' own as it stood when runs were first saved, and the one it asks to be counted by: at their limit one crashes in 7 years of 100, the other in 4
 OCTOBER = 9  # after it a held herd is brought down to its number
 BROWSE = 3  # the food that is young trees
 
