@@ -1,7 +1,7 @@
 # palimpsest
 
 Runs separate land models together as one world, takes commands from players and simulated actors, and shows it
-live. Trees come from [weald](../weald) and ground from [wold](../wold), each pinned to a commit in `pyproject.toml`.
+live. Trees come from [weald](https://github.com/FergusFettes/weald), ground from [wold](https://github.com/FergusFettes/wold) and deer from [wights](https://github.com/FergusFettes/wights), each pinned to a commit in `pyproject.toml`.
 It holds no biology or hydrology of its own.
 
 ```sh
@@ -22,16 +22,16 @@ on the island `light` also drops the mix of dry and wet ground inside a cell.
 
 **Water.** On real ground wold's engine follows soil water, snow and a water table in every habitat, year by year. The crowns of the year before shade the ground and drink,
 and the trees get back how far their thirst was met and how long their roots stood in water. Years are dealt in runs of five from the record kept nearest the square, as departures from the
-square's own average year; *Info* says how far off that record is. A stream lends the ground it reaches what it carries that
+square's own average year; *Info* says how far off that record is. Rain differs between years by the Met Office's 5 km grid; `--rain terraclimate` has the older, steadier rain, which runs saved before 24 December 2026 keep. Only the years 1950 to 2025 are dealt, so no worse drought can come. The *Weather* graph shows the last hundred. A stream lends the ground it reaches what it carries that
 month; all streams have their dry months together, and what one square kilometre takes is not missed by the next. Low ground is likely too dry. `--ground wet`, the usual, has grass between crowns, floodplain soil that holds its water, fens, a floor at sea level and weald's limits on wet roots; `--ground dry` is the ground before 23 December 2026. No water comes from springs, uphill or floods. `--streams river` lends without limit. `--water bucket`
 gives weald's older monthly bucket on the average year, which the island and runs saved before 23 December 2026 keep. The engine costs about 45 % more time a year.
 
-**Deer.** The Deer tool lets go red deer from [wights](../wights), each with its own sex, age, weight, fat and calf, stepped by the month. The map shows where every one stands each season at one
+**Deer.** The Deer tool lets go red deer from wights, each with its own sex, age, weight, fat and calf, stepped by the month. The map shows where every one stands each season at one
 year a second, and each year when faster. The forest shades their food and shelters them; they do not eat the trees, because wights does not trust its browsing yet. Their food is wights' stand-in laid on our
 habitats, so how many the land carries is not a finding: numbers boom and crash. Lochs and sea put them off as fjords did collared Norwegian deer. Cells up to 500 m and places up to 400 km². A thousand
 deer cost about half a second a year. `deer: 500` in a world's settings starts with some.
 
-**Rivers** are the Ordnance Survey's lines at the width wold gives their mean flow; point at one for its name, width and flow. Where wold's flow is far from what the river's length can carry, as on the lower Trent and the Don beside it, none is shown.
+**Rivers** are the Ordnance Survey's lines at the width wold gives their mean flow; point at one for its name, width and flow. Where wold's flow is far from what the river's length can carry, as on the lower Trent and the Don beside it, none is shown. The national network is wold's, kept outside git; a copy with the right checksum is kept in `~/.cache/palimpsest/rivers/`.
 
 **Painting trees.** *Paint* sets down a mix of species, each with a share and a range of ages, by crown cover or by trees per hectare, with a brush, inside an
 outline or over the whole area. It can replace what grows there, fill the gaps or only clear, and keep to a range of height, slope or habitat. It is free and
@@ -53,6 +53,7 @@ files in `wold/data/raw/`, and are left out if those are absent.
 
 **Storms.** Off unless chosen when a world is made (`--disturbance storm`, or `storm+fire`); they then replace weald's random reset. wold gives each year's strongest gust,
 one draw for the whole map, stronger where the land stands into the wind. weald fells stems by the load on the crown, less what taller neighbours shelter, against the roots' hold (after ForestGALES). Edges of a wood get no extra wind yet, and which species fall first is not to be trusted.
+Not the default: with them the Lakes lose half their oak in 1,000 years against no disturbance at all, and only part of the cause is known (`git log --grep="Experiment: storm"`).
 `--storm-adapt` says how far trees are used to the wind of their place: 0 unless set. wold's rule for hills passed on German hills and is
 untried on British ones, and its lowland gusts run 10 to 13 % calm at three stations.
 
@@ -94,3 +95,22 @@ up to a hectare with straight sides. The page blends dots across cell edges; *Sh
 | `page/` | the page as built from `web/`, kept in git so that running needs no Node. After a change: `npm install` once, then `npm run check` and `npm run build` in `web/`, and start the server again |
 
 [docs/interfaces.md](docs/interfaces.md) says how to plug something in.
+
+## Tests
+
+`uv run pytest` runs everything, in some 15 minutes; it needs wold's store and raw files on this machine and skips what they are missing for. `tools/fire_record.py` holds fires against Britain's records.
+
+## Results and sources
+
+[docs/sources.tsv](docs/sources.tsv) lists every source a rule, number or test here leans on, and how far it was read; what weald, wold and wights lean on is in theirs.
+Experiments and their results are the git log. A commit that states, settles or withdraws one ends with a block:
+
+```
+Experiment: storm-against-none
+Verdict: forecast | adopted | off | failed | open | withdrawn
+Finding: one line, with the number and what it is held against
+Relies-on: weald:yew-measured
+Replaces: an-older-name
+```
+
+The forecast is a commit of its own, before the run. A pushed commit is never edited: a correction is a new commit, empty if no file changes, and the latest block is where the experiment stands.

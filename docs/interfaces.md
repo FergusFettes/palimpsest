@@ -68,10 +68,10 @@ the field inside its runner.
 **A fire lit by hand** (`Light(time, place, how)`) is an experiment too. `how` holds `month`, `dry_days`, `wind` in m/s, `source` (the bearing it blows from) and `hours`.
 The part with `lights = True` runs it to its end, and every part with `burns = True` gets `burn(event)` at once.
 
-## Fire (a proposal to weald and wold)
+## Fire
 
-`disturbance` chooses what kills whole stands: `reset` (weald's own, 1 in 300 years, the default), `none` or `fire`. Only one can be on, because the reset already
-stands for fire and storms; any other name stops the run. wold's scour is water and stays separate.
+`disturbance` chooses what kills besides age and want: `reset` (weald's own, whole stands once in 300 years, the default), `none`, `fire`, `storm` or `storm+fire`. The reset stands for
+fire and storms, so it is off when either is on; any other name stops the run. wold's scour is water and stays separate.
 
 | Who | Publishes | Meaning |
 |---|---|---|
