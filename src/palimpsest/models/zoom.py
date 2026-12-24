@@ -89,7 +89,7 @@ def begin(world, trees, s: dict, build) -> None:
     fit = trees.vigour()
     crown, lost = share_out(want * ha, area, np.where(fit >= LEAST, fit, 0))
     bad = void(h, (want, taxa))
-    trees.opened = dict(title=h.head["title"], bp=bp, coarse=coarse, grown=SETTLE, lost=float(lost.sum() / (want.sum() * ha)), void=int(bad.sum()), of=int(bad.size), why=h.head.get("void", {}).get("text", ""))
+    trees.opened = dict(label=s["opened"].get("label"), title=h.head["title"], bp=bp, coarse=coarse, grown=SETTLE, lost=float(lost.sum() / (want.sum() * ha)), void=int(bad.sum()), of=int(bad.size), why=h.head.get("void", {}).get("text", ""))
     trees.void = bad.repeat(coarse // cell, 0).repeat(coarse // cell, 1)
     trees.surround(around)
     if s["drift"]:

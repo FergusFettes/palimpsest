@@ -12,6 +12,7 @@ from pathlib import Path
 
 import numpy as np
 
+from . import history
 from .commands import Drift, Paint
 from .world import World, read_run
 
@@ -152,7 +153,7 @@ def settle(given: dict) -> dict:
 def _opened(s: dict, given: dict) -> dict:
     """A box of a filed history, at one of its dates: that date's weather, and the trees and rules an opening is tried with."""
     o = s["opened"]
-    if not isinstance(o, dict) or set(o) != {"history", "bp"} or not isinstance(o["history"], str) or isinstance(o["bp"], bool) or not isinstance(o["bp"], int):
+    if not isinstance(o, dict) or set(o) - {"label"} != {"history", "bp"} or not isinstance(o["history"], str) or isinstance(o["bp"], bool) or not isinstance(o["bp"], int):
         raise ValueError("an opened world needs the name of a history and a year before 1950")
     if s["world"] != "place" or s["water"] != "engine" or s["model"] != "light" or s["ground"] != "wet":
         raise ValueError("a history is opened as a place, with wold's water and the light trees")
@@ -160,7 +161,9 @@ def _opened(s: dict, given: dict) -> dict:
         raise ValueError("a history is opened under the random clearing it was made with, not storms or fire of its own")
     if given.get("past", o["bp"]) not in (None, o["bp"]) or given.get("weather", "average") not in ("", "average") or s["begins"]:
         raise ValueError("an opened world has the average weather of its own date")
-    return s | {"past": o["bp"], "weather": "average", "rain": "terraclimate"}
+    if (path := history.ROOT / history.FOLDER / f"{o['history']}.npz").exists() and (label := history.History(path).head.get("label")):
+        o = o | {"label": label}  # what must be said of the bogs goes with the world, and is kept with it
+    return s | {"opened": o, "past": o["bp"], "weather": "average", "rain": "terraclimate"}
 
 
 def _box(box, cell) -> list[int]:

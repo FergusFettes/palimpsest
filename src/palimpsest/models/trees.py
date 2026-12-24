@@ -539,6 +539,8 @@ class Trees(Process):
             return []
         text = (f"From {o['title']}, {o['bp']:,} years before 1950: how much crown each species has in each {o['coarse'] / 1000:g} km square. Sizes, ages and places inside a square are this model's own, grown for {o['grown']} years and "
                 "then scaled to what is filed. After 100 years of its own, a box in the Chilterns had 7 to 14% more crown than the history, and one by the Humber 20 to 24%.")
+        if o.get("label"):
+            text += f" Its bogs: {o['label']}."
         if o["lost"] >= 0.005:
             text += f" {100 * o['lost']:.0f}% of the filed crowns found no ground here that suits them and were left out."
         if o["void"]:

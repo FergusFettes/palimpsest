@@ -91,7 +91,7 @@ def made(tmp_path, monkeypatch):
     oak[..., :15], alder[..., 12, 12] = 4000, 6000
     oak[..., 12, 12] = 0
     about = dict(lo=0, step=1, unit="m2/ha", max=10000, ramp="green")
-    with Writer(tmp_path / FOLDER / "made.npz", years_bp=[6000], land=land, west=470_000, north=438_000, cell_m=1000, title="Made up", credit="", faults="") as w:
+    with Writer(tmp_path / FOLDER / "made.npz", years_bp=[6000], land=land, west=470_000, north=438_000, cell_m=1000, title="Made up", credit="", faults="", label="too late, and wetter than it was") as w:
         w.layer(oak, key="crown_oak", label="Oak", **about)
         w.layer(alder, key="crown_alder", label="Alder", **about)
         w.head["void"] = {"crown": "alder", "from": 0.9, "text": "made up."}
@@ -109,6 +109,8 @@ def test_a_box_opens_as_a_world(made, tmp_path):
     assert t.void.sum() == 1 == t.opened["void"] and t.void[2, 2]
     assert t.arriving[5, 0, oak] > 0 and t.arriving[..., t.taxa.index("pine")].sum() == 0
     assert w.settings["past"] == 6000 and "made up." in t.notes()[0]["text"]
+    said = "too late, and wetter than it was"
+    assert w.settings["opened"]["label"] == said and said in t.notes()[0]["text"] and history.History(tmp_path / FOLDER / "made.npz").head["faults"] == f"Bogs: {said}."
     assert w.board.now("cover")[:, :5].mean() > 0.2  # the others hear of the trees at once
     usual = t.usual
     w.drift(Drift.from_dict({"time": 0, "how": {"edges": [], "amount": {"seeds": 1}, "mix": {"pine": 1}}}))
@@ -119,7 +121,8 @@ def test_a_box_opens_as_a_world(made, tmp_path):
     w.save(tmp_path / "kept")
     was, zoom.SETTLE = zoom.SETTLE, 10**6  # growing again would never end
     try:
-        assert load(tmp_path / "kept").digest() == w.digest()
+        again = load(tmp_path / "kept")
+        assert again.digest() == w.digest() and again.settings["opened"]["label"] == said
     finally:
         zoom.SETTLE = was
 

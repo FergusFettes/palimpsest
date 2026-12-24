@@ -3,7 +3,8 @@
 A run is one .npz file on its own grid, wherever that reaches. Only cells that are land in some frame are kept, as
 flat row numbers in `cell`, north row first. Every layer is one array, frames by cells, so a layer can be read without the others.
 
-    head            JSON: nx, ny, west, north, cell_m, title, credit, faults (what a viewer must be told), layers
+    head            JSON: nx, ny, west, north, cell_m, title, credit, faults (what a viewer must be told), layers; and label, if wold's peat
+                    came with one: what must be said wherever the run is shown. It opens faults, and goes with any world opened from the run
     years_bp        int32, one a frame, oldest first; years before 1950
     cell            int32, sorted
     land            uint8, frames by cells, 1 where the cell is land in that frame
@@ -38,8 +39,8 @@ FIXED = {"head", "years_bp", "cell", "land"}
 class Writer:
     """Write a run layer by layer, so no more than one layer need be in memory."""
 
-    def __init__(self, path: Path, *, years_bp, land, west: float, north: float, cell_m: float, title: str, credit: str, faults: str, elevation=None):
-        """land: frames by rows by columns. elevation: rows by columns, metres."""
+    def __init__(self, path: Path, *, years_bp, land, west: float, north: float, cell_m: float, title: str, credit: str, faults: str, elevation=None, label: str | None = None):
+        """land: frames by rows by columns. elevation: rows by columns, metres. label: MapGround.settings()["given"]["grown"]["label"]."""
         land = np.asarray(land, bool)
         t, self.ny, self.nx = land.shape
         years = np.asarray(years_bp, "<i4")
@@ -48,6 +49,10 @@ class Writer:
         self.cell = np.flatnonzero(land.any(0)).astype("<i4")
         self.frames, self.path, self.part = t, Path(path), Path(path).with_suffix(".part")
         self.head = dict(nx=self.nx, ny=self.ny, west=west, north=north, cell_m=cell_m, title=title, credit=credit, faults=faults, layers=[])
+        if label is not None:
+            if not (label := str(label).strip()):
+                raise ValueError("the label of the peat is empty")
+            self.head |= dict(label=label, faults=f"Bogs: {label}. {faults}".strip())
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self.zip = zipfile.ZipFile(self.part, "w", zipfile.ZIP_DEFLATED, compresslevel=4)
         self._put("years_bp", years)
