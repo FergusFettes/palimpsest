@@ -268,8 +268,21 @@ def saved(meta: dict) -> dict:
     return s | {"model": "shared"} if meta.get("format", 1) < 3 and s.get("model", "light") == "light" else s
 
 
+MOVED = 0.05  # share of a cell whose ground may be another kind on a newer map before a saved world is refused; ours
+
+
 def load(path) -> World:
-    return build(saved(read_run(path)[0]), fresh=False).restore(path)
+    meta = read_run(path)[0]
+    w = build(saved(meta), fresh=False)
+    trees, store = next((p for p in w.parts if p.name == "trees"), None), w.settings["versions"].get("ground_store")
+    if trees is None or store == meta["settings"].get("versions", {}).get("ground_store"):
+        return w.restore(path)
+    now = np.asarray(trees.trees["frac"])
+    w.restore(path)
+    was = np.asarray(trees.trees["frac"])
+    if moved := int((np.abs(was - now).max(-1) > MOVED).sum()):
+        raise ValueError(f"this world was saved on an older map of the ground, and {moved} of its {was[..., 0].size} cells have changed since, some to lake, so its trees would stand in the wrong places; it can still be watched, but not gone on with")
+    return w
 
 
 def replay(path) -> tuple[World, bool]:
