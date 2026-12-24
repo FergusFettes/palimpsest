@@ -94,6 +94,7 @@ up to a hectare with straight sides. The page blends dots across cell edges; *Sh
 | `models/storm.py` | the year's strongest gust from wold; weald says which trees it fells |
 | `models/fire.py` | where fire starts and spreads, and how hard it burns; weald says which trees it kills |
 | `models/native.py` | where each species is native in Britain, with sources; needs numpy only |
+| `models/zoom.py` | a box of a filed history opened at finer cells, seed coming in from the coarse map around it; so far by `tools/zoom_hold.py` only, not from the page |
 | `models/layers.py`, `models/scenery.py` | map layers and their status; rivers, names and backdrop |
 | `models/cuts.py`, `models/places.py` | ground cut on demand; finding a place by name |
 | `session.py`, `server.py` | packets, local server |

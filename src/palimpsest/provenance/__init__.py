@@ -1,4 +1,4 @@
-"""Tables of every rule and number of fire, native ranges and seed from outside, joined to the live code: `palimpsest provenance`.
+"""Tables of every rule and number of fire, native ranges, seed from outside and opened boxes, joined to the live code: `palimpsest provenance`.
 `missing` lists what has no record. The walk itself is walk.py, copied from wold."""
 
 import csv
@@ -7,7 +7,7 @@ from pathlib import Path
 from .walk import Book
 
 HERE = Path(__file__).parent
-BOOK = Book("palimpsest", ("models.fire", "models.native", "models.drift"), HERE / "records.yaml", not_rules={
+BOOK = Book("palimpsest", ("models.fire", "models.native", "models.drift", "models.zoom"), HERE / "records.yaml", not_rules={
     "models.fire": {"NEEDLE", "BROAD", "OPEN", "MONTH_DAYS", "SUB", "RING", "BETWEEN"},
     "models.native": {"FAULT", "BORDER", "NORTH", "MARCH", "WASH", "ENGLAND", "WALES", "ATLAS"},  # pieces of REGIONS and LIMITS
 })  # fmt: skip
@@ -37,7 +37,7 @@ def numbers() -> str:
     many = [[r["of"], *(r[s] for s in BOOK.statuses), sum(r[s] for s in BOOK.statuses)] for r in count]
     return "\n".join([
         "# Every number and rule that is palimpsest's own", "",
-        "Fire, native ranges and seed from outside. Made by `palimpsest provenance` from `src/palimpsest/provenance/records.yaml` and the code; a test holds it to both. How trees grow and die, how water moves and how deer live is in the "
+        "Fire, native ranges, seed from outside and boxes opened from a history. Made by `palimpsest provenance` from `src/palimpsest/provenance/records.yaml` and the code; a test holds it to both. How trees grow and die, how water moves and how deer live is in the "
         "same tables of weald, wold and wights.", "",
         "**Published**: as the source has it. **Adapted**: changed from the source. **Assumed**: nobody has given it, or no source was written down. None was moved to suit a record. Sources by key are in [sources.tsv](sources.tsv).", "",
         *table(["", *(WORD.get(s, s) for s in BOOK.statuses), "all"], many),

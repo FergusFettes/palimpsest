@@ -35,6 +35,7 @@ NEEDLES = ("pine", "juniper", "yew")
 FALLEN_PER = 2.0  # stems per ha a century to one step of the map of storm-felled trees
 AGES = 8  # ages drawn from a range
 LONGEST = 800  # years a growth curve runs
+OPENED = 24  # ages a box opened from a history starts with
 I = {k: i for i, k in enumerate(RAW)}
 GROUND_FIELDS = (*TREE_FIELDS, "gust", "gust_50")
 
@@ -355,6 +356,43 @@ class Trees(Process):
         crown = self._raw_now()[..., I["ca"]].sum(-1)
         did["cover"] = round(100 * float((np.minimum(1, crown / np.maximum(area, 1e-9)) * share * area).sum() / (share * area).sum()), 1)
         return did
+
+    def open(self, crown_m2, interval: float):
+        """Clear the world and set down this much crown (m² by cell, habitat and species). Of a species' crowns, those of an age fall off with it as
+        ground wiped at random once in `interval` years would; a tree is as large as that age makes it in full light there."""
+        self.trees = self.runner.init_state(0)
+        m, grown = self.runner.model, self._curve()[1 if self.runner.model.dbh_bins else 0]
+        oldest, vigour, rng = self.runner.lib.arrays(("max_age",))["max_age"], self.vigour(), np.random.default_rng([20261224, self.seed])
+        planted, K = np.zeros(len(self.taxa)), m.cfg.n_bins
+        for t in np.flatnonzero(crown_m2.any((0, 1, 2))):
+            v, (line, h, d) = vigour[..., t].ravel(), self._classes(t)
+            each = float(m.params0["ca_coef"][t]) * d**1.5  # m² of crown a stem, by size
+            ages = (np.arange(OPENED) + 0.5) / OPENED * min(oldest[t], 3 * interval)
+            part = np.exp(-ages / interval)
+            stems, flat = np.zeros((v.size, K)), np.arange(v.size)
+            for age, w in zip(ages, part / part.sum(), strict=True):
+                at = np.interp(np.interp(np.minimum(v * age, LONGEST), np.arange(LONGEST + 1), grown[:, t]), line, np.arange(K))
+                k = np.minimum(at.astype(int), K - 2)
+                n = w * crown_m2[..., t].ravel() / ((k + 1 - at) * each[k] + (at - k) * each[k + 1])
+                stems[flat, k] += n * (k + 1 - at)
+                stems[flat, k + 1] += n * (at - k)
+            stems = np.floor(stems + rng.random(stems.shape)).reshape(*crown_m2.shape[:3], K)
+            for k in np.flatnonzero(stems.any((0, 1, 2))):
+                self.trees, moved = self.runner.plant(self.trees, self.taxa[t], stems[..., k], float(h[k]), **({"dbh": float(d[k])} if m.dbh_bins else {}))
+                planted[t] += moved.sum(dtype=float)
+        self.ledger = {k: np.zeros(len(self.taxa)) for k in self.ledger} | {"planted": planted}
+        self.seen = self._see()
+
+    def scale(self, times):
+        """Multiply the stems by cell and species, in every habitat alike; whole stems, right on average."""
+        n, rng = np.asarray(self.trees["n"]), np.random.default_rng([20261224, self.seed, 2])
+        self.trees = self.trees | {"n": jnp.asarray(np.floor(n * times[:, :, None, :, None] + rng.random(n.shape)).astype(n.dtype))}
+        self.ledger = {k: np.zeros(len(self.taxa)) for k in self.ledger} | {"planted": np.asarray(self.trees["n"], float).sum((0, 1, 2, 4))}
+        self.seen = self._see()
+
+    def crown_m2(self) -> np.ndarray:
+        """m² of crown by cell and species, as the trees stand."""
+        return self._raw_now()[..., I["ca"]].sum(2)
 
     def _raw_now(self):
         with jax.enable_x64(self.precision == "float64"):

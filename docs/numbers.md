@@ -1,13 +1,13 @@
 # Every number and rule that is palimpsest's own
 
-Fire, native ranges and seed from outside. Made by `palimpsest provenance` from `src/palimpsest/provenance/records.yaml` and the code; a test holds it to both. How trees grow and die, how water moves and how deer live is in the same tables of weald, wold and wights.
+Fire, native ranges, seed from outside and boxes opened from a history. Made by `palimpsest provenance` from `src/palimpsest/provenance/records.yaml` and the code; a test holds it to both. How trees grow and die, how water moves and how deer live is in the same tables of weald, wold and wights.
 
 **Published**: as the source has it. **Adapted**: changed from the source. **Assumed**: nobody has given it, or no source was written down. None was moved to suit a record. Sources by key are in [sources.tsv](sources.tsv).
 
 |  | measured | published | adapted | assumed | all |
 |---|---|---|---|---|---|
-| rules | 0 | 3 | 6 | 5 | 14 |
-| tables | 2 | 7 | 2 | 12 | 23 |
+| rules | 0 | 3 | 6 | 6 | 15 |
+| tables | 2 | 7 | 3 | 15 | 27 |
 
 ## Rules
 
@@ -27,6 +27,7 @@ Fire, native ranges and seed from outside. Made by `palimpsest provenance` from 
 | the usual seed from outside | `0.02 seeds per m2 a year of every species native there, alike` | assumed |  | a floor that lets a species come back, not a measurement; that all species send alike is the weakest part | 6 places of rounding | `models.drift.usual`, `models.drift.arriving` |
 | seed from a wood beyond the edge | `1/2 (1 - d / sqrt(u^2 + d^2)), averaged over each cell` | adapted, read there | weald | weald's own dispersal curve added up over a half plane, so the seed is the one its trees send |  | `models.drift.beyond` |
 | seed from larger cells around | `the same curve added up over each cell of the rim, by its corners` | adapted, read there | weald | exact but for the mean over a cell, taken at four points; what lies beyond the rim is left out, under 1 part in 500 at 3 km |  | `models.drift.ring`, `models.drift._corner` |
+| a box opened from a history | `crowns of a coarse cell go to ground by area x growth there; after 150 years of growth each species is scaled to what is filed` | assumed |  | sizes and places inside a cell are the model's own, not the history's; tools/zoom_hold.py tries whether the box then holds |  | `models.zoom.share_out`, `models.zoom.back_to` |
 
 ## Numbers and tables
 
@@ -55,3 +56,7 @@ Fire, native ranges and seed from outside. Made by `palimpsest provenance` from 
 | `models.native.LIMITS` | species not native everywhere: beech, lime, pine, yew | in the code | published, as another gives it | plantatlas2020, caledonianinventory, botsoc2020yew |
 | `models.native.EVERYWHERE` | species native throughout | in the code | published, read there | plantatlas2020 |
 | `models.drift.USUAL` | seeds per m2 a year of every species | 0.02 | assumed |  |
+| `models.zoom.INTERVAL` | years between wipings that the first ages come from; weald's own reset | 300.0 | adapted, read there | weald |
+| `models.zoom.SETTLE` | years an opened box grows by itself before it is scaled | 150 | assumed |  |
+| `models.zoom.MOST` | most a species' stems are scaled up at once | 8.0 | assumed |  |
+| `models.zoom.RIM` | coarse cells around a box that send seed | 3 | assumed |  |
