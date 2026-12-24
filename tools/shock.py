@@ -1,6 +1,6 @@
 """The shock bench: what one written event does to a grown wood, and how it recovers, beside the same wood without it. It cannot say how often events come.
 Run: uv run python tools/shock.py grow lakes 1000 1 600 [name]     one start: box, cell in metres, seed, years
-     uv run python tools/shock.py run NAME [years]                 every event on one start, kept as runs/shock/NAME.json
+     uv run python tools/shock.py run NAME [years]                 every event on one start, kept as runs/shocks/NAME.json
      uv run python tools/shock.py tell NAME NAME NAME              the events over several starts, one a seed, as pairs with their range"""
 
 import json
@@ -62,12 +62,25 @@ def burn(w, how, void) -> dict:
     return {"ha": 0.0, "why": e["reason"]}
 
 
+def ordinary(w) -> list[int]:
+    """The two recorded years most like the usual one here in summer rain and drying and in the warmth of summer and winter. The wood left alone lives them where
+    the others live the event: whatever year chance dealt there might itself be a drought."""
+    r = next(p for p in w.parts if p.name == "water").record
+    of = lambda v, months: np.asarray(v)[:, 0][:, months].mean(1)  # noqa: E731
+    summer, winter = slice(3, 9), [11, 0, 1]
+    odd = sum(((v - v.mean()) / v.std()) ** 2 for v in (of(r.pr, summer), of(r.pet, summer), of(r.tas, summer), of(r.tas, winter)))
+    years = [int(y) for y in np.asarray(r.years)[np.argsort(odd, kind="stable")] if y not in (*DROUGHT, 1963)]
+    return years[:2]
+
+
 def run(name, years=30):
     t0, out, base = time.time(), {}, starts.settings(name) | {"seed": starts.head(name)["seed"], "deer": -1, "disturbance": "fire", "starts": 0.0}
+    usual = ordinary(build(base))
     for event, how in EVENTS.items():
-        w = build(base | {"lived": how.get("lived", [])})
+        lived = how.get("lived", [])
+        w = build(base | {"lived": lived + usual[len(lived):]})
         void = bog(w)
-        r = {"at": {0: look(w)}, "did": {}, "bog": np.flatnonzero(void[w.grid.land]).tolist()}
+        r = {"at": {0: look(w)}, "did": {}, "lived": lived + usual[len(lived):], "bog": np.flatnonzero(void[w.grid.land]).tolist()}
         if "gust" in how:
             r["did"] = w.blow(Blow(0, {"gust": how["gust"]}))["did"]
         for y in range(1, int(years) + 1):
@@ -77,13 +90,13 @@ def run(name, years=30):
             r["at"][y] = look(w)
         out[event] = r
         print(f"{name} {event}: {r['did']} {time.time() - t0:.0f} s", flush=True)
-    path = history.ROOT / "shock" / f"{name}.json"
+    path = history.ROOT / "shocks" / f"{name}.json"
     path.parent.mkdir(exist_ok=True)
     path.write_text(json.dumps(out))
 
 
 def tell(*names):
-    runs = [json.loads((history.ROOT / "shock" / f"{n}.json").read_text()) for n in names]
+    runs = [json.loads((history.ROOT / "shocks" / f"{n}.json").read_text()) for n in names]
     n, marked = len(runs[0]["none"]["at"]["0"]["cells"]), runs[0]["none"]["bog"]
     print(f"{len(runs)} starts, {100 * len(marked) / n:.0f}% of the land marked as grown bog, where the wood is void. Basal area against the same start without the event, % of it: mean (lowest to highest)")
     dry = np.setdiff1d(np.arange(n), marked)
