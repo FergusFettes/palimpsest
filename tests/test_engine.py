@@ -247,6 +247,7 @@ def test_the_water_runs_as_wold_runs_it_under_trees(tmp_path):
         _mean_level(depth, total, past.pop(0) if full else np.zeros((0, *depth.shape[1:]), "f4"), new, mean, len(past) + 1)
         past.append(new)
         assert np.allclose(got[ours.ground], mean[ours.ground], atol=1e-5)
+    assert np.array_equal(ours.usual["depth"], ours.now["water_depth"])
     del ours._depth
     w.save(tmp_path)
     again = load(tmp_path)

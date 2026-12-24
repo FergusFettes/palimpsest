@@ -169,7 +169,8 @@ class Water(Process):
         if self.wet:
             new["depth"] = np.full((*self.shape, 12), DRY_M)
             new["depth"][self.land] = self._depth(out["water_depth"][0])
-        self.usual = new if self.usual is None else {k: v + (new[k] - v) / MEMORY for k, v in self.usual.items()}
+        fades = lambda k: MEMORY if k != "depth" or self.level_years == 1 else 1  # the depth is a mean of years as it comes  # noqa: E731
+        self.usual = new if self.usual is None else {k: v + (new[k] - v) / fades(k) for k, v in self.usual.items()}
         self._feel(y, c, new["index"])
         return c | {"gdd55": (np.maximum(c["tas"] - rules.TM_DTT, 0.0) * MONTH_DAYS).sum(-1)} | self.given(new)
 
