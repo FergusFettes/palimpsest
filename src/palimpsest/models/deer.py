@@ -161,7 +161,7 @@ class Deer(Process):
 
     def begin(self, fields):
         from scipy import ndimage
-        from wights import Herd
+        from wights import RED_DEER, Herd
 
         g = self.grid
         lake = g.land & (self.water >= WADE)
@@ -172,12 +172,8 @@ class Deer(Process):
         self.values = {"release": 0, "take": 0}
         self.food = _pasture()(self.seed, g.cell_m, self.share, self.wet, self.base, g.land & ~lake, width)
         self._seen(fields)
-        body = {}
-        if self.browsing:
-            from wights import RED_DEER
-
-            body = {"species": RED_DEER._replace(breed=1.0, build=0.08, womb_size=0.75, twig_mix=self.twig_mix)}  # the body wights asks for in the loop
-        self.herd = Herd(self.food.land, self.food.standing(0), self.seed, **body)
+        body = RED_DEER._replace(breed=1.0, build=0.08, womb_size=0.75, twig_mix=self.twig_mix)  # wights' working body; its default one crashes twice as often
+        self.herd = Herd(self.food.land, self.food.standing(0), self.seed, species=body)
 
     def _seen(self, fields):
         over = lambda k: np.asarray(fields[k])[self.grid.land].mean(0).astype(float)  # noqa: E731
