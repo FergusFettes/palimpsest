@@ -1,7 +1,7 @@
 <script lang="ts">
   import { app } from "./app.svelte";
   import { ask } from "./server";
-  import { fresh } from "./start";
+  import { fresh, openAsked } from "./start";
   import { dice } from "./util";
   import About from "./About.svelte";
   import Climate from "./Climate.svelte";
@@ -19,6 +19,8 @@
   import Worlds from "./Worlds.svelte";
   import { onMount } from "svelte";
 
+  let shut: string | null = $state(""); // the world whose notice has been read
+  $effect(() => { const id = app.id; if (!app.opened || !app.F) return; const t = setTimeout(() => (shut = id), 12000); return () => clearTimeout(t); });
   let about = $state(false), saving = $state(false), keeping = $state(false);
   $effect(() => { document.body.classList.toggle("split", app.split); });
   $effect(() => { void [app.E, app.solo]; if ([app.view, app.split ? app.other : ""].includes("stops") && app.solo !== null) app.stops(); });
@@ -27,7 +29,8 @@
   onMount(() => {
     if (!app.map) return;
     requestAnimationFrame(app.tick);
-    if (location.hash.length > 1) app.open(location.hash.slice(1));
+    if (location.hash.startsWith("#open=")) openAsked(location.hash.slice(6));
+    else if (location.hash.length > 1) app.open(location.hash.slice(1));
     else fresh({ world: "lakes_fine", size: 100, model: "light", precision: "float32", seed: dice() }, "play");
   });
 
@@ -64,7 +67,7 @@
   }
 </script>
 
-<svelte:window onkeydown={keys} onclick={release} onhashchange={() => { const k = location.hash.slice(1); if (k && k !== app.id) app.open(k); }} />
+<svelte:window onkeydown={keys} onclick={release} onhashchange={() => { const k = location.hash.slice(1); if (k && k !== app.id && !k.startsWith("open=")) app.open(k); }} />
 
 <MapView />
 {#if app.W && app.G && app.E}
@@ -75,10 +78,10 @@
   <Dock {side} />
 {/if}
 <Time about={() => (about = true)} save={() => (saving = true)} />
-{#if app.opened && !app.split && !side}<div id="told" class="p"><b>{app.opened.title}, {app.tell(0)}.</b> Sizes and places inside each {app.opened.coarse / 1000} km square are the model's own.{#if app.opened.void}{" "}Hatched: bog in the history, whose trees are void ({app.opened.void} of {app.opened.of} squares).{/if}</div>{/if}
+{#if app.opened && !app.split && !side && shut !== app.id}<div id="told" class="p"><b>{app.opened.title}, {app.tell(0)}.</b> Sizes and places inside each {app.opened.coarse / 1000} km square are the model's own.{#if app.opened.void}{" "}Hatched: bog in the national run, which wrongly grows only alder there, so do not trust those trees ({app.opened.void} of {app.opened.of} squares).{/if}<button aria-label="Close" title="Close. It stays under What this rests on" onclick={() => (shut = app.id)}>×</button></div>{/if}
 {#if app.message}<div id="say" class="p" role="status">{app.message}</div>{/if}
 {#if app.doing}<div id="doing" class="p" role="status"><i></i>{app.doing}…</div>{/if}
-{#if app.waiting}<div id="wait"><div><b>{app.waiting.title}</b><br><small>{app.waiting.text}</small><i></i></div></div>{/if}
+{#if app.waiting}<div id="wait"><div><b>{app.waiting.title}</b><br><small>{app.waiting.text}</small>{#if !app.waiting.over}<i></i>{/if}</div></div>{/if}
 
 <Worlds />
 <Dialog id="dabout" title="What this world rests on" bind:open={about}><About /></Dialog>

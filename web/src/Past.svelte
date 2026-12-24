@@ -28,19 +28,24 @@
 
   const years = $derived([...new Set(sides.flatMap((s) => got[s.run]?.h.years_bp ?? []))].sort((a, b) => b - a));
   let diff = $state(false); // the second map shows how far the first is from it
+  // where "All of Britain" in a live world comes back to
+  $effect(() => { if (sides.length && years.length) { const to = "#past=" + sides.map((s) => `${s.run}:${s.key}`).join(",") + `@${year}`, t = setTimeout(() => (localStorage["past"] = to), 400); return () => clearTimeout(t); } });
   $effect(() => { if (diff && sides.length > 1 && got[sides[1].run]?.h.layers.some((l) => l.key === sides[0].key) && sides[1].key !== sides[0].key) change(1, sides[1].run, sides[0].key); });
   let pins = $state(false), all = $state(false); // all of the known faults, or their first lines
   const counted = $derived(sides.some((s) => got[s.run]?.pollen));
-  let opening = $state(false), cell = $state(250), busy = $state("");
+  let opening = $state(false), cell = $state(250), said = $state(""), quiet = 0;
   const can = $derived(sides.some((s) => got[s.run]?.h.layers.some((l) => l.key.startsWith("crown_"))));
   /** Start a live world on the 10 km under the pointer, with what stands there in this frame. */
-  async function openBox(run: string, bp: number, e: number, n: number) {
-    if (busy) return;
+  function openBox(run: string, bp: number, e: number, n: number) {
+    opening = false;
     const box = [e, n, e + 10, n + 10].map((v) => v * 1000), ref = toRef((e / 10) | 0, (n / 10) | 0);
-    playing = false; trouble = "";
-    busy = `Opening ${ref}, ${words(bp)}`;
-    try { location.hash = (await ask<{ id: string }>("/new", { world: "place", box, size: cell, name: ref, precision: "float32", deer: -1, seed: 1 + ((Math.random() * 99999) | 0), opened: { history: run, bp } })).id; }
-    catch (x) { trouble = (x as Error).message; busy = ""; }
+    const o = { world: "place", box, size: cell, name: ref, precision: "float32", deer: -1, seed: 1 + ((Math.random() * 99999) | 0), opened: { history: run, bp } };
+    // a click with the command key opens a tab behind this one, which builds the place itself
+    const a = Object.assign(document.createElement("a"), { href: `${location.pathname}#open=${encodeURIComponent(JSON.stringify(o))}`, target: "_blank" }), mac = /Mac/.test(navigator.platform);
+    a.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, view: window, metaKey: mac, ctrlKey: !mac }));
+    said = `${ref}, ${words(bp)}, is opening in the tab behind this one. Its title says when it is ready.`;
+    clearTimeout(quiet);
+    quiet = setTimeout(() => (said = ""), 9000);
   }
   const i = $derived(Math.max(0, years.findIndex((y) => y <= year)));
   const problems = $derived([...new Set(sides.map((s) => got[s.run]).filter(Boolean).map((r) => `${r.h.title}: ${r.h.faults}`))]);
@@ -80,11 +85,11 @@
       try {
         list = (await ask<{ histories: Entry[] }>("/menu")).histories;
         if (!list.length) return void (trouble = "No national run is kept here yet.");
-        const asked = decodeURIComponent(location.hash).slice(6).split(",").map((x) => x.split(":")).filter(([r]) => list.some((l) => l.name === r)).slice(0, 2);
-        for (const [k, [r, key]] of (asked.length ? asked : [[list[0].name, ""]]).entries()) await change(k, r, key);
+        const [what, when] = decodeURIComponent(location.hash).slice(6).split("@"), asked = what.split(",").map((x) => x.split(":")).filter(([r]) => list.some((l) => l.name === r)).slice(0, 2);
+        for (const [k, [r, key]] of (asked.length ? asked : [[(list.find((x) => x.name === "weald-on-wold") ?? list[0]).name, "lead"]]).entries()) await change(k, r, key);
         if (asked.some(([, key]) => key?.startsWith("now_"))) { await ground(); for (const [k, [r, key]] of asked.entries()) await change(k, r, key); }
         else ground().catch(() => {}); // today's layers follow when they are ready
-        year = Math.max(...sides.flatMap((s) => got[s.run].h.years_bp));
+        year = when ? +when : Math.max(...sides.flatMap((s) => got[s.run].h.years_bp));
       } catch (e) { trouble = (e as Error).message; }
     })();
     return () => (stop = true);
@@ -100,7 +105,7 @@
     ["h c r p", "Relief, today's coast, rivers, pollen"], ["x", "Cross-section: draw a line, or click for 60 km west to east. Its ends can be dragged"], ["v d", "Two maps or one; difference between them"], ["o", "Open a place as a live world"], ["f", "Fit the whole map"], ["click", "Keep a place: its own history shows below. Again, or Esc, lets go"], ["?", "This list"]];
   function keys(e: KeyboardEvent) {
     const t = e.target as HTMLInputElement, k = e.key, slide = t.tagName === "INPUT" && t.type === "range";
-    if (t.tagName === "SELECT" || (t.tagName === "INPUT" && !slide && t.type !== "checkbox") || e.metaKey || e.ctrlKey || e.altKey || !years.length || busy) return;
+    if (t.tagName === "SELECT" || (t.tagName === "INPUT" && !slide && t.type !== "checkbox") || e.metaKey || e.ctrlKey || e.altKey || !years.length) return;
     const n = +k, act: Record<string, () => void> = {
       ",": () => step(-1), ".": () => step(1), "<": () => step(-10), ">": () => step(10), "-": () => (speed = SPEEDS[Math.max(0, SPEEDS.indexOf(speed) - 1)]), "=": () => (speed = SPEEDS[Math.min(SPEEDS.length - 1, SPEEDS.indexOf(speed) + 1)]),
       j: () => next(1), k: () => next(-1), b: () => { const s = sides[which]; change(which, list[(list.findIndex((x) => x.name === s.run) + 1) % list.length].name, s.key); },
@@ -138,7 +143,7 @@
   </div>
   {#if help}<div id="keys" class="p"><b>Keys</b><table><tbody>{#each KEYS as [k, what] (k)}<tr><td>{#each k.split(" ") as c (c)}{#if c === "to"} to {:else}<kbd>{c}</kbd>{/if}{/each}</td><td>{what}</td></tr>{/each}</tbody></table></div>{/if}
   {#if cutting && !cut}<p class="p hint">Draw a line on the map, or click for 60 km west to east. Esc to leave.</p>{/if}
-  {#if busy}<div id="wait"><div><b>{busy}</b><br><small>Cutting the ground, then growing sizes and places for 150 years. Half a minute to two minutes.</small><i></i></div></div>{/if}
+  {#if said}<p class="p hint" role="status">{said}</p>{/if}
   {#if years.length}
     <footer>
       <button class="ib" title="Play or pause (space)" aria-label={playing ? "Pause" : "Play"} onclick={toggle}><Icon name={playing ? "pause" : "play"} /></button>
