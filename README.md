@@ -113,4 +113,14 @@ Relies-on: weald:yew-measured
 Replaces: an-older-name
 ```
 
+A paper read or data drawn on goes in the same way, also when nothing came of it:
+
+```
+Source: davies2006
+Read: full | part | abstract | secondhand | data | withdrawn
+Took: what we got, with table, figure or page
+Used-in: fire-instead-of-reset
+Link: DOI or address
+```
+
 The forecast is a commit of its own, before the run. A pushed commit is never edited: a correction is a new commit, empty if no file changes, and the latest block is where the experiment stands.
