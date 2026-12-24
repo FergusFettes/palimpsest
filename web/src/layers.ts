@@ -1,23 +1,38 @@
 // Turning numbers into the pictures on the map.
 import { app } from "./app.svelte";
 import type { Atlas } from "./atlas.js";
+import { herder } from "./herder.svelte";
 import { RAMPS } from "./ramps";
 import type { Layer, World } from "./types";
 import { MONTH, rgb } from "./util";
 
 export { RAMPS };
-export const GROUPS = ["Forest", "Storms", "Fire", "Water", "Climate", "Ground"];
+export const GROUPS = ["Forest", "Deer", "Storms", "Fire", "Water", "Climate", "Ground"];
 export const NONE = 65535;
 
+const lively = new WeakMap<Layer, { of: unknown; solo: number | null; v: Float32Array }>();
 /** One number a cell, NaN where there is none. */
 export function values(l: Layer): Float32Array {
-  const W = app.W!, { c, land } = W;
+  if (!l.live) return still(l);
+  const of = l.live === "basal" ? app.E : app.F, solo = l.live === "basal" ? app.solo : null, had = lively.get(l);
+  if (had && had.of === of && had.solo === solo) return had.v;
+  const v = living(l);
+  lively.set(l, { of, solo, v });
+  return v;
+}
+
+function living(l: Layer): Float32Array {
+  if (l.live === "herd") return herder.density(app.F!);
+  const W = app.W!, { land } = W;
   if (l.live === "basal") {
     const T = W.detail.labels.length, { E, solo } = app;
     return Float32Array.from(E!.total, (v, i) => (!land[i] ? NaN : v * l.step * (solo === null ? 1 : E!.share[i * T + solo] / 255)));
   }
-  if (l.live) return Float32Array.from((app.F as unknown as Record<string, Uint8Array>)[l.live], (v, i) => (land[i] && v !== l.none ? v * l.step : NaN));
-  const month = l.months ? app.month : 0, data = l.data!, memo = (l.memo ??= {});
+  return Float32Array.from((app.F as unknown as Record<string, Uint8Array>)[l.live!], (v, i) => (land[i] && v !== l.none ? v * l.step : NaN));
+}
+
+function still(l: Layer): Float32Array {
+  const c = app.W!.c, month = l.months ? app.month : 0, data = l.data!, memo = (l.memo ??= {});
   if (memo[month]) return memo[month];
   const out = new Float32Array(c), get = (m: number, i: number) => { const v = data[m * c + i]; return v === NONE ? NaN : l.lo + v * l.step; };
   for (let i = 0; i < c; i++)
@@ -28,7 +43,7 @@ export function values(l: Layer): Float32Array {
 
 /** Lowest and highest value of the colours, so that every month is drawn on one scale. */
 export function range(l: Layer): [number, number] {
-  if (l.live === "blown" || l.live === "fallen") { // fitted, so a mild storm shows
+  if (l.live === "blown" || l.live === "fallen" || l.live === "herd") { // fitted, so a mild storm shows
     const most = values(l).reduce((m, v) => (v > m ? v : m), 0);
     return [0, [2, 5, 10, 20, 50, 100, 200].find((v) => v >= most) ?? l.max!];
   }
@@ -60,6 +75,10 @@ const lut = (n: string) =>
     return t;
   })());
 
+/** Bytes to fill and hand to the graphics card, which copies them. */
+const rooms: Record<string, Uint8Array> = {};
+const room = (k: string, n: number) => (rooms[k]?.length === n ? rooms[k] : (rooms[k] = new Uint8Array(n)));
+
 /** Send the current layer to the map. `fading` when time is running and the last year should fade into this one. */
 export function paint(fading = false) {
   if (!app.map) return;
@@ -72,14 +91,14 @@ function one(map: Atlas, l: Layer | null | undefined, fading: boolean) {
   if (!W || !F || !E || !l) return;
   const { nx, ny, c } = W, smooth = !map.show.cells;
   if (l.key === "forest") {
-    const cover = new Uint8Array(4 * c); // cover, height, burned
+    const cover = room("cover", 4 * c); // cover, height, burned
     for (let i = 0; i < c; i++) { cover[4 * i] = W.land[i] ? F.cover[i] : 0; cover[4 * i + 1] = F.height[i]; cover[4 * i + 2] = F.burned ? F.burned[i] : 0; }
     if (map.drew !== E) { map.drew = E; map.next("uTree", 4 * nx, 4 * ny, "c", dots(W, E.share), false); }
     map.next("uCover", nx, ny, "c", cover, smooth);
     if (!fading) map.fade.uCover = map.fade.uTree = 1;
     map.mode = 0;
   } else {
-    const v = values(l), out = new Uint8Array(4 * c), put = (i: number, r: number, g: number, b: number) => { const o = 4 * i; out[o] = r; out[o + 1] = g; out[o + 2] = b; out[o + 3] = 255; };
+    const v = values(l), out = room("flat", 4 * c).fill(0), put = (i: number, r: number, g: number, b: number) => { const o = 4 * i; out[o] = r; out[o + 1] = g; out[o + 2] = b; out[o + 3] = 255; };
     if (l.colours) {
       const C = l.colours.map(rgb);
       for (let i = 0; i < c; i++) if (Number.isFinite(v[i])) { const q = C[v[i]] ?? [160, 160, 160]; put(i, q[0], q[1], q[2]); }
@@ -98,7 +117,7 @@ const DEAL = [0, 9, 3, 12, 6, 15, 1, 10, 4, 13, 7, 2, 11, 5, 14, 8];
 const SHAPE: Record<string, number> = { pine: 1, juniper: 1, hazel: 2, willow: 2, holly: 2, birch: 3, aspen: 3, rowan: 3 };
 /** Sixteen dots a cell, dealt out by each species' share of basal area. */
 function dots({ nx, ny, c, rgb: C, detail }: World, share: Uint8Array) {
-  const T = C.length, out = new Uint8Array(64 * c);
+  const T = C.length, out = room("dots", 64 * c);
   for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++) {
     const i = y * nx + x, turn = (x * 7 + y * 11) % 16, m = [0, 0, 0];
     let t = 0, s = share[i * T], all = 0;

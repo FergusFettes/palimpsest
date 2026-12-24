@@ -1,10 +1,11 @@
 <script lang="ts">
-  import { draw, layer, means, read, type Entry, type Event, type Run } from "./playback";
+  import { untrack } from "svelte";
+  import { DIFF, draw, drawLess, floor, layer, less, means, read, type Entry, type Event, type Run } from "./playback";
   import { RAMPS } from "./ramps";
-  import { sum, toRef, words } from "./util";
+  import { fmt, sum, toRef, words } from "./util";
 
   type View = { x: number; y: number; s: number };
-  let { run, key, list, year, relief, at, hover, view = $bindable(), mark, pick, change }: { run: Run; key: string; list: Entry[]; year: number; relief: boolean; at: { e: number; n: number } | null; hover: (p: { e: number; n: number } | null) => void; view: View; mark: Event | null; pick: (e: Event | null) => void; change: (run: string, key?: string) => void } = $props();
+  let { run, key, list, year, relief, at, hover, view = $bindable(), mark, pick, change, box: want, first = null }: { first?: Run | null; /* take this run's layer of the same name and show how much more it has */ box: ((e: number, n: number, bp: number) => void) | null; run: Run; key: string; list: Entry[]; year: number; relief: boolean; at: { e: number; n: number } | null; hover: (p: { e: number; n: number } | null) => void; view: View; mark: Event | null; pick: (e: Event | null) => void; change: (run: string, key?: string) => void } = $props();
 
   let box: HTMLDivElement, canvas: HTMLCanvasElement, w = $state(0), h = $state(0), data: Awaited<ReturnType<typeof layer>> | null = $state.raw(null), of = $state(""), failed = $state(""), line: (number | null)[][] = $state.raw([]);
   const H = $derived(run.h), a = $derived(H.layers.find((l) => l.key === key)!), km = $derived(H.cell_m / 1000);
@@ -24,6 +25,33 @@
     failed = "";
     layer(r, l).then((d) => { if (id === run.name + "/" + key) { data = d; of = id; } }).catch((e: Error) => (failed = e.message));
   });
+  const same = $derived(first?.h.layers.find((l) => l.key === key && !l.labels) ?? null);
+  let others: Awaited<ReturnType<typeof layer>> | null = $state.raw(null), otherOf = $state("");
+  $effect(() => {
+    if (!first || !same) return;
+    const id = first.name + "/" + key;
+    layer(first, same).then((d) => { others = d; otherOf = id; }).catch((e: Error) => (failed = e.message));
+  });
+  const more = $derived.by(() => {
+    if (!first || !same || !ready || a.labels || otherOf !== first.name + "/" + key) return null;
+    const k = first.h.years_bp.findIndex((y) => y <= year);
+    return less({ run: first, a: same, data: others!, frame: k < 0 ? first.h.years_bp.length - 1 : k }, { run, a, data: data!, frame });
+  });
+  let most = $state(1), mostOf = "";
+  $effect.pre(() => { // the colours reach the largest difference met so far, but for one cell in fifty, so that years can be told apart
+    if (!more) return;
+    const id = `${first!.name}/${run.name}/${key}`, some = more.filter((v) => !Number.isNaN(v)).map(Math.abs).sort(), p = some[(some.length * 0.98) | 0] || a.step, t = 10 ** Math.floor(Math.log10(p));
+    const nice = [1, 2, 5, 10].find((k) => k * t >= p * 0.999)! * t;
+    if (id !== mostOf || nice > untrack(() => most)) { mostOf = id; most = nice; }
+  });
+  const gap = $derived.by(() => { if (!more) return null; let s = 0, n = 0; for (const v of more) if (!Number.isNaN(v)) { s += v; n++; } return n ? s / n : null; });
+  const signed = (v: number) => `${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(v).toFixed(a.digits ?? 0)} ${a.unit}`;
+  const under = $derived.by(() => {
+    if (!more || !at) return "";
+    const x = Math.floor((at.e * 1000 - H.west) / H.cell_m), y = Math.floor((H.north - at.n * 1000) / H.cell_m), i = x < 0 || y < 0 || x >= H.nx || y >= H.ny ? -1 : run.at[y * H.nx + x];
+    return i < 0 || Number.isNaN(more[i]) ? "" : signed(more[i]);
+  });
+
   $effect(() => {
     const id = run.name + "/" + key, keys = mix ? shares.map((l) => l.key) : a.labels ? [] : [key];
     line = [];
@@ -36,7 +64,8 @@
     if (!view.s) view = { x: H.west / 1000 + (H.nx * km) / 2, y: H.north / 1000 - (H.ny * km) / 2, s: Math.min(w / (H.nx * km), h / (H.ny * km)) * 0.96 };
     if (!pic || pic.width !== H.nx || pic.height !== H.ny) { pic = document.createElement("canvas"); pic.width = H.nx; pic.height = H.ny; img = new ImageData(H.nx, H.ny); }
     if (!ready) return;
-    draw(run, a, data!, frame, img!, relief);
+    if (first && !more) return;
+    if (more) drawLess(run, more, frame, most, img!, relief); else draw(run, a, data!, frame, img!, relief);
     pic.getContext("2d")!.putImageData(img!, 0, 0);
     show();
   });
@@ -53,6 +82,9 @@
   }
 
   const place = (e: { clientX: number; clientY: number }) => { const b = box.getBoundingClientRect(); return { e: view.x + (e.clientX - b.left - w / 2) / view.s, n: view.y - (e.clientY - b.top - h / 2) / view.s }; };
+  const crowned = $derived(H.layers.some((l) => l.key.startsWith("crown_")));
+  const corner = $derived(want && at && crowned && !over ? { e: Math.round(at.e - 5), n: Math.round(at.n - 5) } : null); // south-west, whole km
+  let from = { x: 0, y: 0 };
   let held: { x: number; y: number } | null = null;
   function move(e: PointerEvent) {
     if (held) { view = { ...view, x: view.x - (e.clientX - held.x) / view.s, y: view.y + (e.clientY - held.y) / view.s }; held = { x: e.clientX, y: e.clientY }; }
@@ -89,8 +121,8 @@
     </select>
   </header>
   <!-- svelte-ignore a11y_no_static_element_interactions -->
-  <div class="map" bind:this={box} bind:clientWidth={w} bind:clientHeight={h} onwheel={wheel} onpointermove={move} onpointerleave={() => hover(null)} onpointerup={() => (held = null)} onpointercancel={() => (held = null)}
-    onpointerdown={(e) => { held = { x: e.clientX, y: e.clientY }; box.setPointerCapture(e.pointerId); }}>
+  <div class="map" bind:this={box} bind:clientWidth={w} bind:clientHeight={h} onwheel={wheel} onpointermove={move} onpointerleave={() => hover(null)} onpointerup={(e) => { const still = held && Math.hypot(e.clientX - from.x, e.clientY - from.y) < 4; held = null; if (still && corner && want) want(corner.e, corner.n, H.years_bp[frame]); }} onpointercancel={() => (held = null)}
+    onpointerdown={(e) => { from = { x: e.clientX, y: e.clientY }; held = { x: e.clientX, y: e.clientY }; box.setPointerCapture(e.pointerId); }}>
     <canvas bind:this={canvas} class={{ stale: over }}></canvas>
     {#if now.length}
       <svg class="marks" width={w} height={h} role="group" aria-label="What happened here in these years">
@@ -107,14 +139,16 @@
         {#each [...now].sort((a, b) => (b.km2 ?? 0) - (a.km2 ?? 0)).slice(0, 4) as e (e)}<button class={["ev", { on: mark === e }]} onclick={() => pick(e)}>{e.text}</button>{/each}
       </div>
     {/if}
+    {#if corner}{const q = $derived(px(corner.e * 1000, (corner.n + 10) * 1000))}<i class="box" style:left="{q.x}px" style:top="{q.y}px" style:width="{10 * view.s}px" style:height="{10 * view.s}px"></i>{/if}
     {#if at}<i class="cross" style:left="{w / 2 + (at.e - view.x) * view.s}px" style:top="{h / 2 + (view.y - at.n) * view.s}px"></i>{/if}
-    {#if failed}<p class="p note">{failed}</p>{:else if !ready}<p class="p note">Reading {a.label.toLowerCase()}</p>{:else if over}<p class="p note ended">{over}{words(over.includes("ends") ? H.years_bp.at(-1)! : H.years_bp[0])}</p>{/if}
+    {#if failed}<p class="p note">{failed}</p>{:else if !ready}<p class="p note">Reading {a.label.toLowerCase()}</p>{:else if first && !same}<p class="p note">{first.h.title} has no such layer to take away</p>{:else if over}<p class="p note ended">{over}{words(over.includes("ends") ? H.years_bp.at(-1)! : H.years_bp[0])}</p>{/if}
   </div>
   <div class="under">
     <div class="key">
-      <div class="row"><b>{a.label}</b><span>{spot && at ? `${at.e >= 0 && at.n >= 0 && at.e < 700 && at.n < 1300 ? toRef((at.e / 10) | 0, (at.n / 10) | 0) + ", " : ""}${spot.text}` : ""}</span></div>
+      <div class="row"><b>{more ? `${a.label}: left less right` : a.label}</b><span>{more ? under : spot && at ? `${at.e >= 0 && at.n >= 0 && at.e < 700 && at.n < 1300 ? toRef((at.e / 10) | 0, (at.n / 10) | 0) + ", " : ""}${spot.text}` : ""}</span></div>
       {#if a.labels}<div class="kinds">{#each a.labels as l, k (l)}<span><i style:background={a.colours![k]}></i>{l}</span>{/each}</div>
-      {:else}<div class="bar" style:background="linear-gradient(90deg,{RAMPS[a.ramp]})"></div><div class="row"><small>0</small><small>{a.max} {a.unit} or more</small></div>{/if}
+      {:else if more}<div class="bar" style:background={DIFF}></div><div class="row"><small>Right has {fmt(most)} more</small><small>{gap === null ? "" : `On average ${signed(gap)}`}</small><small>Left has {fmt(most)} {a.unit} more</small></div><small>Grey: only one of them has land there.</small>
+      {:else}<div class="bar" style:background="linear-gradient(90deg,{RAMPS[a.ramp]})"></div><div class="row"><small>{ready ? fmt(floor(a, data!), floor(a, data!) % 1 ? 1 : 0) : ""}</small><small>{a.max} {a.unit} or more</small></div>{/if}
       {#if a.text}<small>{a.text}</small>{/if}
       <small>{H.credit}</small>
     </div>

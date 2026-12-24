@@ -112,7 +112,7 @@ rules:
     read: source
     how: exact but for the mean over a cell, taken at four points; what lies beyond the rim is left out, under 1 part in 500 at 3 km
   a box opened from a history:
-    code: [models.zoom.share_out, models.zoom.back_to]
+    code: [models.zoom.share_out, models.zoom.back_to, models.zoom.begin]
     equation: 'crowns of a coarse cell go to ground by area x growth there; after 150 years of growth each species is scaled to what is filed'
     status: prior
     cite: []
@@ -144,9 +144,10 @@ tables:
   models.drift.USUAL: {what: seeds per m2 a year of every species, status: prior, cite: [], read: none}
   models.zoom.INTERVAL: {what: 'years between wipings that the first ages come from; weald''s own reset', status: adapted, cite: [weald], read: source}
   models.zoom.SETTLE: {what: 'years an opened box grows by itself before it is scaled', status: prior, cite: [], read: none}
+  models.zoom.LEAST: {what: 'share of full growth under which a species is given no ground', status: prior, cite: [], read: none}
   models.zoom.MOST: {what: 'most a species'' stems are scaled up at once', status: prior, cite: [], read: none}
   models.zoom.RIM: {what: coarse cells around a box that send seed, status: prior, cite: [], read: none}
 constants: {default_read: {}}
 implied: {}
 plumbing: [models.fire.Fire.__init__, models.fire.Fire.start, models.fire.Fire._clear, models.fire.Fire.begin, models.fire.Fire.light, models.fire.Fire.publish, models.fire.Fire.turn, models.fire.Fire.state,
-           models.fire.Fire.load, models.fire.Fire.notes, models.fire.Fire.look, models.fire.Fire.pixels, models.fire.Fire.film, models.zoom.crowns, models.zoom.seed_around]
+           models.fire.Fire.load, models.fire.Fire.notes, models.fire.Fire.look, models.fire.Fire.pixels, models.fire.Fire.film, models.zoom.crowns, models.zoom.seed_around, models.zoom.void]

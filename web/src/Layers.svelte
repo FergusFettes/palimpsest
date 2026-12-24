@@ -8,6 +8,7 @@
 </script>
 
 <section id="layers" class="p" aria-label="Map layers">
+  <button class="tab shut" title="Fold these panels away (h: both sides)" aria-label="Fold away" onclick={() => (app.right = false)}>›</button>
   <div id="groups">
     {#each GROUPS as g (g)}
       {const layers = $derived(app.G!.layers.filter((l) => l.group === g))}

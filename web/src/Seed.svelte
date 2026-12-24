@@ -17,6 +17,7 @@
 <section id="seed" class="p" aria-label="Seed from outside the map">
   <header><h3>Seed from outside</h3><small>Free, and not part of the game</small><button class="tab" title="Close (Esc)" onclick={() => app.setTool("look")}>Close</button></header>
   <div class="body">
+    {#if app.drift?.around}<p class="around">Now it comes from the trees in the history's squares around this box. Changing anything here replaces that; “Back to the usual seed” brings it back.</p>{/if}
     <div class="ph"><b>Where from</b></div>
     <div id="rose" role="group" aria-label="Where the seed comes from">{#each ROSE as [e, name] (name)}<button data-e={e ?? ""} aria-pressed={e ? s.edges.includes(e) : !edges} onclick={() => s.from(e)}>{name}</button>{/each}</div>
     <div class="ph"><b id="sdhow">{edges ? "How dense the wood beyond is" : "How much falls, a year"}</b></div>

@@ -3,13 +3,17 @@ is kept compressed, exactly as it is sent. The same page plays both."""
 
 from __future__ import annotations
 
+import base64
 import json
 import re
 import shutil
+import tempfile
 import threading
 import time
 import zlib
 from pathlib import Path
+
+import numpy as np
 
 from .build import build, load, settle, title
 from .commands import RULES, WORK_MAX, Blow, Command, Drift, Experiment, Light, Paint
@@ -25,9 +29,42 @@ def pack(head: dict, arrays: list) -> bytes:
     return zlib.compress(len(h).to_bytes(4, "little") + h + b"".join(a.tobytes() for a in arrays), 1)
 
 
+def _ends(packet: bytes) -> int:
+    """The year a packet ends with, from its head alone."""
+    z = zlib.decompressobj()
+    n = int.from_bytes(z.decompress(packet, 4), "little")
+    head = b""
+    while len(head) < n:
+        head += z.decompress(z.unconsumed_tail, n - len(head))
+    return json.loads(head)["times"][-1] // YEAR
+
+
 def _named(name: str):
     if not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,60}", name):
         raise ValueError("a name is small letters, digits and dashes")
+
+
+class Reel:
+    """Packets one after another in a file that goes when its world does, so a long run does not fill the memory."""
+
+    def __init__(self, packets=()):
+        self.file, self.spans, self.ends = tempfile.TemporaryFile(prefix="palimpsest-"), [], []
+        for p in packets:
+            self.append(p)
+
+    def __len__(self):
+        return len(self.spans)
+
+    def __getitem__(self, i: int) -> bytes:
+        at, n = self.spans[i]
+        self.file.seek(at)
+        return self.file.read(n)
+
+    def append(self, p: bytes):
+        at = self.file.seek(0, 2)
+        self.file.write(p)
+        self.spans.append((at, len(p)))
+        self.ends.append(_ends(p))
 
 
 class Live:
@@ -45,14 +82,14 @@ class Live:
         if self.deer:
             self.deer.filming = True
         self.lock = threading.Lock()
-        self.packets, self.used = list(packets), time.monotonic()
+        self.packets, self.used = Reel(packets), time.monotonic()
         self._still("start")
 
     @classmethod
     def resume(cls, path: Path) -> Live:
         """Carry on from a saved run. The saved one stays as it is."""
         w, old = load(path), Recorded(path)
-        return cls({k: v for k, v in w.settings.items() if k != "versions"}, w, [old.packet(i) for i in range(len(old.spans) - 1)])
+        return cls({k: v for k, v in w.settings.items() if k != "versions"}, w, (old.packet(i) for i in range(len(old.spans) - 1)))
 
     def head(self) -> tuple[dict, list]:
         w, g = self.world, self.world.grid
@@ -88,12 +125,14 @@ class Live:
             g = next(p for p in self.world.parts if hasattr(p, "layers"))
             made = g.layers()
             head, arrays = g.scenery()
+            if self.trees.opened:
+                head = head | {"opened": self.trees.opened, "void": [[int(x), int(y)] for y, x in np.argwhere(self.trees.void)]}
         return pack(dict(layers=[m for m, _ in made], year=self.world.t // YEAR, **head), [a for _, a in made] + arrays)
 
     def _packet(self, frames: list, ms: float, why: str = ""):
         w, d = self.world, self.trees.detail()
         layers = list(frames[0][1])
-        head = dict(times=[t for t, _ in frames], layers=layers, why=why, mean=d["mean"], stats=d["stats"], ms=round(ms),
+        head = dict(times=[t for t, _ in frames], layers=layers, why=why, fate=d["fate"], mean=d["mean"], stats=d["stats"], ms=round(ms),
                     actors=[dict(name=a.name, place=a.place, work=round(a.balance(w.t)), policy=a.policy, free=a.free) for a in w.accounts.values()])
         if felt := next((p.felt for p in self.marks if hasattr(p, "felt")), None):
             years = [felt.get(t // YEAR - 1) for t, _ in frames] if ms else []
@@ -101,6 +140,9 @@ class Live:
                 head["felt"] = {k: [round(float(v[k]), 2) for v in years] for k in years[0]}
         herd = []
         if self.deer:
+            told = [self.deer.years.pop(t // YEAR - 1, {}) for t, _ in frames] if ms else []
+            if any(y.get("deer") or y.get("died") for y in told):
+                head["felt"] = head.get("felt", {}) | {k: [None if (v := y.get(k)) is None else round(float(v), 1) for y in told] for k in ("deer", "born", "died", "fat")}
             seen, ends = self.deer.film() or [(w.t, self.deer.places())], [-1, *(t for t, _ in frames)]
             shots = [[p for t, p in seen if a < t <= b] for a, b in zip(ends, ends[1:], strict=False)]
             herd = [p for s in shots for p in s]
@@ -116,6 +158,10 @@ class Live:
         for p in (self.trees, *self.marks):
             now |= p.pixels()
         self._packet([(self.world.t, now)], 0, why)
+
+    def ends(self) -> list[int]:
+        """The year each packet ends with."""
+        return self.packets.ends
 
     def packet(self, i: int) -> bytes | None:
         """Packet i, running the world on if it does not exist yet."""
@@ -167,6 +213,10 @@ class Live:
             elif what == "undo":
                 r = w.undo()
                 r = {"ok": True, "undo": r["left"], "painted": len(self.start())}
+            elif what == "inside":
+                return self.trees.inside(q.get("cells")) | {"year": w.t // YEAR}
+            elif what == "stops":
+                return {"cells": base64.b64encode(self.trees.stops(str(q["species"])).tobytes()).decode(), "year": w.t // YEAR}
             elif what == "growth":
                 return self.trees.growth()
             else:
@@ -237,6 +287,9 @@ class Recorded:
         with open(self.path, "rb") as f:
             f.seek(self.spans[i][0])
             return f.read(self.spans[i][1])
+
+    def ends(self) -> list[int]:
+        return [_ends(self._read(i)) for i in range(1, len(self.spans))]
 
     def head_bytes(self) -> bytes:
         return self._read(0)

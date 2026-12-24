@@ -22,7 +22,7 @@ WATER = ("bucket", "engine")  # weald's monthly bucket on the average year, or w
 CELLS = (100, 250, 1000)  # metres, for a place anyone picks
 MOST_CELLS, LEAST_SIDE = 40_000, 10
 SIZES["place"] = {c: f"{c} m cells" for c in CELLS}
-DEFAULTS = {"world": "island", "size": 64, "square": "", "box": [], "name": "", "start": [], "model": "light", "precision": "float64", "seed": 1, "scientific": False, "exchange_years": 5, "begins": 0, "past": None, "climate": {}, "drift": {}, "water": "", "weather": "", "streams": "", "ground": "", "rain": "", "deer": None, "disturbance": "reset", "starts": 1.0, "storm_adapt": 0.0}
+DEFAULTS = {"world": "island", "size": 64, "square": "", "box": [], "name": "", "start": [], "model": "light", "precision": "float64", "seed": 1, "scientific": False, "exchange_years": 5, "begins": 0, "past": None, "opened": {}, "climate": {}, "drift": {}, "water": "", "weather": "", "streams": "", "ground": "", "rain": "", "deer": None, "disturbance": "reset", "starts": 1.0, "storm_adapt": 0.0}
 DISTURBANCE = ("reset", "none", "fire", "storm", "storm+fire")
 OLD = {"water": "bucket", "weather": "average", "streams": "river", "ground": "dry", "rain": "terraclimate", "deer": -1}  # what a run saved without a word on them was made with
 
@@ -73,7 +73,7 @@ def settle(given: dict) -> dict:
     elif s["square"]:
         raise ValueError("only britain has grid squares")
     s["water"] = s["water"] or ("bucket" if s["world"] == "island" else "engine")
-    s["weather"] = s["weather"] or ("recorded" if s["water"] == "engine" else "average")
+    s["weather"] = s["weather"] or ("average" if s["opened"] else "recorded" if s["water"] == "engine" else "average")
     s["ground"] = s["ground"] or ("wet" if s["water"] == "engine" else "dry")
     if s["ground"] not in ("wet", "dry") or (s["ground"] == "wet" and s["water"] != "engine"):
         raise ValueError("ground must be wet or dry, and only wold's engine knows wet ground")
@@ -93,6 +93,8 @@ def settle(given: dict) -> dict:
             raise ValueError("past is a date from 0 to 12000 years before 1950, or nothing for today's average weather")
         if s["world"] == "island" or s["weather"] != "average" or s["begins"]:
             raise ValueError("a world of the past needs real ground, the average weather and no recorded years")
+    if s["opened"]:
+        s = _opened(s, given)
     s["name"] = " ".join(str(s["name"]).split())[:60]
     if (s["world"] == "place") != bool(s["box"]):
         raise ValueError("a place needs a box, and only a place has one")
@@ -120,6 +122,20 @@ def settle(given: dict) -> dict:
     return s
 
 
+def _opened(s: dict, given: dict) -> dict:
+    """A box of a filed history, at one of its dates: that date's weather, and the trees and rules an opening is tried with."""
+    o = s["opened"]
+    if not isinstance(o, dict) or set(o) != {"history", "bp"} or not isinstance(o["history"], str) or isinstance(o["bp"], bool) or not isinstance(o["bp"], int):
+        raise ValueError("an opened world needs the name of a history and a year before 1950")
+    if s["world"] != "place" or s["water"] != "engine" or s["model"] != "light" or s["ground"] != "wet":
+        raise ValueError("a history is opened as a place, with wold's water and 20 diameter classes")
+    if s["disturbance"] != "reset":
+        raise ValueError("a history is opened under the random clearing it was made with, not storms or fire of its own")
+    if given.get("past", o["bp"]) not in (None, o["bp"]) or given.get("weather", "average") not in ("", "average") or s["begins"]:
+        raise ValueError("an opened world has the average weather of its own date")
+    return s | {"past": o["bp"], "weather": "average", "rain": "terraclimate"}
+
+
 def _box(box, cell) -> list[int]:
     if not isinstance(box, (list, tuple)) or len(box) != 4 or any(isinstance(v, bool) or not isinstance(v, (int, float)) or v % cell for v in box):
         raise ValueError(f"a box is west, south, east, north in metres on the British grid, in steps of {cell}")
@@ -139,7 +155,8 @@ def title(s: dict) -> str:
     return f'{s["name"] or "Somewhere in Britain"}, {w:g} × {h:g} km, {s["size"]} m cells'
 
 
-def build(given: dict | None = None) -> World:
+def build(given: dict | None = None, fresh: bool = True) -> World:
+    """fresh: grow what a new world begins with. False for one about to be put into a saved state."""
     from .models.cuts import ground as cut_ground
     from .models.ground import FINE_BOXES, STORE, Island, WoldGround, land_in
     from .models.fire import Fire
@@ -176,7 +193,7 @@ def build(given: dict | None = None) -> World:
 
         water = Water(ground.root, ground.box, ground.grid.land, ground.publish()["site_fraction"], ground.classes, s["seed"], s["weather"], s["streams"], s["ground"] == "wet", s["rain"], s["begins"])
         s["streams"] = water.streams
-    trees = Trees(ground.classes, s["model"], int(s["exchange_years"]), s["precision"], s["drift"], native, water.writes if water else (), wet=s["ground"] == "wet", disturbance=s["disturbance"], storm_adapt=s["storm_adapt"])
+    trees = Trees(ground.classes, s["model"], int(s["exchange_years"]), s["precision"], {} if s["opened"] else s["drift"], native, water.writes if water else (), wet=s["ground"] == "wet", disturbance=s["disturbance"], storm_adapt=s["storm_adapt"])
     parts = [ground, trees, *([water] if water else [])]
     recorded = s["weather"] == "recorded"
     if trees.burns:
@@ -195,6 +212,10 @@ def build(given: dict | None = None) -> World:
         f = ground.publish()
         parts.append(Deer(f["site_fraction"], np.array([c.wetness for c in ground.classes]), f["base_status"], np.array([c.treeless for c in ground.classes]), recorded))
     w = World(ground.grid, parts, s["seed"], s["scientific"], s | {"versions": VERSIONS | ({"ground_store": ground.store} if s["world"] != "island" else {})})
+    if s["opened"]:
+        from .models.zoom import begin
+
+        begin(w, trees, s, build if fresh else None)
     for p in s["start"]:
         w.paint(Paint.from_dict(p), record=False)
     if s["deer"] > 0:
@@ -203,7 +224,7 @@ def build(given: dict | None = None) -> World:
 
 
 def load(path) -> World:
-    return build(OLD | read_run(path)[0]["settings"]).restore(path)
+    return build(OLD | read_run(path)[0]["settings"], fresh=False).restore(path)
 
 
 def replay(path) -> tuple[World, bool]:

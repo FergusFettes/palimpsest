@@ -5,6 +5,7 @@ import threading
 import zlib
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 from palimpsest.build import replay
@@ -150,3 +151,40 @@ def test_a_failure_inside_the_model_is_told_to_the_page(ask, monkeypatch):
     monkeypatch.setattr(Live, "act", broken)
     code, text, _ = ask(f"/w/{a}/command", {})
     assert code == 500 and "RuntimeError" in text
+
+
+def test_packets_wait_in_a_file():
+    """Expect every packet back as it went in, in any order, and the file gone from the folder listing."""
+    from palimpsest.session import Reel, pack
+
+    p = [pack({"times": [12 * (y - 1), 12 * y], "long": "x" * y}, [np.arange(9)]) for y in (5, 5000, 7)]
+    r = Reel(p[:2])
+    r.append(p[2])
+    assert [r[i] for i in (2, 0, 1)] == [p[2], p[0], p[1]] and list(r) == p and r.ends == [5, 5000, 7]
+
+
+def test_a_history_is_read_once_until_its_file_changes(tmp_path):
+    """Expect the same means the second time without another reading, and new ones after the file is written again."""
+    import os
+
+    from palimpsest.history import FOLDER, Writer
+    from palimpsest.server import Hub
+
+    path = tmp_path / FOLDER / "a.npz"
+
+    def write(v):
+        land = np.ones((2, 3, 4), bool)
+        with Writer(path, years_bp=[200, 100], land=land, west=0, north=3000, cell_m=1000, title="A", credit="", faults="") as w:
+            w.layer(np.full(land.shape, v, "u1"), key="crown_oak", label="Oak", lo=0, step=1, unit="m2", max=10, ramp="green")
+
+    write(3)
+    hub = Hub(tmp_path)
+    hub.great_britain = lambda h: None
+    ask = lambda: json.loads(hub.handle("/history-means", {"name": "a", "keys": ["crown_oak"]})[0])["means"]["crown_oak"]  # noqa: E731
+    assert ask() == [3, 3]
+    run = hub.kept["a"]["run"]
+    run.means = None
+    assert ask() == [3, 3] and hub.kept["a"]["run"] is run
+    write(5)
+    os.utime(path, ns=(1, 1))
+    assert ask() == [5, 5]

@@ -10,6 +10,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib import resources
 from pathlib import Path
 
+from . import history
 from .history import FOLDER, History, histories
 from .session import Live, Recorded, runs, start_settings, starts
 
@@ -19,8 +20,9 @@ TYPES = {"bin": "application/octet-stream", "json": "application/json", "html": 
 
 class Hub:
     def __init__(self, root: Path):
-        self.root, self.open, self.lock, self.britain = root, {}, threading.Lock(), None
+        self.root, self.open, self.lock, self.britain, self.kept = root, {}, threading.Lock(), None, {}
         root.mkdir(parents=True, exist_ok=True)
+        history.ROOT = root
 
     def add(self, s) -> str:
         with self.lock:
@@ -29,6 +31,22 @@ class Hub:
             key = secrets.token_hex(4)
             self.open[key] = s
             return key
+
+    def history(self, name) -> dict:
+        """A finished run and what was worked out from it, kept until its file changes."""
+        path = self.root / FOLDER / f"{name}.npz"
+        when = path.stat().st_mtime_ns
+        if self.kept.get(name, {}).get("when") != when:
+            self.kept[name] = {"when": when, "run": History(path), "means": {}}
+        return self.kept[name]
+
+    def means(self, name, keys: list[str]) -> dict:
+        k = self.history(name)
+        if "where" not in k:
+            k["where"] = self.great_britain(k["run"])
+        if new := [x for x in keys if x not in k["means"]]:
+            k["means"] |= k["run"].means(new, k["where"])
+        return {"over": "the land" if k["where"] is None else "Great Britain", "means": {x: k["means"][x] for x in keys}}
 
     def great_britain(self, h: History):
         """The cells of a run that are Great Britain today, so runs of unlike extent have like means. None where there are none."""
@@ -65,12 +83,11 @@ class Hub:
 
             if q.get("name") not in [x["name"] for x in histories(self.root)]:
                 raise ValueError("no such history")
-            h = History(self.root / FOLDER / f"{q['name']}.npz")
+            h = self.history(q["name"])["run"]
             if path == "/history":
                 return pack(h.about(), [h.cell, h.layer("land"), *([] if h.elevation is None else [h.elevation])]), "bin"
             if path == "/history-means":
-                where = self.great_britain(h)
-                return js({"over": "the land" if where is None else "Great Britain", "means": h.means([str(k) for k in q["keys"]], where)})
+                return js(self.means(q["name"], [str(k) for k in q["keys"]]))
             return pack({}, [h.layer(str(q["key"]))]), "bin"
         if path == "/find":
             from .models.places import find
@@ -99,6 +116,8 @@ class Hub:
 
             with s.lock:
                 return pack(*_with_place(s)), "bin"
+        if what == "years":
+            return js({"ends": s.ends()})
         if what == "ground":
             b = s.ground()
             return (b, "bin") if b is not None else js({"none": True})

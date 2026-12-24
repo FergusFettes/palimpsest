@@ -41,7 +41,7 @@
   });
 
   $effect(() => { // everything `marks` draws, apart from the camera
-    void [app.tool, app.radius, app.pick, app.E, app.drift, app.dragging, app.climate, painter.stroke, painter.mask, painter.mode, painter.shape, seeder.edges, seeder.amount, lighter.wind, lighter.source];
+    void [app.tool, app.radius, app.pick, app.E, app.drift, app.dragging, app.climate, app.void, painter.stroke, painter.mask, painter.mode, painter.shape, seeder.edges, seeder.amount, lighter.wind, lighter.source];
     if (app.tool !== "look" || app.radius) void app.hover;
     app.map?.draw();
   });
@@ -57,6 +57,15 @@
     if (!W || !E) return;
     const s = map.cam.s;
     if (tool === "paint") painter.dim(x);
+    if (app.void.size) {
+      const k = W.cell_m * s, r = x.canvas.width / map.el.clientWidth;
+      x.beginPath();
+      for (const i of app.void) { const [a, b] = map.toPx((i % W.nx) * W.cell_m, ((i / W.nx) | 0) * W.cell_m); x.rect(a, b, k + 0.5, k + 0.5); }
+      x.save(); x.clip(); x.fillStyle = "#f7f6f060"; x.fillRect(0, 0, x.canvas.width / r, x.canvas.height / r);
+      x.strokeStyle = "#b0134f"; x.lineWidth = 1; x.beginPath();
+      for (let a = -x.canvas.height / r; a < x.canvas.width / r; a += 9) { x.moveTo(a, x.canvas.height / r); x.lineTo(a + x.canvas.height / r, 0); }
+      x.stroke(); x.restore();
+    }
     if (app.show.deer) herder.marks(x, app.part);
     if (pick?.r) ring(x, ...map.toPx(pick.mx, pick.my), pick.r * s, "#b0134f");
     else if (pick) {
