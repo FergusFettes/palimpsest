@@ -188,3 +188,22 @@ def test_a_history_is_read_once_until_its_file_changes(tmp_path):
     write(5)
     os.utime(path, ns=(1, 1))
     assert ask() == [5, 5]
+
+
+def test_pollen_is_served_only_beside_a_run_that_has_it(tmp_path):
+    """Expect the pins file as written, null for a run without one, and a refusal for a name that is no run."""
+    import json
+
+    from palimpsest.history import FOLDER, Writer
+    from palimpsest.server import Hub
+
+    for name in ("a", "b"):
+        land = np.ones((1, 2, 2), bool)
+        with Writer(tmp_path / FOLDER / f"{name}.npz", years_bp=[100], land=land, west=0, north=2000, cell_m=1000, title=name, credit="", faults="") as w:
+            w.layer(np.ones(land.shape, "u1"), key="crown_oak", label="Oak", lo=0, step=1, unit="m2", max=10, ramp="green")
+    (tmp_path / FOLDER / "a.pollen.json").write_text('{"sites": []}')
+    hub = Hub(tmp_path)
+    assert json.loads(hub.handle("/history-pollen", {"name": "a"})[0]) == {"sites": []}
+    assert json.loads(hub.handle("/history-pollen", {"name": "b"})[0]) is None
+    with pytest.raises(ValueError):
+        hub.handle("/history-pollen", {"name": "../a"})

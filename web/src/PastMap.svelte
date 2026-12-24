@@ -5,7 +5,7 @@
   import { fmt, sum, toRef, words } from "./util";
 
   type View = { x: number; y: number; s: number };
-  let { run, key, list, year, relief, at, hover, view = $bindable(), mark, pick, change, box: want, first = null }: { first?: Run | null; /* take this run's layer of the same name and show how much more it has */ box: ((e: number, n: number, bp: number) => void) | null; run: Run; key: string; list: Entry[]; year: number; relief: boolean; at: { e: number; n: number } | null; hover: (p: { e: number; n: number } | null) => void; view: View; mark: Event | null; pick: (e: Event | null) => void; change: (run: string, key?: string) => void } = $props();
+  let { run, key, list, year, relief, at, hover, view = $bindable(), mark, pick, change, box: want, first = null, pins = false }: { pins?: boolean; first?: Run | null; /* take this run's layer of the same name and show how much more it has */ box: ((e: number, n: number, bp: number) => void) | null; run: Run; key: string; list: Entry[]; year: number; relief: boolean; at: { e: number; n: number } | null; hover: (p: { e: number; n: number } | null) => void; view: View; mark: Event | null; pick: (e: Event | null) => void; change: (run: string, key?: string) => void } = $props();
 
   let box: HTMLDivElement, canvas: HTMLCanvasElement, w = $state(0), h = $state(0), data: Awaited<ReturnType<typeof layer>> | null = $state.raw(null), of = $state(""), failed = $state(""), line: (number | null)[][] = $state.raw([]);
   const H = $derived(run.h), a = $derived(H.layers.find((l) => l.key === key)!), km = $derived(H.cell_m / 1000);
@@ -51,6 +51,16 @@
     const x = Math.floor((at.e * 1000 - H.west) / H.cell_m), y = Math.floor((H.north - at.n * 1000) / H.cell_m), i = x < 0 || y < 0 || x >= H.nx || y >= H.ny ? -1 : run.at[y * H.nx + x];
     return i < 0 || Number.isNaN(more[i]) ? "" : signed(more[i]);
   });
+
+  // pollen: a pair of bars a site, counted beside modelled; none where a run says nothing
+  const grains = $derived.by(() => {
+    const P = run.pollen;
+    if (!pins || !P || over) return [];
+    return P.sites.flatMap((s) => { const t = s.times.find((t) => year <= t.bp && year > t.bp - P.step); return t ? [{ ...s, ...t, id: s.site + s.east }] : []; });
+  });
+  let site = $state("");
+  const told = $derived(grains.find((g) => g.id === site) ?? null);
+  const stack = (v: number[]) => { let y = 0; return v.map((s, k) => { y += s; return { k, h: 30 * s, y: 30 * (1 - y) }; }).filter((b) => b.h > 0.2); };
 
   $effect(() => {
     const id = run.name + "/" + key, keys = mix ? shares.map((l) => l.key) : a.labels ? [] : [key];
@@ -124,7 +134,7 @@
   <div class="map" bind:this={box} bind:clientWidth={w} bind:clientHeight={h} onwheel={wheel} onpointermove={move} onpointerleave={() => hover(null)} onpointerup={(e) => { const still = held && Math.hypot(e.clientX - from.x, e.clientY - from.y) < 4; held = null; if (still && corner && want) want(corner.e, corner.n, H.years_bp[frame]); }} onpointercancel={() => (held = null)}
     onpointerdown={(e) => { from = { x: e.clientX, y: e.clientY }; held = { x: e.clientX, y: e.clientY }; box.setPointerCapture(e.pointerId); }}>
     <canvas bind:this={canvas} class={{ stale: over }}></canvas>
-    {#if now.length}
+    {#if now.length && !pins}
       <svg class="marks" width={w} height={h} role="group" aria-label="What happened here in these years">
         {#each now as e (e)}{const p = $derived(px(e.east, e.north))}
           {#if e.path}<polyline points={e.path.map(([a, b]) => { const q = px(a, b); return `${q.x},${q.y}`; }).join(" ")} />{/if}
@@ -132,6 +142,29 @@
           <circle class={{ on: mark === e }} cx={p.x} cy={p.y} r={Math.min(16, 5 + Math.sqrt(e.km2 ?? 0) / 5)} role="button" tabindex="-1" aria-label={e.text} onpointerdown={(v) => v.stopPropagation()} onclick={() => pick(e)}><title>{e.text}</title></circle>
         {/each}
       </svg>
+    {/if}
+    {#if grains.length}
+      <svg class="marks pins" width={w} height={h} role="group" aria-label="Pollen counted beside pollen modelled">
+        {#each grains as g (g.id)}{const p = $derived(px(g.east, g.north))}
+          <!-- svelte-ignore a11y_click_events_have_key_events -->
+          <g class={{ on: g.id === site }} transform="translate({p.x - 8},{p.y - 34})" role="button" tabindex="-1" aria-label="{g.site}: off by {Math.round(100 * g.miss)}%" onpointerdown={(v) => v.stopPropagation()} onclick={() => (site = site === g.id ? "" : g.id)}>
+            <title>{g.site}</title><rect class="back" x="-1.5" y="-1.5" width="19" height="33" /><path d="M5 31.5L8 36L11 31.5z" />
+            {#each [g.seen, g.made] as v, i (i)}{#each stack(v) as b (b.k)}<rect x={i * 8.5} y={b.y} width="7.5" height={b.h} fill={colour(run.pollen!.trees[b.k])} />{/each}{/each}
+          </g>
+        {/each}
+      </svg>
+    {/if}
+    {#if pins && run.pollen && !over}
+      <div class="p grains" onpointerdown={(e) => e.stopPropagation()}>
+        {#if told}
+          <b>{told.site}</b><small>Of the tree pollen, {words(told.bp)} to {words(told.bp - run.pollen.step)}</small>
+          <table><thead><tr><th></th><th>Counted</th><th>Run</th></tr></thead><tbody>{#each run.pollen.trees.map((t, k) => ({ t, a: told.seen[k], b: told.made[k] })).filter((r) => r.a >= 0.01 || r.b >= 0.01).sort((x, y) => y.a - x.a) as r (r.t)}<tr><td><i style:background={colour(r.t)}></i>{r.t}</td><td class="n">{Math.round(100 * r.a)}%</td><td class="n">{Math.round(100 * r.b)}%</td></tr>{/each}</tbody></table>
+          <small>{Math.round(100 * told.miss)}% of the mix differs</small>
+        {:else}
+          <b>{grains.length ? `Pollen at ${grains.length} sites` : "No counts in these years"}</b><small>{grains.length ? "Left bar counted, right bar what this run would shed. Click one for numbers." : "They run from about 11,500 to today, thinly at the ends."}</small>
+        {/if}
+        <small>{run.pollen.credit}. England only: the rest is kept back for tests.</small>
+      </div>
     {/if}
     {#if H.events.length}
       <div class="p happened" onpointerdown={(e) => e.stopPropagation()}>

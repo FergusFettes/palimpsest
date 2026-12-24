@@ -7,8 +7,10 @@ export type About = { key: string; label: string; type: "u1" | "u2" | "i2"; grou
 export type Head = { nx: number; ny: number; west: number; north: number; cell_m: number; title: string; credit: string; faults: string; layers: About[]; years_bp: number[]; cells: number; elevation: boolean; events: Event[] };
 export type Event = { bp: number; east: number; north: number; kind: string; text: string; path?: [number, number][]; km2?: number };
 export type Entry = { name: string; title: string; frames: number };
+/** Pollen counted at a site against what a run would shed there: shares of trees, by the older end of each span of years. */
+export type Pollen = { trees: string[]; step: number; credit: string; sites: { site: string; east: number; north: number; times: { bp: number; seen: number[]; made: number[]; miss: number }[] }[] };
 type Raw = Uint8Array | Uint16Array | Int16Array;
-export type Run = { name: string; h: Head; cell: Int32Array; land: Uint8Array; at: Int32Array; shade: Float32Array; data: Map<string, Promise<Raw>>; means: Record<string, (number | null)[]>; over: string };
+export type Run = { name: string; h: Head; cell: Int32Array; land: Uint8Array; at: Int32Array; shade: Float32Array; data: Map<string, Promise<Raw>>; means: Record<string, (number | null)[]>; over: string; pollen: Pollen | null };
 
 const KEPT = 6; // layers of one run held at once; one is up to 55 MB
 const runs = new Map<string, Promise<Run>>();
@@ -18,7 +20,7 @@ const ground = () => (relief ??= bin<{ nx: number; ny: number; x0: number; y1: n
 
 export function open(name: string): Promise<Run> {
   if (!runs.has(name)) runs.set(name, (async () => {
-    const [r, g] = await Promise.all([bin<Head>("/history", { name }), ground()]), h = r!.h, n = h.cells;
+    const [r, g, pollen] = await Promise.all([bin<Head>("/history", { name }), ground(), ask<Pollen | null>("/history-pollen", { name }).catch(() => null)]), h = r!.h, n = h.cells;
     for (const a of h.layers) { a.ramp = LAYERS[a.key] ?? a.ramp; a.colours = a.labels?.map((l, i) => KINDS[l] ?? a.colours![i]); }
     const bytes = r!.take(4 * n), cell = new Int32Array(bytes.slice().buffer), land = r!.take(n * h.years_bp.length), own = h.elevation ? new Int16Array(r!.take16(n).buffer) : null;
     const at = new Int32Array(h.nx * h.ny).fill(-1), shade = new Float32Array(n);
@@ -32,7 +34,7 @@ export function open(name: string): Promise<Run> {
       const x = v % h.nx, y = (v / h.nx) | 0, m = z(x, y), or = (k: number) => (Number.isNaN(k) ? m : k), d = or(z(x + 1, y)) - or(z(x - 1, y)) + or(z(x, y + 1)) - or(z(x, y - 1)); // light from the north-west
       shade[i] = 1 - Math.max(-0.16, Math.min(0.26, d / 1100));
     });
-    return { name, h, cell, land, at, shade, data: new Map(), means: {}, over: "" };
+    return { name, h, cell, land, at, shade, data: new Map(), means: {}, over: "", pollen };
   })());
   runs.get(name)!.catch(() => runs.delete(name));
   return runs.get(name)!;

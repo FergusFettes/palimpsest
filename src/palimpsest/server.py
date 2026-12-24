@@ -78,11 +78,14 @@ class Hub:
             if self.britain is None:
                 self.britain = pack(*overview())
             return self.britain, "bin"
-        if path in ("/history", "/history-layer", "/history-means"):
+        if path in ("/history", "/history-layer", "/history-means", "/history-pollen"):
             from .session import pack
 
             if q.get("name") not in [x["name"] for x in histories(self.root)]:
                 raise ValueError("no such history")
+            if path == "/history-pollen":  # from tools/pins.py, for the runs it was asked for
+                p = self.root / FOLDER / f"{q['name']}.pollen.json"
+                return (p.read_bytes() if p.exists() else b"null"), "json"
             h = self.history(q["name"])["run"]
             if path == "/history":
                 return pack(h.about(), [h.cell, h.layer("land"), *([] if h.elevation is None else [h.elevation])]), "bin"
