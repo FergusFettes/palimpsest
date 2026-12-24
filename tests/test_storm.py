@@ -121,7 +121,7 @@ def test_storms_fire_and_wolds_water_run_together(tmp_path):
     w = build(dict(world="lakes_fine", size=250, precision="float32", disturbance="storm+fire"))
     w.advance(70 * YEAR)
     t = parts(w)["trees"]
-    assert t.fallen.sum() > 0 and np.abs(t.water.engine.residual()).max() < 1e-6
+    assert t.fallen.sum() > 0 and np.abs(parts(w)["water"].engine.residual()).max() < 1e-6
     w.save(tmp_path / "s")
     again = load(tmp_path / "s")
     w.advance(77 * YEAR)

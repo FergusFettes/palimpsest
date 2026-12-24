@@ -89,6 +89,77 @@ class Rain(Process):
         self.mm = float(s["mm"])
 
 
+class Year(Process):
+    """Sets out each year from the wood standing as it begins; and strikes in every third."""
+
+    name, leads, reads, writes = "year", True, {"cover": "last"}, ("sun",)
+
+    def start(self, grid, seed):
+        self.sun, self.calls = np.zeros(GRID.shape), []
+        return self.publish()
+
+    def run(self, t0, t1, fields):
+        self.sun = 1.0 + t0 // YEAR + 100 * fields["cover"]
+        self.calls.append((t0, t1))
+
+    def publish(self):
+        return {"sun": self.sun}
+
+
+class Lived(Process):
+    name, reads, writes, suffers = "lived", {"sun": "last"}, ("cover",), ("blaze",)
+    handles = ("clear",)
+
+    def start(self, grid, seed):
+        self.x, self.felt, self.struck = np.zeros(GRID.shape), [], []
+        return self.publish()
+
+    def run(self, t0, t1, fields):
+        self.x = self.x + 1
+        self.felt.append(float(fields["sun"][0, 0]))
+
+    def publish(self):
+        return {"cover": self.x}
+
+    def effect(self, kind, share, what):
+        self.x = self.x * (1 - share)
+        return 1.0, {}
+
+    def suffer(self, fields, t):
+        self.struck.append(t)
+        self.x = self.x * (1 - fields["blaze"])
+
+
+class Blaze(Process):
+    name, reads, writes, events = "blaze", {"sun": "last"}, ("blaze",), ("blaze",)
+
+    def start(self, grid, seed):
+        self.on, self.felt = 0.0, []
+        return self.publish()
+
+    def run(self, t0, t1, fields):
+        self.on = float((t0 // YEAR + 1) % 3 == 0)
+        self.felt.append(float(fields["sun"][0, 0]))
+
+    def publish(self):
+        return {"blaze": np.full(GRID.shape, self.on)}
+
+
+def test_one_part_sets_out_the_year_the_others_live():
+    """Expect all to feel the same year, made from the wood as the year began; a blaze to strike as its year ends, once; and no order to matter."""
+    ends = []
+    for order in ((0, 1, 2), (2, 1, 0), (1, 2, 0)):
+        parts = [Year(), Lived(), Blaze()]
+        w = World(GRID, [parts[i] for i in order])
+        w.advance(7 * YEAR)
+        year, wood, fire = parts
+        assert year.calls == [(t, t + YEAR) for t in range(0, 7 * YEAR, YEAR)]
+        assert wood.felt == fire.felt == [1 + y + 100 * c for y, c in enumerate((0, 1, 2, 0, 1, 2, 0))]
+        assert wood.struck == [3 * YEAR, 6 * YEAR] and w.board.now("cover")[0, 0] == 1
+        ends.append(tuple(wood.felt))
+    assert len(set(ends)) == 1
+
+
 def world(how="mean", exchange=YEAR, order=(0, 1, 2), **kw):
     parts = [Rain(), Seasons(), Wood(how, exchange)]
     return World(GRID, [parts[i] for i in order], **kw)

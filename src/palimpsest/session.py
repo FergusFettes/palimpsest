@@ -95,7 +95,7 @@ class Live:
         layers = list(frames[0][1])
         head = dict(times=[t for t, _ in frames], layers=layers, why=why, mean=d["mean"], stats=d["stats"], ms=round(ms),
                     actors=[dict(name=a.name, place=a.place, work=round(a.balance(w.t)), policy=a.policy, free=a.free) for a in w.accounts.values()])
-        if felt := self.trees.water and self.trees.water.felt:
+        if felt := next((p.felt for p in self.marks if hasattr(p, "felt")), None):
             years = [felt.get(t // YEAR - 1) for t, _ in frames] if ms else []
             if years and all(years):
                 head["felt"] = {k: [round(float(v[k]), 2) for v in years] for k in years[0]}
@@ -126,7 +126,7 @@ class Live:
             if i == len(self.packets):
                 t = time.perf_counter()
                 self.hurry = False
-                x = self.trees.exchange
+                x = self.trees.pace
                 self.world.advance((self.world.t // x + 1) * x, lambda: self.hurry)
                 self._packet(self._film(), 1000 * (time.perf_counter() - t))
             return self.packets[i]

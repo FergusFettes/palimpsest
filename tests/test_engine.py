@@ -21,6 +21,10 @@ def trees(w):
     return {p.name: p for p in w.parts}["trees"]
 
 
+def water_of(w):
+    return {p.name: p for p in w.parts}["water"]
+
+
 def test_the_engine_needs_real_ground_and_the_bucket_one_weather():
     with pytest.raises(ValueError, match="island"):
         build(dict(world="island", size=32, water="engine"))
@@ -36,7 +40,7 @@ def test_years_differ_water_is_kept_and_a_saved_world_goes_on(tmp_path):
     w.join("ann")
     w.set_free("ann", True)
     w.advance(33 * YEAR)
-    water = trees(w).water
+    water = water_of(w)
     rain = [water.climate(y, trees(w).ground.now)["pr"][water.land].sum(-1).mean() for y in range(33)]
     assert np.std(rain) > 0.05 * np.mean(rain) and np.abs(water.engine.residual()).max() < 1e-6
     w.save(tmp_path / "s")
@@ -55,7 +59,7 @@ def test_the_page_is_told_the_weather_of_every_year():
     s = Live(SQUARE)
     heads = [json.loads(b[4 : 4 + int.from_bytes(b[:4], "little")]) for b in (zlib.decompress(s.packet(i)) for i in range(3))]
     assert "felt" not in heads[0] and all(len(v) == 5 for h in heads[1:] for v in h["felt"].values())
-    water, now = trees(s.world).water, trees(s.world).ground.now
+    water, now = water_of(s.world), trees(s.world).ground.now
     c = [water.climate(y, now) for y in range(10)]
     felt = {k: heads[1]["felt"][k] + heads[2]["felt"][k] for k in heads[1]["felt"]}
     assert np.allclose(felt["warm"], [v["tas"][water.land].mean() for v in c], atol=0.01)
@@ -66,7 +70,7 @@ def test_the_page_is_told_the_weather_of_every_year():
 @have
 def test_rain_swings_as_the_met_office_grid_has_it_and_old_runs_keep_theirs():
     """Expect drier dry summers from the grid, the same average, warmth and thirst of the air, and TerraClimate for a run saved before."""
-    new, old = (trees(build(SQUARE | {"rain": k})).water.record for k in ("", "terraclimate"))
+    new, old = (water_of(build(SQUARE | {"rain": k})).record for k in ("", "terraclimate"))
     assert np.array_equal(new.years, old.years) and np.array_equal(new.tas, old.tas) and np.array_equal(new.pet, old.pet)
     summer = [v.pr[:, 0, 5:8].mean(1) for v in (new, old)]
     assert np.allclose(new.pr.mean(0), 1) and summer[0].std() > 1.1 * summer[1].std() and np.corrcoef(*summer)[0, 1] > 0.8
@@ -79,14 +83,14 @@ def test_rain_swings_as_the_met_office_grid_has_it_and_old_runs_keep_theirs():
 @have
 def test_a_dated_year_has_its_own_weather():
     w = build(SQUARE | {"begins": 2000})
-    e = trees(w).water
+    e = water_of(w)
     r = e.record.years
     assert [int(r[e._pick(y)]) for y in range(4)] == [2000, 2001, 2002, 2003] and e._pick(int(r[-1]) - 2000) == len(r) - 1
     after = [int(r[e._pick(y)]) for y in range(int(r[-1]) - 1999, 400)]
     assert min(after) == r[-30] and max(after) == r[-1] and len(set(after)) == 30
     from wold.engine import draw
 
-    plain = trees(build(SQUARE)).water
+    plain = water_of(build(SQUARE))
     assert [plain._pick(y) for y in range(5)] == [int(k) for k in draw(plain.seed, len(r), 1000)[:5]]
     for bad in (999, 2101, True, 2000.5):
         with pytest.raises(ValueError, match="begins"):
@@ -100,7 +104,22 @@ def test_a_dated_world_is_saved_and_replayed(tmp_path):
     w.save(tmp_path / "d")
     again, same = replay(tmp_path / "d")
     assert same and again.settings["begins"] == 1995
-    assert trees(w).water.felt[1]["summer"] != trees(w).water.felt[2]["summer"]
+    assert water_of(w).felt[1]["summer"] != water_of(w).felt[2]["summer"]
+
+
+def heard(w):
+    """The crowns the water worked the coming year under, against those that stood as it began."""
+    t, seen = trees(w), {}
+    engine, year = water_of(w).engine, water_of(w).year
+
+    def spy(y, mean):
+        raw, area = t._look(t.trees)
+        left = np.asarray(t.runner.export(raw, area)["crown_cover"], float)[water_of(w).land][None]
+        seen[y] = np.allclose(engine.seen, left), float(engine.seen.sum())
+        return year(y, mean)
+
+    water_of(w).year = spy
+    return seen
 
 
 def test_the_water_hears_of_trees_felled_by_hand():
@@ -108,9 +127,10 @@ def test_the_water_hears_of_trees_felled_by_hand():
     w.join("ann")
     w.set_free("ann", True)
     w.advance(40 * YEAR)
-    before = trees(w).water.engine.seen.sum()
+    before, seen = water_of(w).engine.seen.sum(), heard(w)
     w.submit(Command("ann", w.t, "clear", (5000.0, 5000.0), 8000.0))
-    assert trees(w).water.engine.seen.sum() < 0.1 * before
+    w.advance(41 * YEAR)
+    assert seen[40][0] and seen[40][1] < 0.1 * before
 
 
 @have
@@ -118,29 +138,33 @@ def test_the_water_hears_of_trees_killed_by_fire():
     """By hand and by the world's own fires. Expect the water to work each year under the crowns left standing when it starts."""
     w = build(SQUARE | {"disturbance": "fire", "starts": 0.0})
     w.advance(10 * YEAR)
-    t = trees(w)
-
-    def left():
-        raw, area = t._look(t.trees)
-        return np.asarray(t.runner.export(raw, area)["crown_cover"], float)[t.water.land][None]
-
-    before = t.water.engine.seen.sum()
+    seen = heard(w)
     did = w.light(Light(w.t, (5000.0, 5000.0), dict(month=4, dry_days=20, wind=8, source=225, hours=12)))
     assert did["ok"] and did["did"]["stems killed"] > 0
-    assert np.allclose(t.water.engine.seen, left()) and t.water.engine.seen.sum() < before
-
-    burn, year, heard = t._burn, t.water.year, []
-    t._burn = lambda *a: heard.append(None) or burn(*a)
-
-    def spy(y, mean):
-        if heard and heard[-1] is None:
-            heard[-1] = np.allclose(t.water.engine.seen, left())
-        return year(y, mean)
-
-    t.water.year = spy
     assert w.experiment(Experiment(w.t, "fire", "starts", 100.0))["ok"]
     w.advance(20 * YEAR)
-    assert heard and all(heard)
+    assert trees(w).ledger["burned"].sum() > did["did"]["stems killed"]
+    assert len(seen) == 10 and all(ok for ok, _ in seen.values())
+
+
+@have
+def test_trees_fire_and_deer_live_the_same_year():
+    """In a dated world. Expect each to be handed the record's own 1975 and 1976, the deer without weather of their own making."""
+    w = build(dict(world="lakes_fine", size=250, precision="float32", begins=1975, disturbance="fire", starts=50.0, deer=0)) if FINE.exists() else pytest.skip("no fine store")
+    p = {x.name: x for x in w.parts}
+    rec, land = p["water"].record, w.grid.land
+    for n, year in enumerate((1975, 1976)):
+        drawn, draw = [], p["fire"].draw
+        p["fire"].draw = lambda rng, f, m, wetter, cell, kept=drawn, real=draw: kept.append((f, m, wetter)) or real(rng, f, m, wetter, cell)
+        w.advance((n + 1) * YEAR)
+        p["fire"].draw = draw
+        k = int(np.flatnonzero(rec.years == year)[0])
+        air = w.board.now("tas") + rec.tas[k, 0]
+        rain = w.board.now("pr") * rec.pr[k, 0]
+        assert np.allclose(p["trees"].ground.year["tas"][land], air[land]) and np.allclose(p["trees"].ground.year["pr"][land], rain[land])
+        assert drawn and all(np.allclose(f["year_tas"][land], air[land]) and np.allclose(f["year_pr"][land], rain[land]) and wetter == 1 for f, _, wetter in drawn)
+        assert np.allclose([p["deer"].food.air(12 * n + m) for m in range(12)], air[land].mean(0))
+    assert w.board.now("year_pr")[land][:, 5:8].sum(1).mean() < 0.7 * w.board.now("pr")[land][:, 5:8].sum(1).mean()  # the summer of 1976
 
 
 @have
@@ -157,7 +181,7 @@ def test_a_cell_that_is_all_lake_is_left_out():
     """Glen Affric has lochs wider than a cell. Expect it to run, with fewer cells followed than are land."""
     w = build(dict(world="place", box=[215000, 818000, 225000, 828000], name="Glen Affric", size=250, precision="float32", water="engine", weather="recorded"))
     w.advance(5 * YEAR)
-    assert 0 < trees(w).water.land.sum() < w.grid.land.sum() and trees(w).seen["stems"].sum() > 0
+    assert 0 < water_of(w).land.sum() < w.grid.land.sum() and trees(w).seen["stems"].sum() > 0
 
 
 @have
@@ -166,7 +190,7 @@ def test_streams_lend_no_more_than_they_carry():
     w = {k: build(SQUARE | dict(streams=k)) for k in ("", "river")}
     for x in w.values():
         x.advance(40 * YEAR)  # small trees never draw the table below the stream
-    a, b = (trees(x).water for x in w.values())
+    a, b = (water_of(x) for x in w.values())
     assert (a.streams, w[""].settings["streams"], b.streams) == ("limited", "limited", "river") and OLD["streams"] == "river"
     assert np.abs(a.engine.residual()).max() < 1e-6 and (a.usual["index"] <= b.usual["index"] + 0.02).all()
     assert a.engine.books[..., 3].sum() > b.engine.books[..., 3].sum()  # more leaves by the river, so less was lent
@@ -179,10 +203,11 @@ def test_wet_ground_is_the_usual_and_the_dry_kept_by_name():
     for x in w.values():
         x.advance(10 * YEAR)
     a, b = (trees(x) for x in w.values())
+    wa, wb = (water_of(x) for x in w.values())
     i = [c.name for c in a.classes].index("floodplain")
-    L = a.water.land
+    L = wa.land
     assert (w[""].settings["ground"], OLD["ground"]) == ("wet", "dry") and (a.classes[i].flood_days, b.classes[i].flood_days) == (2.2, 10.0)
-    assert a.water.usual["wetness"][L][:, i].mean() > 1.3 * b.water.usual["wetness"][L][:, i].mean() and "depth" not in b.water.usual
+    assert wa.usual["wetness"][L][:, i].mean() > 1.3 * wb.usual["wetness"][L][:, i].mean() and "depth" not in wb.usual
     assert (a.runner.cfg.wet_rule, b.runner.cfg.wet_rule) == ("limits", "weald")
     with pytest.raises(ValueError, match="wet ground"):
         build(dict(world="britain", size=10, water="bucket", ground="wet"))
@@ -197,4 +222,4 @@ def test_a_run_saved_before_the_engine_keeps_its_bucket(tmp_path):
     meta = json.loads(f.read_text())
     del meta["settings"]["water"], meta["settings"]["weather"], meta["settings"]["streams"], meta["settings"]["ground"]
     f.write_text(json.dumps(meta))
-    assert trees(load(tmp_path / "s")).water is None and replay(tmp_path / "s")[1]
+    assert not any(p.name == "water" for p in load(tmp_path / "s").parts) and replay(tmp_path / "s")[1]

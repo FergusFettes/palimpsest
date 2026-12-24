@@ -43,6 +43,13 @@ def _pasture():
             self._ungrazed()
             self.age, self.last = kept
 
+        def much(self, y):
+            """As wights' under real weather, but warmth is held against this place's own mean year."""
+            if self.weather is None:
+                return self.year(y)
+            grown = lambda air: np.maximum(np.asarray(air)[3:9] - 4, 0).sum()  # noqa: E731
+            return grown(self.weather) / max(grown(self.mean_air), 1e-9) * self.year(y, max(self.p.vary_growth**2 - self.p.warmth**2, 0) ** 0.5)
+
         def _ungrazed(self):
             """As wights', under this place's air."""
             s, age, self.old, self.stood = np.zeros_like(self.yearly), np.zeros(self.land.shape), np.zeros((12, *self.land.shape)), {}
@@ -56,6 +63,8 @@ def _pasture():
                 s[..., 1] += gone[..., 0]
 
         def air(self, month):
+            if self.weather is not None:
+                return self.weather[month % 12]
             return self.mean_air[month % 12] + AIR_SD[month % 12] * np.random.default_rng([self.seed, 3, month]).standard_normal()
 
     return Pasture
@@ -66,7 +75,10 @@ class Deer(Process):
     step, exchange = MONTH, YEAR
     reads = {"cover": "last", "tas": "last"}
 
-    def __init__(self, share, wet, base, treeless):
+    def __init__(self, share, wet, base, treeless, recorded=False):
+        """recorded: some part publishes each year's own warmth as `year_tas`. Without it wights deals the warmth of each month."""
+        if recorded:
+            self.reads = self.reads | {"year_tas": "last"}
         self.share, self.wet, self.base = share[..., ~treeless], wet[~treeless], base[..., ~treeless]
         self.water = share[..., treeless].sum(-1)
         self.filming, self._film = False, []
@@ -96,7 +108,9 @@ class Deer(Process):
         self.herd = Herd(self.food.land, self.food.standing(0), self.seed)
 
     def _seen(self, fields):
-        crowns, air = np.array(fields["cover"], float), np.asarray(fields["tas"])[self.grid.land].mean(0).astype(float)
+        over = lambda k: np.asarray(fields[k])[self.grid.land].mean(0).astype(float)  # noqa: E731
+        crowns, air = np.array(fields["cover"], float), over("tas")
+        self.food.weather = over("year_tas") if "year_tas" in fields else None
         if not hasattr(self, "crowns") or not (np.array_equal(crowns, self.crowns) and np.array_equal(air, self.air)):
             self.crowns, self.air = crowns, air
             self.food.lay(crowns, air)
