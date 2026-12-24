@@ -1,5 +1,6 @@
 """wold's water engine under the trees."""
 
+import dataclasses
 import json
 import zlib
 
@@ -223,3 +224,39 @@ def test_a_run_saved_before_the_engine_keeps_its_bucket(tmp_path):
     del meta["settings"]["water"], meta["settings"]["weather"], meta["settings"]["streams"], meta["settings"]["ground"]
     f.write_text(json.dumps(meta))
     assert not any(p.name == "water" for p in load(tmp_path / "s").parts) and replay(tmp_path / "s")[1]
+
+
+@have
+def test_the_water_runs_as_wold_runs_it_under_trees(tmp_path):
+    """wold.exchange is wold's own meeting of trees and water. It knows 1 km cells and other streams, so it cannot stand in for ours; how it works the soil and what it tells the trees must agree."""
+    from wold.exchange import MapGround, _mean_level
+
+    w = build(SQUARE)
+    ours, theirs = water_of(w), MapGround(STORE, w.parts[0].box)
+    skip = {"places", "table", "net", "net_land"}
+    own = lambda e: {f.name: repr(getattr(e, f.name)) for f in dataclasses.fields(e) if f.name not in skip}  # noqa: E731
+    assert own(ours.engine) == own(theirs.engine)
+    told, given = [], []
+    keep = ours._depth
+    ours._depth = lambda d: told.append(d.copy()) or given.append(keep(d)) or given[-1]
+    w.advance(13 * YEAR)
+    total, past = np.zeros(told[0].shape), []
+    for depth, got in zip(told, given, strict=True):
+        new, mean = np.empty(depth.shape, "f4"), np.empty(depth.shape, "f4")
+        full = len(past) == ours.level_years
+        _mean_level(depth, total, past.pop(0) if full else np.zeros((0, *depth.shape[1:]), "f4"), new, mean, len(past) + 1)
+        past.append(new)
+        assert np.allclose(got[ours.ground], mean[ours.ground], atol=1e-5)
+    del ours._depth
+    w.save(tmp_path)
+    again = load(tmp_path)
+    again.advance(15 * YEAR), w.advance(15 * YEAR)
+    assert again.digest() == w.digest()
+
+
+@have
+def test_a_run_saved_before_wolds_steps_keeps_its_one():
+    old = {k: v for k, v in settle(SQUARE).items() if k not in ("water_steps", "level_years")}
+    assert (settle(OLD | old)["water_steps"], settle(OLD | old)["level_years"]) == (1, 1)
+    e = water_of(build(OLD | old)).engine
+    assert (e.steps["simple"], e.level) == (1, "start")

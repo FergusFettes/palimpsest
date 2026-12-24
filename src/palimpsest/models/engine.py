@@ -5,7 +5,9 @@ crowns standing at its start have caught and drunk their share. Trees, fire and 
 
 from __future__ import annotations
 
+import inspect
 import math
+from collections import deque
 from pathlib import Path
 
 import numpy as np
@@ -17,10 +19,12 @@ from .cuts import HOME, RAW
 from .ground import STORE
 from .scenery import LINES, checked
 
+ROOTED_M = 1.5  # wold's: ground without a water table counts as twice this deep
 DRY_M = 10.0  # stands for no water within reach of roots
 STREAMS = ("limited", "river")  # lend at most what they carry that month to the land they reach, or without limit to all of it
 MEMORY = 10  # years over which `usual` forgets
 WEATHER = ("recorded", "average")
+MOST_STEPS, MOST_LEVELS = 20, 30  # steps a month and years of mean depth that may be asked for
 LATE = 30  # years at the end of the record that stand for those after it, in a world with dates
 
 
@@ -41,6 +45,13 @@ def nearest(box) -> tuple[float, float, float]:
 AIR = ("tas", "pr", "pet")
 
 
+def wolds() -> dict:
+    """How wold itself runs the water under trees: steps a month, and the years whose mean depth to water they meet. Read from wold, so that ours cannot fall behind."""
+    from wold.exchange import LEVEL_YEARS, MapGround
+
+    return {"water_steps": inspect.signature(MapGround).parameters["water_steps"].default, "level_years": LEVEL_YEARS}
+
+
 class Water(Process):
     """Publishes the year to come: `year_tas`, `year_pr` and `year_pet` by the month, and in weald's own terms `year_aet_pet_tm` (thirst met by
     habitat, 0 to 1), `year_moisture` (the same over the cell), `year_wetness` (growing months with roots in water, 0 to 1), `year_gdd55` and
@@ -51,12 +62,13 @@ class Water(Process):
     leads = True
     reads = dict.fromkeys((*AIR, "crown_cover"), "last")
 
-    def __init__(self, root, box, land, share, classes, seed: int, weather: str = "recorded", streams: str = "", wet: bool = True, rain: str = "haduk", begins: int = 0, lived=()):
+    def __init__(self, root, box, land, share, classes, seed: int, weather: str = "recorded", streams: str = "", wet: bool = True, rain: str = "haduk", begins: int = 0, lived=(), water_steps: int = 0, level_years: int = 0):
         """streams: one of STREAMS, or "" for the first if wold's river lines are on this disk and the second if not.
         wet: wold's rules of 23 December 2026: grass between crowns, floodplain soil that holds its water, fens, and a floor at sea level. Not wet: as before.
         rain: how it differs between years. haduk: the Met Office's 5 km grid at the middle of the box. terraclimate: the record that gives warmth and evaporation, whose rain swings too little.
         begins: the date of year 0, or 0 for a world without dates. A dated year has its own recorded weather where there is any.
-        lived: recorded years this world lives first, in this order, before years are dealt."""
+        lived: recorded years this world lives first, in this order, before years are dealt.
+        water_steps: of the engine a month; level_years: the trees meet the mean depth to water of this many years. 0 for wold's own; both were 1 here until 24 December 2026."""
         from wold.engine import DRY_GROUND, Engine, Record
         from wold.engine.site import read_cells
         from wold.engine.stream import limits
@@ -93,7 +105,11 @@ class Water(Process):
         if self.lived and (lost := set(self.lived) - set(self.record.years.tolist() if self.record else [])):
             raise ValueError(f"no weather is recorded for {', '.join(map(str, sorted(lost)))}")
         self.streams = "limited" if self.stream else "river"
-        self.engine = Engine(places, ["simple"], [self.streams], ["on" if wet else "bare"], **({} if wet else DRY_GROUND))
+        own = wolds()
+        self.water_steps, self.level_years = water_steps or own["water_steps"], level_years or own["level_years"]
+        self.levels = deque(maxlen=self.level_years)  # depth to water of the last years, newest last
+        steps = {"steps": {"simple": self.water_steps, "detailed": self.water_steps}, "level": "start" if self.water_steps == 1 else "mean"}
+        self.engine = Engine(places, ["simple"], [self.streams], ["on" if wet else "bare"], **steps, **({} if wet else DRY_GROUND))
         self.felt = {}  # by the year's number, what its weather was like on the whole map, for the page; nothing reads it back
         self.usual = None  # index, wetness and depth to water, a mean that forgets
         self.writes = (*(f"year_{k}" for k in (*AIR, "gdd55", *self.given(self._none()))), *(f"usual_{k}" for k in self.given(self._none())))
@@ -152,10 +168,17 @@ class Water(Process):
         new = {k: self._map(out[k], f) for k, f in (("index", 1.0), ("wetness", 0.0))}
         if self.wet:
             new["depth"] = np.full((*self.shape, 12), DRY_M)
-            new["depth"][self.land] = np.where(self.ground[..., None], np.minimum(np.nan_to_num(out["water_depth"][0], nan=DRY_M), DRY_M), DRY_M)
+            new["depth"][self.land] = self._depth(out["water_depth"][0])
         self.usual = new if self.usual is None else {k: v + (new[k] - v) / MEMORY for k, v in self.usual.items()}
         self._feel(y, c, new["index"])
         return c | {"gdd55": (np.maximum(c["tas"] - rules.TM_DTT, 0.0) * MONTH_DAYS).sum(-1)} | self.given(new)
+
+    def _depth(self, depth):
+        """What the trees are told of the depth to water: the mean of the last years, as wold tells it."""
+        if self.level_years == 1:
+            return np.where(self.ground[..., None], np.minimum(np.nan_to_num(depth, nan=DRY_M), DRY_M), DRY_M)
+        self.levels.append(np.where(np.isnan(depth), 2 * ROOTED_M, depth).astype("f4"))
+        return np.where(self.ground[..., None], np.mean(self.levels, 0, dtype=float), DRY_M)
 
     def _feel(self, y: int, c: dict, index):
         part = np.zeros(self.shape)
@@ -176,13 +199,14 @@ class Water(Process):
 
     def state(self) -> dict:
         e = self.engine
-        return {k: np.array(v) for k, v in e.state.items()} | {"seen": np.array(e.seen), "books": np.array(e.books)} | {f"usual/{k}": v for k, v in (self.usual or {}).items()}
+        return {k: np.array(v) for k, v in e.state.items()} | {"seen": np.array(e.seen), "books": np.array(e.books)} | {f"usual/{k}": v for k, v in (self.usual or {}).items()} | ({"levels": np.array(self.levels)} if self.levels else {})
 
     def load(self, state: dict):
         e = self.engine
         e.state = {k: np.ascontiguousarray(state[k]).copy() for k in e.state}
         e.seen, e.books = np.array(state["seen"]), np.array(state["books"])
         self.usual = {k: np.array(state[f"usual/{k}"]) for k in self._none()} if "usual/index" in state else None
+        self.levels = deque(state.get("levels", ()), maxlen=self.level_years)
 
     def maps(self) -> dict:
         """Cell means over the last years, 0 to 1: thirst met, and growing months with roots in water. None before the first year."""
