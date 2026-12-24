@@ -60,6 +60,33 @@ def test_a_bare_year_does_not_empty_a_browsed_wood():
     assert before > 0 and d.offer.sum() > 0.9 * before
 
 
+@pytest.mark.parametrize("meets", [1, 5])
+def test_recruits_are_read_beside_the_share_they_came_through_under(meets):
+    """However seldom the two meet, each January sees the recruits of the year before, and divides them by what that year let through."""
+    w = build(ISLAND | dict(deer=300, held=5, meets=meets))
+    t, d = part(w, "trees"), part(w, "deer")
+    live, greet, made, seen = t.run, d._greet, {}, []
+
+    def run(t0, t1, fields):
+        live(t0, t1, fields)
+        made[t.recruits.tobytes()] = t1 // YEAR - 1, fields["est_scale"].copy()
+
+    def look(fields):
+        seen.append((made.get(np.asarray(fields["recruits"]).tobytes()), d.under.copy()))
+        greet(fields)
+
+    t.run, d._greet = run, look
+    w.advance(20 * YEAR)
+    assert [m[0] for m, _ in seen[1:]] == list(range(19)) and all(np.array_equal(m[1], under) for m, under in seen[1:])
+    assert d.took["est_scale"].min() < 0.9
+
+
+def test_a_run_saved_before_the_working_body_keeps_its_own(tmp_path):
+    from palimpsest.build import saved
+
+    assert saved({"settings": {"world": "island"}})["body"] == "default" and build(ISLAND).settings["body"] == "working"
+
+
 def test_a_held_herd_is_brought_down_in_autumn():
     w = build(ISLAND | dict(deer=300, held=2))
     w.advance(10)
@@ -83,6 +110,6 @@ def test_saved_in_any_month_and_gone_on_with_the_same_to_the_bit(tmp_path, meets
 
 
 def test_what_deer_that_browse_may_be_told():
-    for bad in (dict(browsing="welsh"), dict(held=-1), dict(meets=0), dict(browsing="", meets=5), dict(deer=-1)):
+    for bad in (dict(browsing="welsh"), dict(held=-1), dict(meets=0), dict(browsing="", meets=5), dict(deer=-1), dict(body="lean")):
         with pytest.raises(ValueError):
             build(ISLAND | bad)

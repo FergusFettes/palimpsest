@@ -14,6 +14,7 @@ ROUND_M = 3000.0  # how far round water a deer walks sooner than swim, wights' o
 WADE = 0.5  # share of a cell under water from which it is water to a deer
 KIND = ("hinds", "stags", "calves")
 CHOICES = ("scottish", "hainich")  # what deer pick among trees: two studies that disagree
+BODIES = {"default": {}, "working": dict(breed=1.0, build=0.08, womb_size=0.75)}  # wights' own, and the one it asks to be counted by: at their limit one crashes in 7 years of 100, the other in 4
 OCTOBER = 9  # after it a held herd is brought down to its number
 BROWSE = 3  # the food that is young trees
 
@@ -91,7 +92,7 @@ class Deer(Process):
     step, exchange = MONTH, YEAR
     reads = {"cover": "last", "tas": "last"}
 
-    def __init__(self, share, wet, base, treeless, recorded=False, browsing="", held=None, twig_mix=0.6, meets=1):
+    def __init__(self, share, wet, base, treeless, recorded=False, browsing="", held=None, twig_mix=0.6, meets=1, body="working"):
         """browsing: which of wights' tables says what they pick among trees, or nothing for deer that leave trees alone. held: the most deer a km2 left each autumn.
         twig_mix: how much better they fare on twigs with grass. meets: years between tellings of what they took, the mean of those years.
         recorded: some part publishes each year's own warmth as `year_tas`. Without it wights deals the warmth of each month."""
@@ -99,7 +100,7 @@ class Deer(Process):
             self.reads = self.reads | {"year_tas": "last"}
         self.share, self.wet, self.base = share[..., ~treeless], wet[~treeless], base[..., ~treeless]
         self.water = share[..., treeless].sum(-1)
-        self.browsing, self.held, self.twig_mix = browsing, held, twig_mix
+        self.browsing, self.held, self.body = browsing, held, BODIES[body] | {"twig_mix": twig_mix}
         if browsing:
             from .trees import BITES, YOUNG
 
@@ -172,8 +173,7 @@ class Deer(Process):
         self.values = {"release": 0, "take": 0}
         self.food = _pasture()(self.seed, g.cell_m, self.share, self.wet, self.base, g.land & ~lake, width)
         self._seen(fields)
-        body = RED_DEER._replace(breed=1.0, build=0.08, womb_size=0.75, twig_mix=self.twig_mix)  # wights' working body; its default one crashes twice as often
-        self.herd = Herd(self.food.land, self.food.standing(0), self.seed, species=body)
+        self.herd = Herd(self.food.land, self.food.standing(0), self.seed, species=RED_DEER._replace(**self.body))
 
     def _seen(self, fields):
         over = lambda k: np.asarray(fields[k])[self.grid.land].mean(0).astype(float)  # noqa: E731
@@ -291,5 +291,5 @@ class Deer(Process):
         eat = "They eat young trees" if self.browsing else "They do not eat the trees"
         kept = "are not hunted" if self.held is None else f"are brought down to {self.held:g} a km² each autumn"
         return [dict(what="Red deer", status="prior", text="wights' deer: each with its own sex, age, weight, fat and calf. Their food is a stand-in, not measured here: grass, heath and wet ground by our soils, less under crowns. "
-                     f"{eat}, {kept} and cannot leave. How many the land carries is not pinned down: the same rules end between 1 and over 100 a km², and herds swing about twice as far as Rum's did. They can lose nine in ten in one year with nothing unusual in the weather, which no real herd is known to do: do not trust the number in any one year. "
+                     f"{eat}, {kept} and cannot leave. How many the land carries is not pinned down: the same rules end between 1 and over 100 a km², and herds swing about twice as far as Rum's did. They can lose two in three in one year with nothing unusual in the weather, which no real herd is known to do: do not trust the number in any one year. "
                      f"Lakes and sea put them off as fjords did collared Norwegian deer; a river narrower than about half a cell ({self.grid.cell_m / 2:g} m) does not.")]
