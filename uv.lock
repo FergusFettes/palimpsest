@@ -552,9 +552,9 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "numpy", specifier = ">=2.5.5" },
-    { name = "weald", git = "ssh://git@github.com/FergusFettes/weald?rev=ee6b5f2ca16a5ae0c3e92e629a480edb7ee1b8f3" },
-    { name = "wights", git = "ssh://git@github.com/FergusFettes/wights?rev=7844f88638b24c13e83c753da3cc91c6eec24a94" },
-    { name = "wold", git = "ssh://git@github.com/FergusFettes/wold?rev=42a66268358b2a62a6cf0be607f5f24b9a6dff7b" },
+    { name = "weald", git = "ssh://git@github.com/FergusFettes/weald?rev=28d4b577a7e8b38b3d71666e8bb9e5fa200932af" },
+    { name = "wights", git = "ssh://git@github.com/FergusFettes/wights?rev=b82192d2b546ce12298c1ab4ac2e28d12ac1ce95" },
+    { name = "wold", git = "ssh://git@github.com/FergusFettes/wold?rev=81007061988432549df8154e7d2d47449fdb6450" },
 ]
 
 [package.metadata.requires-dev]
@@ -1120,7 +1120,7 @@ wheels = [
 [[package]]
 name = "weald"
 version = "0.1.0"
-source = { git = "ssh://git@github.com/FergusFettes/weald?rev=ee6b5f2ca16a5ae0c3e92e629a480edb7ee1b8f3#ee6b5f2ca16a5ae0c3e92e629a480edb7ee1b8f3" }
+source = { git = "ssh://git@github.com/FergusFettes/weald?rev=28d4b577a7e8b38b3d71666e8bb9e5fa200932af#28d4b577a7e8b38b3d71666e8bb9e5fa200932af" }
 dependencies = [
     { name = "jax" },
     { name = "numpy" },
@@ -1132,16 +1132,17 @@ dependencies = [
 [[package]]
 name = "wights"
 version = "0.1.0"
-source = { git = "ssh://git@github.com/FergusFettes/wights?rev=7844f88638b24c13e83c753da3cc91c6eec24a94#7844f88638b24c13e83c753da3cc91c6eec24a94" }
+source = { git = "ssh://git@github.com/FergusFettes/wights?rev=b82192d2b546ce12298c1ab4ac2e28d12ac1ce95#b82192d2b546ce12298c1ab4ac2e28d12ac1ce95" }
 dependencies = [
     { name = "numba" },
     { name = "numpy" },
+    { name = "pyyaml" },
 ]
 
 [[package]]
 name = "wold"
 version = "0.1.0"
-source = { git = "ssh://git@github.com/FergusFettes/wold?rev=42a66268358b2a62a6cf0be607f5f24b9a6dff7b#42a66268358b2a62a6cf0be607f5f24b9a6dff7b" }
+source = { git = "ssh://git@github.com/FergusFettes/wold?rev=81007061988432549df8154e7d2d47449fdb6450#81007061988432549df8154e7d2d47449fdb6450" }
 dependencies = [
     { name = "geopandas" },
     { name = "h5netcdf" },

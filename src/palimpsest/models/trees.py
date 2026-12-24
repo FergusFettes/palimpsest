@@ -44,13 +44,14 @@ class BoardGround:
     def __init__(self, grid, classes, fields, water=None):
         self.water, self.yearly, self.made = water, water is not None, (None, None)
         self.grid = WealdGrid(grid.ny, grid.nx, grid.cell_m, land=grid.land, y0=grid.y0, x0=grid.x0, NY=grid.NY, NX=grid.NX)
-        self.classes, self.now = classes, fields
+        self.classes, self.now, self.seed_in = classes, fields, None
 
     def static(self):
         return {}
 
     def forcing(self, years):
         now = self.now if self.water is None else self.now | self._made(years.start)
+        now = now | ({} if self.seed_in is None else {"seed_in": self.seed_in})
         return {k: np.broadcast_to(v, (len(years), *v.shape)) for k, v in now.items()}
 
     def _made(self, y):
@@ -101,7 +102,6 @@ class Trees(Process):
         self.runner = make(recipe.load("forclim-like"), self.ground, dtype=self.precision, observe="stand", seed_rain=0.0, **({} if self.water is None else {"chunk": 1}),
                            dispersal="two_dt", support_m=max(300.0, 1.5 * self.grid.cell_m), disturbance=self.disturbance, **self.wind, **self.cfg)
         self.taxa = list(self.runner.lib.names)
-        drift.attach(self.runner, lambda: self.arriving)
         self.native = self.native and self.native(self.taxa)
         self.usual = drift.usual(self.taxa, "" if self.native is None else "today")
         self.drift(self.outside or self.usual)
@@ -121,7 +121,7 @@ class Trees(Process):
     def drift(self, how):
         """Set the seed that comes from outside the map."""
         lib = self.runner.lib.arrays(("disp_m", "seed_m2"))
-        self.arriving = drift.arriving(self.grid, self.taxa, lib["disp_m"], lib["seed_m2"], how, self.native)
+        self.arriving = self.ground.seed_in = drift.arriving(self.grid, self.taxa, lib["disp_m"], lib["seed_m2"], how, self.native)
         self.outside = how
 
     def run(self, t0, t1, fields):

@@ -82,6 +82,18 @@ def test_a_run_saved_before_deer_has_none(tmp_path):
     assert len(load(tmp_path / "s").parts) == 2
 
 
+def test_a_herd_saved_before_swims_were_counted_still_opens(tmp_path):
+    """Those saves lack `owed`. Expect it to be left out while nothing is owed, and kept once something is."""
+    w = build(ISLAND | {"deer": 20})
+    d = deer(w)
+    assert "herd/owed" not in d.state()
+    w.save(tmp_path / "old")
+    assert load(tmp_path / "old").digest() == w.digest()
+    d.herd.a["owed"][0] = 60.0
+    w.save(tmp_path / "new")
+    assert deer(load(tmp_path / "new")).herd.a["owed"][0] == 60.0
+
+
 def test_the_page_is_sent_every_season():
     """Expect one picture at once, then four a year for five years, each naming living deer on land."""
     import zlib
