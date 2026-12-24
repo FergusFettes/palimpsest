@@ -5,7 +5,7 @@ in vec2 a;void main(){gl_Position=vec4(a,0,1);}`;
 const FRAG = `#version 300 es
 precision highp float;precision highp int;
 out vec4 o;
-uniform vec2 uC,uRes,uSize,uCtx;uniform float uFell,uFc,uFt,uS,uCell,uEx,uStep,uRelief;uniform int uMode,uSmooth,uHas;
+uniform vec2 uC,uRes,uSize,uCtx;uniform float uFell,uFc,uFt,uS,uCell,uEx,uStep,uRelief;uniform int uMode,uSmooth,uHas,uCrown;
 uniform sampler2D uElev,uLand,uCE,uCL,uCol,uTree,uCover,uTree0,uCover0,uFelled;
 const vec3 L=normalize(vec3(-.55,-.6,.62));
 vec3 cov(vec2 q){return mix(texture(uCover0,q).rgb,texture(uCover,q).rgb,uFc);} // cover, height, burned
@@ -15,6 +15,21 @@ vec4 dw(float t){float a=1.-t;return vec4(-a*a,3.*t*t-4.*t,-3.*a*a+4.*a,t*t)/2.;
 vec3 spline(sampler2D T,vec2 q){ivec2 n=textureSize(T,0)-1;vec2 b=floor(q-.5),t=q-.5-b;vec4 X=w(t.x),Y=w(t.y),DX=dw(t.x),DY=dw(t.y);vec3 s=vec3(0);
  for(int j=0;j<4;j++)for(int i=0;i<4;i++){float v=texelFetch(T,clamp(ivec2(b)+ivec2(i-1,j-1),ivec2(0),n),0).r;s+=v*vec3(X[i]*Y[j],DX[i]*Y[j],X[i]*DY[j]);}return s;}
 vec3 ground(float e){vec3 c=mix(vec3(.80,.81,.60),vec3(.83,.77,.58),smoothstep(20.,220.,e));c=mix(c,vec3(.74,.66,.54),smoothstep(220.,520.,e));return mix(c,vec3(.80,.78,.74),smoothstep(560.,900.,e));}
+// colour, and the shape of its kind: 0 broad, 1 pointed, 2 low, 3 thin
+vec4 tree(vec2 u,vec2 q){vec2 J=uSmooth==1?vec2(h1(u+3.7)+h1(u+41.3),h1(u+17.9)+h1(u+53.1))-1.:vec2(0);ivec2 cl=clamp(ivec2(floor(q/uCell+.8*J)),ivec2(0),textureSize(uTree,0)/4-1),tx=cl*4+ivec2(vec2(h1(u+5.3),h1(u+29.9))*3.999);
+ vec4 a=texelFetch(uTree0,tx,0),b=texelFetch(uTree,tx,0);return vec4(mix(a.rgb,b.rgb,uFt),floor(b.a*3.+.5));}
+// Crowns in whole pixels, eight to a tree. Which pixels a tree fills hangs on its place alone, so it does not flicker.
+// v: from the tree, in half tree spacings, y down; z: the pixel's own chance; b: the tree's; returns brightness, or 0 outside.
+float above(vec2 v,int k,float r,float z,float b){float t=atan(v.y,v.x),l=length(v)/r;
+ if(k==1){l*=1.22;return l>.74+.42*z?0.:l<.28?1.24:v.x+v.y<-.1?1.04:.8;}
+ if(k==2){float m=9.;for(int i=0;i<3;i++){float a=6.28*b+2.1*float(i);m=min(m,length(v/r-.48*vec2(cos(a),sin(a)))/.5);}return m>.8+.4*z?0.:m<.4?1.1:.9;}
+ if(k==3){l*=1.12;if(l>.75+.45*z||(l>.35&&z>.8))return 0.;return v.x+v.y<0.?1.1:.92;}
+ l/=1.+.09*sin(3.*t+6.28*b)+.07*sin(5.*t+20.*b);if(l>.78+.36*z)return 0.;return l>.6&&v.x+v.y>.2*r?.76:v.x+v.y<-.35*r?1.12:.94+.08*z;}
+float beside(vec2 v,int k,float r,float z,float b,float e){float y=-v.y/r,x=v.x/r;if(y<0.)return 0.;float a=abs(x);
+ if(k==1){if(y>2.5)return 0.;if(y<.2)return a<e?.45:0.;float w=.74*(1.-(y-.2)/2.3)*(1.1-.35*fract(y*1.7+b));return a>max(w,e*.8)?0.:x<-.1?1.1:x>.22?.72:.92;}
+ if(k==2){float m=9.;for(int i=0;i<3;i++){float c=float(i)-1.;m=min(m,length(vec2(x-.5*c,y-.38-.14*sin(9.*b+2.*c))/vec2(.45,.42)));}return m>.85+.3*z?0.:y<.2?.74:x<0.?1.08:.94;}
+ if(k==3){if(y<.4&&a<e)return .5;vec2 q=vec2(x/.42,(y-1.2)/.95);float l=length(q);if(l>.85+.3*z||(l>.45&&z>.84))return 0.;return x<0.?1.12:.88;}
+ if(y<.36&&a<e*1.6)return .45;vec2 q=vec2(x/.95,(y-1.02)/.74);float l=length(q)/(1.+.13*sin(4.*atan(q.y,q.x)+6.28*b));if(l>.88+.22*z)return 0.;return q.x+(-q.y)<-.35?1.14:q.x-q.y>.45?.74:.93+.08*z;}
 void main(){
  vec2 f=vec2(gl_FragCoord.x,uRes.y-gl_FragCoord.y),p=uC+(f-.5*uRes)/uS;
  bool inn=all(greaterThanEqual(p,vec2(0)))&&all(lessThan(p,uSize));
@@ -24,7 +39,25 @@ void main(){
  else{E=vec3(0);M=vec3(0);k=uCell;}
  vec2 g=E.yz/k;vec3 n=normalize(vec3(-g*uEx,1.));float sh=dot(n,L)/L.z;sh=clamp(mix(1.,sh,uRelief),.5,1.28);
  vec3 c=ground(E.x);bool data=inn&&uMode==1;
- if(inn&&uMode==0){
+ if(inn&&uMode==0&&uCrown>0){
+  float s=max(8.,exp2(floor(log2(20./uS*(uRes.x>2200.?1.6:1.))))),P=s/8.;vec2 pp=(floor(p/P)+.5)*P,id=floor(pp/s);float best=-9.,down=-9.,char=0.,z=h1(floor(p/P)*1.37+7.7),lit=0.;vec3 hue=vec3(0);
+  c=mix(c,vec3(.33,.40,.25),.6*cov(pp/uSize).r);
+  for(int j=-1;j<=(uCrown==2?2:1);j++)for(int i=-1;i<=1;i++){vec2 u=id+vec2(i,j);float a=h1(u),b=h1(u+71.7),d=h1(u+13.1);vec2 q=(floor((u+.5+.36*(vec2(a,b)*2.-1.))*8.)+.5)*P;
+   if(any(lessThan(q,vec2(0)))||any(greaterThan(q,uSize)))continue;
+   vec3 cv=cov(q/uSize);vec2 v=(pp-q)/(.5*s);if(cv.b>.001&&h1(u+97.3)<cv.b)char=max(char,step(dot(v,v),.7+.5*z));
+   bool fell=false;if(uFell>0.){vec2 y=texture(uFelled,q/uSize).rg;fell=y.g>.001&&d>=y.r&&d<y.r+y.g;}
+   if(!fell&&(cv.r<.003||d>cv.r*1.02))continue;
+   vec4 t=tree(u,q);int k=int(t.a);float r=.72+.5*cv.g+.2*b,m,rank;
+   if(uCrown==2){r*=1.12;m=beside(v,k,r,z,b,.13/r);rank=q.y/s-id.y;}else if(uCrown==1){m=above(v,k,1.32*r,z,b);rank=a;}
+   else{float l=length(v)/(1.35*r);m=l>.75+.35*z?0.:(k==1?.86:.92)+.2*floor(3.*h1(floor(p/P)+3.3))/3.-(l>.72?.16:0.);rank=.35*a-l-.3*h1(floor(p/P)*.73+u);}
+   if(m<=0.)continue;
+   if(fell)down=max(down,rank);
+   if(!fell&&rank>best){best=rank;hue=t.rgb;lit=m;}}
+  if(lit>0.)c=hue*lit;
+  c=mix(c,vec3(.13,.10,.09),char*(lit>0.?.6:.82));
+  if(down>-9.)c=mix(c,vec3(.86,.10,.10)*(.86+.2*z),uFell);
+ }
+ if(inn&&uMode==0&&uCrown==0){
   float s=max(8.,exp2(floor(log2(10./uS*(uRes.x>2200.?1.6:1.)))));vec2 id=floor(p/s);float best=-1.,down=-1.,char=0.;vec3 red=vec3(0);
   c=mix(c,vec3(.33,.40,.25),.55*cov(p/uSize).r);
   for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){vec2 u=id+vec2(i,j);float a=h1(u),b=h1(u+71.7),d=h1(u+13.1);vec2 q=(u+.5+.42*(vec2(a,b)*2.-1.))*s;
@@ -33,7 +66,7 @@ void main(){
    float r=s*(.40+.30*cv.g+.12*b);vec2 v=(p-q)/r;float l=dot(v,v);if(l>1.)continue;
    if(uFell>0.&&a>down){vec2 z=texture(uFelled,q/uSize).rg;if(z.g>.001&&d>=z.r&&d<z.r+z.g){down=a;red=vec3(.86,.10,.10)*(.9+.12*b)*(1.-.17*dot(v,vec2(.62,.68))-.26*l*l);}}
    if(cv.r<.003||d>cv.r*1.02||a<best)continue;best=a;
-   vec2 J=uSmooth==1?vec2(h1(u+3.7)+h1(u+41.3),h1(u+17.9)+h1(u+53.1))-1.:vec2(0);ivec2 cl=clamp(ivec2(floor(q/uCell+.8*J)),ivec2(0),textureSize(uTree,0)/4-1),tx=cl*4+ivec2(vec2(h1(u+5.3),h1(u+29.9))*3.999);vec3 t=mix(texelFetch(uTree0,tx,0).rgb,texelFetch(uTree,tx,0).rgb,uFt);c=t*(.84+.13*b)*(1.-.17*dot(v,vec2(.62,.68))-.26*l*l);}
+   vec3 t=tree(u,q).rgb;c=t*(.84+.13*b)*(1.-.17*dot(v,vec2(.62,.68))-.26*l*l);}
   c=mix(c,vec3(.13,.10,.09),char*(best<0.?.82:.6));
   if(down>=0.)c=mix(c,red,uFell);
  }
@@ -66,7 +99,7 @@ export class Atlas {
     this.tex = {}; ["uElev", "uLand", "uCE", "uCL", "uCol", "uTree", "uCover", "uTree0", "uCover0", "uFelled"].forEach((n, i) => { this.tex[n] = [i, g.createTexture()]; g.uniform1i(g.getUniformLocation(pr, n), i); });
     this.u = n => g.getUniformLocation(pr, n);
     this.cam = {x: 0, y: 0, s: 1}; this.show = {rivers: true, names: true, contours: true, relief: true, cells: false}; this.moving = false;
-    this.mode = 0; this.fade = {uCover: 1, uTree: 1}; this.fell = 0; this.marks = () => {};
+    this.mode = 0; this.fade = {uCover: 1, uTree: 1}; this.fell = 0; this.crown = 0; this.marks = () => {};
   }
   put(n, w, h, kind, data, smooth) {
     const g = this.g, [i, t] = this.tex[n], F = {f: [g.R32F, g.RED, g.FLOAT], r: [g.R8, g.RED, g.UNSIGNED_BYTE], rg: [g.RG8, g.RG, g.UNSIGNED_BYTE], c: [g.RGBA8, g.RGBA, g.UNSIGNED_BYTE]}[kind];
@@ -117,7 +150,7 @@ export class Atlas {
   /** Draw as `lead` does: the same camera, fading and overlays, with a layer of its own. */
   follow(lead) { this.lead = lead; lead.twin = this; this.keep(); }
   leave() { if (this.lead) this.lead.twin = null; this.lead = null; }
-  keep() { const l = this.lead; if (l) Object.assign(this, {cam: l.cam, fade: l.fade, show: l.show, moving: l.moving, fell: l.fell, marks: l.marks}); }
+  keep() { const l = this.lead; if (l) Object.assign(this, {cam: l.cam, fade: l.fade, show: l.show, moving: l.moving, fell: l.fell, crown: l.crown, marks: l.marks}); }
   draw() { if (this.twin) this.twin.draw(); if (!this.due) { this.due = true; requestAnimationFrame(() => { this.due = false; this.now(); }); } }
   now() {
     if (!this.nx) return;
@@ -125,7 +158,7 @@ export class Atlas {
     const {r, w, h} = this.size(), g = this.g, u = this.u, c = this.cam;
     g.viewport(0, 0, this.el.width, this.el.height);
     g.uniform2f(u("uC"), c.x, c.y); g.uniform2f(u("uRes"), this.el.width, this.el.height); g.uniform2f(u("uSize"), this.W, this.H); g.uniform1f(u("uS"), c.s * r); g.uniform1f(u("uCell"), this.cell);
-    g.uniform1f(u("uFc"), this.fade.uCover); g.uniform1f(u("uFell"), this.fell); g.uniform1f(u("uFt"), this.fade.uTree); g.uniform1f(u("uEx"), this.ex); g.uniform1f(u("uRelief"), this.show.relief ? 1 : 0); g.uniform1i(u("uMode"), this.mode); g.uniform1i(u("uSmooth"), this.show.cells ? 0 : 1); g.uniform1i(u("uHas"), this.around ? 1 : 0);
+    g.uniform1f(u("uFc"), this.fade.uCover); g.uniform1f(u("uFell"), this.fell); g.uniform1f(u("uFt"), this.fade.uTree); g.uniform1f(u("uEx"), this.ex); g.uniform1f(u("uRelief"), this.show.relief ? 1 : 0); g.uniform1i(u("uMode"), this.mode); g.uniform1i(u("uSmooth"), this.show.cells ? 0 : 1); g.uniform1i(u("uCrown"), this.crown); g.uniform1i(u("uHas"), this.around ? 1 : 0);
     g.uniform2f(u("uCtx"), this.around ? this.around.x : 0, this.around ? this.around.y : 0);
     const st = [5, 10, 25, 50, 100, 250].find(v => v * this.ex * c.s > 1.3 * Math.sqrt(this.ex)) || 250; this.step = st; g.uniform1f(u("uStep"), this.show.contours ? st : 0);
     g.drawArrays(g.TRIANGLES, 0, 3);
