@@ -30,6 +30,8 @@ def main(cell=250, seed=1):
     trees.arriving = trees.ground.seed_in = zoom.seed_around(h, FROM, BOX, taxa, w.grid.shape, cell, lib["disp_m"], lib["seed_m2"])
     big = lambda: trees.crown_m2().reshape(10, k, 10, k, -1).sum((1, 3)) / ha  # noqa: E731
     first = big()
+    was, now = want, zoom.crowns(h, TO, BOX, taxa)
+    print(f"the filed maps of {FROM} and {TO} BP themselves: by square, off {100 * np.abs(was - now).sum(-1).mean() / now.sum(-1).mean():.0f}%")
     dense = crown.sum(-1)[area > 0] / area[area > 0]
     print(f"{cell} m, seed {seed}: no ground for {100 * lost.sum() / (want.sum() * ha):.1f}% of crowns; most crown on one habitat {dense.max():.1f} times its ground, {100 * (dense > 1.5).mean():.0f}% over 1.5 | {time.time() - t0:.0f} s")
     tell(taxa, "at opening", first, want)
