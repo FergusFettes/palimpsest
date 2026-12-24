@@ -59,6 +59,23 @@ class Herder {
     return w;
   }
 
+  /** Deer a km² around each cell, the mean of a year's seasons: counts within half a kilometre each way, over the land there. */
+  density(f: Frame): Float32Array {
+    const { nx, ny, c, land, cell_m } = app.W!, r = Math.max(1, Math.round(500 / cell_m)), shots = f.deer ?? [], w = nx + 1;
+    const herd = new Float64Array(w * (ny + 1)), dry = new Float64Array(w * (ny + 1)), n = new Float32Array(c), out = new Float32Array(c).fill(NaN);
+    for (const s of shots) { const m = s.length / 3; for (let i = 0; i < m; i++) n[s[2 * m + i]]++; }
+    for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++) {
+      const i = y * nx + x, k = (y + 1) * w + x + 1;
+      herd[k] = n[i] + herd[k - 1] + herd[k - w] - herd[k - w - 1];
+      dry[k] = land[i] + dry[k - 1] + dry[k - w] - dry[k - w - 1];
+    }
+    for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++) if (land[y * nx + x]) {
+      const a = Math.max(0, y - r) * w, b = Math.min(ny, y + r + 1) * w, p = Math.max(0, x - r), q = Math.min(nx, x + r + 1), sum = (t: Float64Array) => t[b + q] - t[a + q] - t[b + p] + t[a + p];
+      out[y * nx + x] = sum(herd) / Math.max(1, shots.length) / ((sum(dry) * cell_m ** 2) / 1e6);
+    }
+    return out;
+  }
+
   /** Draw them, `part` of the way through the year on show. */
   marks(x: CanvasRenderingContext2D, part: number) {
     const n = this.#shots.length;

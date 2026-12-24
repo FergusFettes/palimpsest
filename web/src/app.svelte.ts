@@ -183,6 +183,7 @@ class App {
       { ...live, ramp: undefined, key: "forest", label: "Forest", unit: "", step: 1, text: "Dots are a drawing, not single trees. How many shows the cover, and their colours, blended with the cell's average, follow each species' share." },
       ...W.layers.filter((l) => l.type === "ramp").map((l) => ({ ...live, group: l.group || "Forest", ramp: l.ramp || "green", key: l.key, label: named[l.key] ?? l.label, unit: l.unit, live: l.key, step: l.per, max: l.max, none: l.none, digits: 0,
         text: l.text || (l.key === "height" ? "Tallest tree in the cell." : "Share of the ground under crowns.") })),
+      ...(W.can_deer ? [{ ...live, group: "Deer", ramp: "peat", key: "herd", label: "Deer density", unit: "a km²", live: "herd", step: 1, max: 40, digits: 0, text: "Mean of the four seasons, within half a kilometre. From wights; the herds live on stand-in food, so numbers are not a finding." }] : []),
       { ...live, key: "basal", label: "Basal area", unit: "m²/ha", live: "basal", step: W.detail.per, max: 60, digits: 1, text: "Trunk area at chest height. Click a species in the table to see it alone." },
       ...(W.stops && W.kind !== "recorded" ? [{ ...live, ramp: undefined, key: "stops", label: "What stops a species", unit: "", step: 1, labels: W.stops.map((s) => s.label), colours: W.stops.map((s) => s.colour), data: new Uint16Array(c).fill(65535),
         text: "For the kind of ground in the cell that suits it best. Too cold, dry or wet: it would grow at under a tenth of its pace. The rest is told from cover and seed, not tried." }] : []),
@@ -205,7 +206,7 @@ class App {
     if (h.why !== "paint" && h.why !== "undo") painter.undo = 0;
     const frames = h.times.map((t) => ({ t }) as Frame);
     for (const k of h.layers) for (const f of frames) (f as unknown as Record<string, Uint8Array>)[k] = r.take(W.c);
-    if (h.felt) frames.forEach((f, i) => (f.felt = Object.fromEntries(Object.entries(h.felt!).map(([k, v]) => [k, v[i]])) as Felt));
+    if (h.felt) frames.forEach((f, i) => (f.felt = Object.fromEntries(Object.entries(h.felt!).map(([k, v]) => [k, v[i] ?? undefined])) as Felt));
     const last = frames[n - 1];
     last.end = { h, frame: last, total: r.take(W.c), share: r.take(W.c * W.detail.labels.length) };
     if (h.ms) this.rate = (n * 1000) / h.ms;

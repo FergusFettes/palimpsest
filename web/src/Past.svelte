@@ -14,6 +14,8 @@
   let at: { e: number; n: number } | null = $state(null);
 
   const years = $derived([...new Set(sides.flatMap((s) => got[s.run]?.h.years_bp ?? []))].sort((a, b) => b - a));
+  let diff = $state(false); // the second map shows how far the first is from it
+  $effect(() => { if (diff && sides.length > 1 && got[sides[1].run]?.h.layers.some((l) => l.key === sides[0].key) && sides[1].key !== sides[0].key) change(1, sides[1].run, sides[0].key); });
   let opening = $state(false), cell = $state(250), busy = $state("");
   const can = $derived(sides.some((s) => got[s.run]?.h.layers.some((l) => l.key.startsWith("crown_"))));
   /** Start a live world on the 10 km under the pointer, with what stands there in this frame. */
@@ -88,7 +90,7 @@
 <main id="past">
   <div id="pair">
     {#each sides as s, k (k)}
-      {#if got[s.run]}<PastMap run={got[s.run]} key={s.key} {list} {year} {relief} {at} {mark} {pick} hover={(p) => (at = p)} box={opening ? (e, n, bp) => openBox(s.run, bp, e, n) : null} bind:view change={(r, key) => change(k, r, key)} />{/if}
+      {#if got[s.run]}<PastMap run={got[s.run]} key={s.key} {list} {year} {relief} {at} {mark} {pick} hover={(p) => (at = p)} box={opening ? (e, n, bp) => openBox(s.run, bp, e, n) : null} bind:view first={k && diff ? got[sides[0].run] ?? null : null} change={(r, key) => change(k, r, key)} />{/if}
     {/each}
     {#if trouble}<p class="p note">{trouble}</p>{/if}
   </div>
@@ -102,6 +104,7 @@
       <label class="tick"><input type="checkbox" bind:checked={relief} />Relief</label>
       {#if can}<button class="b" aria-pressed={opening} title="Pick 10 km on the map and carry on from what stands there, live" onclick={() => (opening = !opening)}>Open a place</button>{/if}
       {#if opening}<label><small>Cells</small><select bind:value={cell}><option value={250}>250 m</option><option value={100}>100 m, slower</option><option value={1000}>1 km, coarse</option></select></label>{/if}
+      {#if sides.length > 1}<button class="b" aria-pressed={diff} title="Show on the right how much more the left has, cell by cell" onclick={() => (diff = !diff)}>Difference</button>{/if}
       <button class="b" onclick={second}>{sides.length > 1 ? "One map" : "Compare"}</button>
       <button class="b" onclick={() => (location.hash = "")}>Local worlds</button>
     </footer>

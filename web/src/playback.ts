@@ -107,6 +107,34 @@ export function draw(run: Run, a: About, data: Raw, frame: number, img: ImageDat
   }
 }
 
+export type Side = { run: Run; a: About; data: Raw; frame: number };
+/** What one run has more than another, by cell of the second, at the same place; NaN where either has none. */
+export function less(one: Side, two: Side): Float32Array {
+  const n = two.run.h.cells, out = new Float32Array(n).fill(NaN), H = two.run.h, G = one.run.h;
+  for (let i = 0; i < n; i++) {
+    const c = two.run.cell[i], v = two.data[two.frame * n + i];
+    if (!two.run.land[two.frame * n + i] || v === two.a.none) continue;
+    const x = Math.floor((H.west + ((c % H.nx) + 0.5) * H.cell_m - G.west) / G.cell_m), y = Math.floor((G.north - H.north + (((c / H.nx) | 0) + 0.5) * H.cell_m) / G.cell_m);
+    const j = x < 0 || y < 0 || x >= G.nx || y >= G.ny ? -1 : one.run.at[y * G.nx + x], k = one.frame * G.cells + j;
+    if (j < 0 || !one.run.land[k] || one.data[k] === one.a.none) continue;
+    out[i] = one.a.lo + one.data[k] * one.a.step - (two.a.lo + v * two.a.step);
+  }
+  return out;
+}
+
+const PLUS = ["#2166ac", "#92c5de", "#f4f2ea", "#f4a582", "#b2182b"].map(rgb);
+export const DIFF = `linear-gradient(90deg,${["#2166ac", "#92c5de", "#f4f2ea", "#f4a582", "#b2182b"]})`;
+export function drawLess(run: Run, d: Float32Array, frame: number, most: number, img: ImageData, relief: boolean) {
+  const n = run.h.cells, px = img.data;
+  for (let i = 0; i < n; i++) {
+    const p = 4 * run.cell[i];
+    if (!run.land[frame * n + i]) { px[p + 3] = 0; continue; }
+    const v = d[i], q = 2 + 2 * Math.max(-1, Math.min(1, v / most)), j = Math.min(3, q | 0), s = relief ? run.shade[i] : 1;
+    for (let k = 0; k < 3; k++) px[p + k] = (Number.isNaN(v) ? 200 : PLUS[j][k] + (PLUS[j + 1][k] - PLUS[j][k]) * (q - j)) * s;
+    px[p + 3] = 255;
+  }
+}
+
 export function read(run: Run, a: About, data: Raw, frame: number, x: number, y: number): { text: string } | null {
   const { h } = run;
   if (x < 0 || y < 0 || x >= h.nx || y >= h.ny) return null;

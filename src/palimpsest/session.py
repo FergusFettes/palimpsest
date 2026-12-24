@@ -140,6 +140,9 @@ class Live:
                 head["felt"] = {k: [round(float(v[k]), 2) for v in years] for k in years[0]}
         herd = []
         if self.deer:
+            told = [self.deer.years.pop(t // YEAR - 1, {}) for t, _ in frames] if ms else []
+            if any(y.get("deer") or y.get("died") for y in told):
+                head["felt"] = head.get("felt", {}) | {k: [None if (v := y.get(k)) is None else round(float(v), 1) for y in told] for k in ("deer", "born", "died", "fat")}
             seen, ends = self.deer.film() or [(w.t, self.deer.places())], [-1, *(t for t, _ in frames)]
             shots = [[p for t, p in seen if a < t <= b] for a, b in zip(ends, ends[1:], strict=False)]
             herd = [p for s in shots for p in s]

@@ -14,6 +14,8 @@
     { name: "Summer rain", unit: "mm", digits: 0, tip: "June to August together", of: felt("rain") },
     { name: "Thirst met", unit: "%", digits: 0, tip: "Of the water the trees could have used while growing, what they got. A low year is a drought", of: felt("drink") },
   ];
+  ALL.push({ name: "Deer", unit: "", digits: 0, tip: "How many at the end of the year", of: felt("deer") }, { name: "Deer born", unit: "", digits: 0, tip: "In the year", of: felt("born") },
+    { name: "Deer died", unit: "", digits: 0, tip: "In the year, of anything", of: felt("died") }, { name: "Leanest fat", unit: "%", digits: 1, tip: "Mean fat of the herd in its leanest month, share of live weight. Low means hunger", of: felt("fat") });
   const WIDE = 150, HIGH = 17, LOSS = 3; // points of cover lost in a year that are marked
 
   let at = $state<number | null>(null);

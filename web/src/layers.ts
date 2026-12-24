@@ -1,12 +1,13 @@
 // Turning numbers into the pictures on the map.
 import { app } from "./app.svelte";
 import type { Atlas } from "./atlas.js";
+import { herder } from "./herder.svelte";
 import { RAMPS } from "./ramps";
 import type { Layer, World } from "./types";
 import { MONTH, rgb } from "./util";
 
 export { RAMPS };
-export const GROUPS = ["Forest", "Storms", "Fire", "Water", "Climate", "Ground"];
+export const GROUPS = ["Forest", "Deer", "Storms", "Fire", "Water", "Climate", "Ground"];
 export const NONE = 65535;
 
 const lively = new WeakMap<Layer, { of: unknown; solo: number | null; v: Float32Array }>();
@@ -21,6 +22,7 @@ export function values(l: Layer): Float32Array {
 }
 
 function living(l: Layer): Float32Array {
+  if (l.live === "herd") return herder.density(app.F!);
   const W = app.W!, { land } = W;
   if (l.live === "basal") {
     const T = W.detail.labels.length, { E, solo } = app;
@@ -41,7 +43,7 @@ function still(l: Layer): Float32Array {
 
 /** Lowest and highest value of the colours, so that every month is drawn on one scale. */
 export function range(l: Layer): [number, number] {
-  if (l.live === "blown" || l.live === "fallen") { // fitted, so a mild storm shows
+  if (l.live === "blown" || l.live === "fallen" || l.live === "herd") { // fitted, so a mild storm shows
     const most = values(l).reduce((m, v) => (v > m ? v : m), 0);
     return [0, [2, 5, 10, 20, 50, 100, 200].find((v) => v >= most) ?? l.max!];
   }

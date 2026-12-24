@@ -1,10 +1,11 @@
 <script lang="ts">
-  import { draw, floor, layer, means, read, type Entry, type Event, type Run } from "./playback";
+  import { untrack } from "svelte";
+  import { DIFF, draw, drawLess, floor, layer, less, means, read, type Entry, type Event, type Run } from "./playback";
   import { RAMPS } from "./ramps";
   import { fmt, sum, toRef, words } from "./util";
 
   type View = { x: number; y: number; s: number };
-  let { run, key, list, year, relief, at, hover, view = $bindable(), mark, pick, change, box: want }: { box: ((e: number, n: number, bp: number) => void) | null; run: Run; key: string; list: Entry[]; year: number; relief: boolean; at: { e: number; n: number } | null; hover: (p: { e: number; n: number } | null) => void; view: View; mark: Event | null; pick: (e: Event | null) => void; change: (run: string, key?: string) => void } = $props();
+  let { run, key, list, year, relief, at, hover, view = $bindable(), mark, pick, change, box: want, first = null }: { first?: Run | null; /* take this run's layer of the same name and show how much more it has */ box: ((e: number, n: number, bp: number) => void) | null; run: Run; key: string; list: Entry[]; year: number; relief: boolean; at: { e: number; n: number } | null; hover: (p: { e: number; n: number } | null) => void; view: View; mark: Event | null; pick: (e: Event | null) => void; change: (run: string, key?: string) => void } = $props();
 
   let box: HTMLDivElement, canvas: HTMLCanvasElement, w = $state(0), h = $state(0), data: Awaited<ReturnType<typeof layer>> | null = $state.raw(null), of = $state(""), failed = $state(""), line: (number | null)[][] = $state.raw([]);
   const H = $derived(run.h), a = $derived(H.layers.find((l) => l.key === key)!), km = $derived(H.cell_m / 1000);
@@ -24,6 +25,33 @@
     failed = "";
     layer(r, l).then((d) => { if (id === run.name + "/" + key) { data = d; of = id; } }).catch((e: Error) => (failed = e.message));
   });
+  const same = $derived(first?.h.layers.find((l) => l.key === key && !l.labels) ?? null);
+  let others: Awaited<ReturnType<typeof layer>> | null = $state.raw(null), otherOf = $state("");
+  $effect(() => {
+    if (!first || !same) return;
+    const id = first.name + "/" + key;
+    layer(first, same).then((d) => { others = d; otherOf = id; }).catch((e: Error) => (failed = e.message));
+  });
+  const more = $derived.by(() => {
+    if (!first || !same || !ready || a.labels || otherOf !== first.name + "/" + key) return null;
+    const k = first.h.years_bp.findIndex((y) => y <= year);
+    return less({ run: first, a: same, data: others!, frame: k < 0 ? first.h.years_bp.length - 1 : k }, { run, a, data: data!, frame });
+  });
+  let most = $state(1), mostOf = "";
+  $effect.pre(() => { // the colours reach the largest difference met so far, but for one cell in fifty, so that years can be told apart
+    if (!more) return;
+    const id = `${first!.name}/${run.name}/${key}`, some = more.filter((v) => !Number.isNaN(v)).map(Math.abs).sort(), p = some[(some.length * 0.98) | 0] || a.step, t = 10 ** Math.floor(Math.log10(p));
+    const nice = [1, 2, 5, 10].find((k) => k * t >= p * 0.999)! * t;
+    if (id !== mostOf || nice > untrack(() => most)) { mostOf = id; most = nice; }
+  });
+  const gap = $derived.by(() => { if (!more) return null; let s = 0, n = 0; for (const v of more) if (!Number.isNaN(v)) { s += v; n++; } return n ? s / n : null; });
+  const signed = (v: number) => `${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(v).toFixed(a.digits ?? 0)} ${a.unit}`;
+  const under = $derived.by(() => {
+    if (!more || !at) return "";
+    const x = Math.floor((at.e * 1000 - H.west) / H.cell_m), y = Math.floor((H.north - at.n * 1000) / H.cell_m), i = x < 0 || y < 0 || x >= H.nx || y >= H.ny ? -1 : run.at[y * H.nx + x];
+    return i < 0 || Number.isNaN(more[i]) ? "" : signed(more[i]);
+  });
+
   $effect(() => {
     const id = run.name + "/" + key, keys = mix ? shares.map((l) => l.key) : a.labels ? [] : [key];
     line = [];
@@ -36,7 +64,8 @@
     if (!view.s) view = { x: H.west / 1000 + (H.nx * km) / 2, y: H.north / 1000 - (H.ny * km) / 2, s: Math.min(w / (H.nx * km), h / (H.ny * km)) * 0.96 };
     if (!pic || pic.width !== H.nx || pic.height !== H.ny) { pic = document.createElement("canvas"); pic.width = H.nx; pic.height = H.ny; img = new ImageData(H.nx, H.ny); }
     if (!ready) return;
-    draw(run, a, data!, frame, img!, relief);
+    if (first && !more) return;
+    if (more) drawLess(run, more, frame, most, img!, relief); else draw(run, a, data!, frame, img!, relief);
     pic.getContext("2d")!.putImageData(img!, 0, 0);
     show();
   });
@@ -112,12 +141,13 @@
     {/if}
     {#if corner}{const q = $derived(px(corner.e * 1000, (corner.n + 10) * 1000))}<i class="box" style:left="{q.x}px" style:top="{q.y}px" style:width="{10 * view.s}px" style:height="{10 * view.s}px"></i>{/if}
     {#if at}<i class="cross" style:left="{w / 2 + (at.e - view.x) * view.s}px" style:top="{h / 2 + (view.y - at.n) * view.s}px"></i>{/if}
-    {#if failed}<p class="p note">{failed}</p>{:else if !ready}<p class="p note">Reading {a.label.toLowerCase()}</p>{:else if over}<p class="p note ended">{over}{words(over.includes("ends") ? H.years_bp.at(-1)! : H.years_bp[0])}</p>{/if}
+    {#if failed}<p class="p note">{failed}</p>{:else if !ready}<p class="p note">Reading {a.label.toLowerCase()}</p>{:else if first && !same}<p class="p note">{first.h.title} has no such layer to take away</p>{:else if over}<p class="p note ended">{over}{words(over.includes("ends") ? H.years_bp.at(-1)! : H.years_bp[0])}</p>{/if}
   </div>
   <div class="under">
     <div class="key">
-      <div class="row"><b>{a.label}</b><span>{spot && at ? `${at.e >= 0 && at.n >= 0 && at.e < 700 && at.n < 1300 ? toRef((at.e / 10) | 0, (at.n / 10) | 0) + ", " : ""}${spot.text}` : ""}</span></div>
+      <div class="row"><b>{more ? `${a.label}: left less right` : a.label}</b><span>{more ? under : spot && at ? `${at.e >= 0 && at.n >= 0 && at.e < 700 && at.n < 1300 ? toRef((at.e / 10) | 0, (at.n / 10) | 0) + ", " : ""}${spot.text}` : ""}</span></div>
       {#if a.labels}<div class="kinds">{#each a.labels as l, k (l)}<span><i style:background={a.colours![k]}></i>{l}</span>{/each}</div>
+      {:else if more}<div class="bar" style:background={DIFF}></div><div class="row"><small>Right has {fmt(most)} more</small><small>{gap === null ? "" : `On average ${signed(gap)}`}</small><small>Left has {fmt(most)} {a.unit} more</small></div><small>Grey: only one of them has land there.</small>
       {:else}<div class="bar" style:background="linear-gradient(90deg,{RAMPS[a.ramp]})"></div><div class="row"><small>{ready ? fmt(floor(a, data!), floor(a, data!) % 1 ? 1 : 0) : ""}</small><small>{a.max} {a.unit} or more</small></div>{/if}
       {#if a.text}<small>{a.text}</small>{/if}
       <small>{H.credit}</small>

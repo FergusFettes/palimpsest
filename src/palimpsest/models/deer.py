@@ -83,6 +83,7 @@ class Deer(Process):
         self.water = share[..., treeless].sum(-1)
         self.filming, self._film = False, []
         self.births = self.deaths = 0  # since the last film
+        self.years, self._year = {}, [0, 0, None]  # by year, for the page: how many, born, died, and the mean fat of the leanest month
 
     @staticmethod
     def fits(cell_m: float, km2: float) -> bool:
@@ -121,12 +122,26 @@ class Deer(Process):
         for t in range(t0, t1):
             if not h.n:
                 h.month = t + 1
+                self._tell(t)
                 continue
             m = h.step(self.food.food(h.month, h.standing))
             self.births += m.births
             self.deaths += len(m.deaths)
+            self._year[0] += m.births
+            self._year[1] += len(m.deaths)
+            if h.n:
+                fat = 100 * float(h.fat_share.mean())
+                self._year[2] = fat if self._year[2] is None else min(fat, self._year[2])
+            self._tell(t)
             if self.filming and (t + 1) % SEASON == 0:
                 self._film.append((t + 1, self.places()))
+
+    def _tell(self, t):
+        """Close the books of a year with its last month."""
+        if self.filming and (t + 1) % 12 == 0:
+            born, died, fat = self._year
+            self.years[t // 12] = {"deer": self.herd.n, "born": born, "died": died} | ({} if fat is None else {"fat": fat})
+            self._year = [0, 0, None]
 
     def turn(self, knob, value):
         h = self.herd
