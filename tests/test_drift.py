@@ -5,7 +5,7 @@ import pytest
 
 from palimpsest.build import build, load, replay
 from palimpsest.commands import Drift
-from palimpsest.models.drift import arriving, beyond, usual
+from palimpsest.models.drift import arriving, beyond, ring, usual
 from palimpsest.parts import YEAR, Grid
 
 ISLAND = dict(world="island", size=32)
@@ -26,6 +26,32 @@ def test_a_wood_beyond_the_edge_sends_what_its_seed_curve_says():
         want = (1 / (2 * u[k]) * (1 + x**2 / u[k] ** 2) ** -1.5).sum() * 5
         assert got[49:51, k].mean() == pytest.approx(want, rel=0.02)
     assert np.allclose(beyond(20, 50.0, u).reshape(2, 10, 2).mean(1), beyond(2, 500.0, u)) and (np.diff(got, axis=0) < 0).all()
+
+
+def test_a_ring_of_large_cells_sends_what_each_holds():
+    u, seeds = np.array([30.0, 127.0]), np.array([10.0, 20.0])
+    crown = np.zeros((7, 7, 2))
+    crown[3, 2] = [4000, 2000]  # the kilometre west of a 1 km box
+    got = ring((20, 20), 50.0, crown, 1000.0, u, seeds)
+    g = np.arange(2.5, 1000, 5.0)  # the same added up point by point from weald's curve
+    for k in range(2):
+        for row, col in ((10, 0), (2, 1), (10, 6)):
+            sub = np.arange(2.5, 50, 5.0)
+            x, y = np.meshgrid(col * 50 + sub, row * 50 + sub)
+            r2 = (x[..., None, None] + 1000 - g[None, None, None]) ** 2 + (y[..., None, None] - g[None, None, :, None]) ** 2
+            want = (1 / (np.pi * u[k] ** 2) * (1 + r2 / u[k] ** 2) ** -2).sum((2, 3)).mean() * 25 * crown[3, 2, k] / 1e4 * seeds[k]
+            assert got[row, col, k] == pytest.approx(want, rel=0.01)
+    assert (ring((20, 20), 50.0, np.where(np.arange(49).reshape(7, 7, 1) == 24, 5000.0, 0), 1000.0, u, seeds) == 0).all()
+
+
+def test_a_ring_agrees_with_an_endless_wood_beyond_one_edge():
+    """Far from the corners, and with a rim wide enough for the wood to seem endless."""
+    u, seeds, crown = np.array([44.0]), np.array([1.0]), np.zeros((21, 21, 1))
+    crown[:, :10] = 1e4
+    got = ring((20, 20), 50.0, crown, 1000.0, u, seeds)
+    assert np.allclose(got[10, :, 0], beyond(20, 50.0, u)[:, 0], rtol=0.02)
+    with pytest.raises(ValueError, match="rim"):
+        ring((20, 20), 50.0, np.zeros((7, 6, 1)), 1000.0, u, seeds)
 
 
 def test_sides_mix_and_amount():

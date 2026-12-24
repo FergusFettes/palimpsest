@@ -9,6 +9,9 @@ A whole number of months from the start. At each moment the loop does three thin
 2. Actors whose turn it is get a view and return commands.
 3. Commands sent for this moment are carried out.
 
+The setting `begins` gives year 0 a date, 1000 to 2100; 0 is a world without dates. With recorded weather a dated year has
+its own weather where the record reaches (1950 to 2025), and one after it is dealt from the last 30 recorded.
+
 ## Processes
 
 A process acts everywhere, at each of its steps. Subclass `Process` and declare:

@@ -19,13 +19,13 @@
 
   const under = $derived.by(() => {
     const m = at === null ? undefined : app.hist[Math.round(at * (app.hist.length - 1))];
-    if (!m) return `Year ${fmt(app.hist[0]?.y ?? 0)}`;
+    if (!m) return app.tell(app.hist[0]?.y ?? 0);
     const t = sum(m.mean), top = m.mean.map((v, i): [number, number] => [v, i]).sort((a, b) => b[0] - a[0]).slice(0, 3).filter((a) => a[0] > 0.05);
-    return `Year ${fmt(m.y)}: ${top.map(([v, i]) => `${app.W!.detail.labels[i]} ${fmt((100 * v) / t)}%`).join(", ") || "no trees"}`;
+    return `${app.tell(m.y)}: ${top.map(([v, i]) => `${app.W!.detail.labels[i]} ${fmt((100 * v) / t)}%`).join(", ") || "no trees"}`;
   });
 </script>
 
 <div id="past">
   <canvas id="hist" aria-label="Share of each species over time" bind:this={canvas} bind:clientWidth={wide} bind:clientHeight={high} onmousemove={(e) => (at = e.offsetX / wide)} onmouseleave={() => (at = null)}></canvas>
-  <div id="histcap"><small>{under}</small><small>Year {fmt(app.hist.at(-1)?.y ?? 0)}</small></div>
+  <div id="histcap"><small>{under}</small><small>{app.tell(app.hist.at(-1)?.y ?? 0)}</small></div>
 </div>

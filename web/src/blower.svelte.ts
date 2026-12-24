@@ -41,7 +41,7 @@ class Blower {
       if (!r) return;
       this.last = { world, gust, year: r.year, did: r.did };
       this.#redden();
-      app.say(`Year ${fmt(r.year)}: the storm felled ${fmt(r.did["stems felled"])} trees.`);
+      app.say(`${app.tell(r.year)}: the storm felled ${fmt(r.did["stems felled"])} trees.`);
     });
   }
 }

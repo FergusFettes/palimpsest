@@ -14,7 +14,7 @@ class Lighter {
     const { month, dry_days, wind, source, hours } = this;
     app.serial(async () => {
       const r = await app.send<{ did: Record<string, number> }>("light", { place, how: { month, dry_days, wind, source, hours } });
-      if (r) app.say(`Year ${fmt(r.year)}: it burned ${r.did.ha < 0.1 ? "under 0.1" : fmt(r.did.ha, r.did.ha < 100 ? 1 : 0)} ha and killed ${fmt(r.did["stems killed"])} trees.`);
+      if (r) app.say(`${app.tell(r.year)}: it burned ${r.did.ha < 0.1 ? "under 0.1" : fmt(r.did.ha, r.did.ha < 100 ? 1 : 0)} ha and killed ${fmt(r.did["stems killed"])} trees.`);
     });
   }
 

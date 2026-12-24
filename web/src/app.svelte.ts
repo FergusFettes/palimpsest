@@ -57,6 +57,9 @@ class App {
   worlds = $state(false);
 
   year = $derived(this.F ? Math.floor(this.F.t / 12) : 0);
+  /** A year as it is told: its date, where the world has dates. */
+  dated = $derived((this.W?.settings.begins ?? 0) > 0);
+  tell = (y: number) => (this.dated ? String(this.W!.settings.begins! + y) : `Year ${y.toLocaleString("en-GB")}`);
   recorded = $derived(this.W?.kind === "recorded");
   layer = $derived(this.G && (this.G.layers.find((l) => l.key === this.view) ?? this.G.layers[0]));
   second = $derived(this.G && (this.G.layers.find((l) => l.key === this.other) ?? this.G.layers[0]));
@@ -324,7 +327,7 @@ class App {
       await this.ground(true);
       painter.world();
       paint();
-      this.say(`From year ${r.year.toLocaleString("en-GB")}: ${k.label.toLowerCase()} ${value} ${k.unit}.`);
+      this.say(`From ${this.tell(r.year).toLowerCase()}: ${k.label.toLowerCase()} ${value} ${k.unit}.`);
     });
   }
 
@@ -336,7 +339,7 @@ class App {
       const r = await this.send<{ area_ha: number; cost: number; did: Record<string, number> }>("command", { actor: this.me, kind, place, size: this.radius, what, path: path.length > 1 ? path : [] });
       if (!r) return;
       const n = (v: number, d = 0) => v.toLocaleString("en-GB", { minimumFractionDigits: d, maximumFractionDigits: d });
-      this.say(`Year ${n(r.year)}: ${kind === "clear" ? "cleared" : `planted ${what} on`} ${n(r.area_ha, 1)} ha${this.actor?.free ? "" : ` for ${n(r.cost)} work`}. ${Object.entries(r.did).map(([k, v]) => `${v.toLocaleString("en-GB")} ${k}`).join(", ")}.`);
+      this.say(`${this.tell(r.year)}: ${kind === "clear" ? "cleared" : `planted ${what} on`} ${n(r.area_ha, 1)} ha${this.actor?.free ? "" : ` for ${n(r.cost)} work`}. ${Object.entries(r.did).map(([k, v]) => `${v.toLocaleString("en-GB")} ${k}`).join(", ")}.`);
     });
   }
 

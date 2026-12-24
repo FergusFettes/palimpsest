@@ -32,7 +32,7 @@
 
 {#if rows.length}
   <div id="weather" role="group" aria-label="The last years, one by one" onmousemove={over} onmouseleave={() => (at = null)}>
-    <small class="cap">{at === null ? `Last ${fmt(years.length)} years` : `Year ${fmt(years[i].y)}`}{#if falls.length}<em>Red: cover fell sharply</em>{/if}</small>
+    <small class="cap">{at === null ? `Last ${fmt(years.length)} years` : app.tell(years[i].y)}{#if falls.length}<em>Red: cover fell sharply</em>{/if}</small>
     {#each rows as r (r.name)}
       <span title={r.tip}>{r.name}</span>
       <svg viewBox="0 0 {WIDE} {HIGH}" preserveAspectRatio="none" aria-hidden="true">
