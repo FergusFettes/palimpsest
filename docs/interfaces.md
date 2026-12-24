@@ -19,6 +19,7 @@ A process acts everywhere, at each of its steps. Subclass `Process` and declare:
 | `exchange` | months between publications, a multiple of `step`. It sets how old its fields can be when others read them |
 | `reads` | field name -> `"last"`, as it stood when the step began, or `"mean"`, weighted by time over the step |
 | `writes` | fields it publishes. Each field has one writer |
+| `events` | written fields that are zero unless something happened. A quiet one is not published again, so nothing stops to read it |
 | `visible` | written fields that actors may see |
 | `handles` | command kinds that change it |
 | `knobs` | settings an experimenter may turn |
@@ -63,6 +64,30 @@ answers with stems and basal area felled, and stems standing and felled by heigh
 the experiments; a world's `drift` setting is the same thing from month 0. With no `edges` the amount is seeds per m² a year, the same everywhere. With edges it is the
 crown cover of a wood beyond them, whose seed comes in by weald's dispersal curve and seed numbers. weald only takes one number for all species, so `models/drift.py` adds
 the field inside its runner.
+
+**A fire lit by hand** (`Light(time, place, how)`) is an experiment too. `how` holds `month`, `dry_days`, `wind` in m/s, `source` (the bearing it blows from) and `hours`.
+The part with `lights = True` runs it to its end, and every part with `burns = True` gets `burn(event)` at once.
+
+## Fire
+
+`disturbance` chooses what kills besides age and want: `reset` (weald's own, whole stands once in 300 years, the default), `none`, `fire`, `storm` or `storm+fire`. The reset stands for
+fire and storms, so it is off when either is on; any other name stops the run. wold's scour is water and stays separate.
+
+| Who | Publishes | Meaning |
+|---|---|---|
+| fire | `burned` (cell, habitat) | share of the stand that burned this year, 0 to 1 |
+| fire | `fire_intensity` (cell) | how hard, in kW per metre of front; the hardest, if two fires met |
+| trees | `cover_needle`, `cover_broad` (cell) | crown cover of needle trees and of broadleaves, 0 to 1. The rest is open ground and burns as heather |
+| ground | `dtr` (cell, month) | gap between day's high and night's low, °C |
+
+Both fire fields are published at the end of a year. Trees apply them before they grow the next one.
+
+**weald decides which trees die**, by its `Runner.burn`, from species, trunk and intensity. Burnt broadleaves do not sprout again yet.
+**Wanted:** fuel, from whoever comes to hold it: fine litter, grass and dwarf shrubs, in kg/m².
+**Wanted from wold:** wind speed and direction, humidity, days with rain and lightning, by month. Until then `models/fire.py` uses the stand-ins listed at its top.
+Storms could use the same two-part form: a share and a strength per stand.
+
+**Not modelled:** burning peat and soil, fires that last more than half a day, fire fighting, spotting, what fire does to soil.
 
 ## Actors
 

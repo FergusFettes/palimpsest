@@ -20,7 +20,7 @@ from pathlib import Path
 import numpy as np
 
 from .actors import POLICIES, view_of
-from .commands import Account, Blow, Command, Drift, Experiment, Paint, Refused, judge
+from .commands import Account, Blow, Command, Drift, Experiment, Light, Paint, Refused, judge
 from .parts import YEAR, Board, Fields, Grid, Process, painted
 
 
@@ -65,7 +65,7 @@ class World:
     def _post(self, p: Process, fields: Fields):
         if set(fields) != set(p.writes):
             raise ValueError(f"{p.name} published {sorted(fields)}, declared {sorted(p.writes)}")
-        self.board.post(self.t, fields)
+        self.board.post(self.t, fields, p.events)
 
     # ---- time ------------------------------------------------------------------------------------
 
@@ -190,6 +190,30 @@ class World:
         part.turn(e.knob, float(e.value))
         self._post(part, part.publish())
         return self._record(self.experiments, out | {"ok": True})
+
+    def light(self, f: Light) -> dict:
+        """Start a fire by hand, now. It runs to its end at once."""
+        out = {"type": "light"} | f.as_dict() | {"time": self.t}
+        part = next((p for p in self.parts if p.lights), None)
+        x, y = f.place
+        inside = 0 <= x < self.grid.nx * self.grid.cell_m and 0 <= y < self.grid.ny * self.grid.cell_m
+        try:
+            if self.scientific:
+                raise Refused("this run is marked scientific")
+            if part is None:
+                raise Refused("this world has no fire")
+            if not inside or not self.grid.land[int(y // self.grid.cell_m), int(x // self.grid.cell_m)]:
+                raise Refused("there is no land there")
+            self._catch_up()
+            event, did = part.light(f.place, f.how)
+        except Refused as e:
+            return self._record(self.experiments, out | {"ok": False, "reason": str(e)})
+        for p in self.parts:
+            if p.burns:
+                did |= p.burn(event)
+            if p.burns or p is part:
+                self._post(p, p.publish())
+        return self._record(self.experiments, out | {"ok": True, "did": did})
 
     def blow(self, b: Blow) -> dict:
         """Send one storm over the whole map, now."""
@@ -343,6 +367,8 @@ class World:
                 new = self.set_free(e["name"], e["free"])
             elif e["type"] == "paint":
                 new = self.paint(Paint.from_dict(e))
+            elif e["type"] == "light":
+                new = self.light(Light.from_dict(e))
             elif e["type"] == "blow":
                 new = self.blow(Blow.from_dict(e))
             elif e["type"] == "drift":

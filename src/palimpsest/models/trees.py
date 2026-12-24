@@ -31,6 +31,8 @@ HEIGHT = dict(establishment="weald", gdd_scale="forclim", growth_state="height",
 MODELS = {"light": dict(n_bins=20), "full": dict(n_bins=40), "height": dict(n_bins=20) | HEIGHT}
 PLANTED_PER_HA = 2500.0
 MOST_STEMS_HA = 10_000.0  # young trees have small crowns: without a limit, 80% cover of seedlings is a million stems
+NEEDLES = ("pine", "juniper", "yew")
+FALLEN_PER = 2.0  # stems per ha a century to one step of the map of storm-felled trees
 AGES = 8  # ages drawn from a range
 LONGEST = 800  # years a growth curve runs
 I = {k: i for i, k in enumerate(RAW)}
@@ -73,22 +75,31 @@ class Trees(Process):
     drifts = True
     blows = True
 
-    def __init__(self, classes, model="light", exchange_years=5, precision="float64", seed=None, native=None, water=None, wet=False):
-        """native: a function from species names to how native each is in each cell, or None for a world that is nowhere."""
+    def __init__(self, classes, model="light", exchange_years=5, precision="float64", seed=None, native=None, water=None, wet=False, disturbance="reset", storm_adapt=0.0):
+        """native: a function from species names to how native each is in each cell, or None for a world that is nowhere.
+        disturbance: "reset" is weald's own stand-in for storms and fire, a stand wiped once in 300 years. Under anything else it is off.
+        storm_adapt: how far trees are used to the wind of their place, 0 to 1. At 0 a gust fells as many on a hilltop as in a sheltered lowland."""
         self.exchange = exchange_years * YEAR
         self.precision = precision
         self.classes, self.cfg, self.outside = classes, MODELS[model] | {"wet_rule": "limits" if wet else "weald"}, seed or None
         self.native, self.water = native, water
         self.filming, self._film = False, []
+        self.disturbance = disturbance
+        self.wind = {"storm_adapt": float(storm_adapt)} if self.windy else {}
+        if self.windy:
+            self.reads = self.reads | {"gust": "last", "gust_50": "last"}
+        if self.burns:
+            self.reads = self.reads | {"burned": "last", "fire_intensity": "last"}
+            self.writes += ("cover_needle", "cover_broad")
 
     def start(self, grid, seed):
         self.grid, self.seed = grid, seed
         return {k: np.zeros(grid.shape) for k in self.writes}
 
     def begin(self, fields):
-        self.ground = BoardGround(self.grid, self.classes, fields, self.water)
+        self.ground = BoardGround(self.grid, self.classes, self._ground(fields), self.water)
         self.runner = make(recipe.load("forclim-like"), self.ground, dtype=self.precision, observe="stand", seed_rain=0.0, **({} if self.water is None else {"chunk": 1}),
-                           dispersal="two_dt", support_m=max(300.0, 1.5 * self.grid.cell_m), **self.cfg)
+                           dispersal="two_dt", support_m=max(300.0, 1.5 * self.grid.cell_m), disturbance=self.disturbance, **self.wind, **self.cfg)
         self.taxa = list(self.runner.lib.names)
         drift.attach(self.runner, lambda: self.arriving)
         self.native = self.native and self.native(self.taxa)
@@ -97,8 +108,9 @@ class Trees(Process):
         self.trees = self.runner.init_state(0)
         self.acts = 0
         # stems since year 0, by taxon: standing = recruited + planted - died - felled
-        self.ledger = {k: np.zeros(len(self.taxa)) for k in ("recruited", "died", "planted", "felled")}
+        self.ledger = {k: np.zeros(len(self.taxa)) for k in ("recruited", "died", "planted", "felled", *(["burned"] if self.burns else []))}
         self.blown = np.zeros(self.grid.shape)  # share of basal area felled by the last storm sent by hand
+        self.fallen, self.years = np.zeros(self.grid.shape), 0  # stems felled by the yearly storms, over how many years
         self._look = jax.jit(self._observe)
         self.seen = self._see()
 
@@ -113,7 +125,9 @@ class Trees(Process):
         self.outside = how
 
     def run(self, t0, t1, fields):
-        self.ground.now = fields
+        self.ground.now = self._ground(fields)
+        if "burned" in fields and fields["burned"].any():  # last year's fires, before this year's growth
+            self._burn(fields, [self.seed, 0xF14E, t0 // YEAR])
         y, end, block = t0 // YEAR, t1 // YEAR, self.exchange // YEAR
         while y < end:
             # Whole exchanges in one call, single years around a command: two lengths to compile, the same bits.
@@ -123,11 +137,40 @@ class Trees(Process):
             for k, col in (("recruited", "recruits"), ("died", "deaths")):
                 self.ledger[k] += raw[..., I[col]].sum((0, 1, 2, 3), dtype=float)
             for i in range(n):
+                self.fallen = self.fallen + raw[i][..., I["felled"]].sum((2, 3), dtype=float)
+                self.years += 1
                 if self.filming or y + i + 1 == end:
                     self.seen = self._reduce(raw[i], area[i])
                 if self.filming:
                     self._film.append(((y + i + 1) * YEAR, self.pixels()))
             y += n
+
+    @staticmethod
+    def _ground(fields):
+        return {k: v for k, v in fields.items() if k in (*TREE_FIELDS, "gust", "gust_50")}
+
+    def _burn(self, event, key):
+        draw = np.random.SeedSequence(key).generate_state(1)[0]
+        self.trees, killed = self.runner.burn(self.trees, np.asarray(event["burned"]), np.asarray(event["fire_intensity"]), seed=draw)
+        gone = killed.sum((0, 1, 2), dtype=float)
+        self.ledger["burned"] += gone
+        return int(gone.sum())
+
+    @property
+    def burns(self):
+        return "fire" in self.disturbance
+
+    @property
+    def windy(self):
+        """Storms come by themselves, year by year."""
+        return "storm" in self.disturbance
+
+    def burn(self, event):
+        """A fire lit by hand, now."""
+        gone = self._burn(event, [self.seed, 0xF14E, 1, self.acts])
+        self.acts += 1
+        self.seen = self._see()
+        return {"stems killed": gone}
 
     BANDS = (0, 5, 10, 15, 20, 25, 30)  # heights in m that a storm's toll is counted by; the last is open
 
@@ -169,12 +212,15 @@ class Trees(Process):
         raw = np.asarray(raw, float)
         cell = np.maximum(np.asarray(area, float).sum(-1), 1e-9)
         x = raw.sum(2)
-        return dict(ba=x[..., I["ba"]] / cell[..., None] * 1e4, cover=np.minimum(1, x[..., I["ca"]].sum(-1) / cell),
+        crown = x[..., I["ca"]]
+        needle = crown[..., np.isin(self.taxa, NEEDLES)].sum(-1) / np.maximum(crown.sum(-1), 1e-9)
+        return dict(needle=needle, ba=x[..., I["ba"]] / cell[..., None] * 1e4, cover=np.minimum(1, x[..., I["ca"]].sum(-1) / cell),
                     height=raw[..., I["hmax"]].max((2, 3)), stems=x[..., I["stems"]].sum(-1) / cell * 1e4)
 
     def publish(self):
         s = self.seen
-        return {"cover": s["cover"], "height": s["height"], "stems": s["stems"], "basal_area": s["ba"].sum(-1)}
+        out = {"cover": s["cover"], "height": s["height"], "stems": s["stems"], "basal_area": s["ba"].sum(-1)}
+        return out | {"cover_needle": s["cover"] * s["needle"], "cover_broad": s["cover"] * (1 - s["needle"])} if self.burns else out
 
     # ---- commands ------------------------------------------------------------------------------------
 
@@ -349,7 +395,8 @@ class Trees(Process):
 
     def state(self):
         return ({k: np.asarray(v) for k, v in self.trees.items()} | {f"ledger/{k}": v for k, v in self.ledger.items()}
-                | {"acts": np.int64(self.acts)} | self._outside() | ({"storm/blown": self.blown} if self.blown.any() else {}) | (self.water.state() if self.water else {}))
+                | {"acts": np.int64(self.acts)} | self._outside() | ({"storm/blown": self.blown} if self.blown.any() else {})
+                | ({"storm/fallen": self.fallen, "storm/years": np.int64(self.years)} if self.windy else {}) | (self.water.state() if self.water else {}))
 
     def _outside(self):
         """The seed from outside as arrays. Nothing when it is the usual, so older saves still match."""
@@ -366,6 +413,7 @@ class Trees(Process):
             raise ValueError(f"this run was saved under other growth rules of weald's and cannot go on; it can still be watched (it lacks {', '.join(sorted(missing))})")
         self.trees = {k: jnp.asarray(v) for k, v in state.items() if k != "acts" and not k.startswith(("ledger/", "drift/", "storm/", "water/"))}
         self.blown = np.array(state.get("storm/blown", self.blown))
+        self.fallen, self.years = np.array(state.get("storm/fallen", self.fallen)), int(state.get("storm/years", 0))
         if "drift/mix" in state:
             edges = [e for e, on in zip(EDGES, state["drift/edges"], strict=True) if on]
             self.drift({"native": "today" if state.get("drift/native", False) else "", "edges": edges, "amount": {"cover" if edges else "seeds": float(state["drift/amount"])}, "mix": dict(zip(self.taxa, state["drift/mix"].tolist(), strict=True))})
@@ -408,6 +456,7 @@ class Trees(Process):
                 dict(key="height", label="Height", type="ramp", max=40, unit="m", per=0.2, colours=ramp),
                 dict(key="cover", label="Cover", type="ramp", max=100, unit="%", per=100 / 255, colours=ramp),
                 dict(key="blown", group="Storms", label="Felled by your last storm", type="ramp", ramp="dry", status="modelled", unit="%", per=100 / 255, max=25, text="Share of each cell's basal area felled by the last storm sent by hand. Full colour is a quarter or more. An experiment: weald's storm rule is new, and which species fall first is not to be trusted."),
+                *([dict(key="fallen", group="Storms", label="Felled by yearly storms", type="ramp", ramp="dry", status="modelled", unit="stems/ha a century", per=FALLEN_PER, max=255 * FALLEN_PER, text="Trees felled by the yearly storms, per hectare in a century, averaged over the run so far. An experiment: weald's storm rule is new, and wold's hill winds are untried in Britain.")] if self.windy else []),
                 *([dict(key="thirst", group="Water", label="Thirst met", type="ramp", ramp="wet", status="modelled", unit="%", per=100 / 255, max=100, text="Water the trees' ground gave over what they wanted, over about the last ten years, by wold's engine."),
                    dict(key="soaked", group="Water", label="Roots in water", type="ramp", ramp="wet", status="modelled", unit="%", per=100 / 255, max=100, text="Share of the root zone under water in the growing months, over about the last ten years, by wold's engine. Low ground is likely too dry.")] if self.water else []),
             ],
@@ -426,7 +475,8 @@ class Trees(Process):
         s, land = self.seen, self.grid.land
         lead = np.where((s["ba"].sum(-1) > 0.5) & land, s["ba"].argmax(-1), 255)
         return dict(taxon=lead.astype("u1"), height=np.clip(np.round(s["height"] * 5), 0, 255).astype("u1"),
-                    cover=np.round(255 * s["cover"]).astype("u1"), blown=np.ceil(255 * self.blown).astype("u1")) | self._wet()
+                    cover=np.round(255 * s["cover"]).astype("u1"), blown=np.ceil(255 * self.blown).astype("u1"),
+                    **({"fallen": np.clip(np.round(self.fallen * 100 / max(self.years, 1) / self.grid.cell_ha / FALLEN_PER), 0, 255).astype("u1")} if self.windy else {})) | self._wet()
 
     def _wet(self):
         if self.water is None:

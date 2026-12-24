@@ -104,6 +104,7 @@ class Process:
     exchange = YEAR
     reads: dict[str, str] = {}
     writes: tuple[str, ...] = ()
+    events: tuple[str, ...] = ()  # written fields that are zero unless something happened
     visible: tuple[str, ...] = ()  # written fields an actor may see
     handles: tuple[str, ...] = ()  # command kinds that change this process
     drifts = False  # takes `drift(how)`: seed from outside the map
@@ -137,6 +138,18 @@ class Process:
         """Set down what `how` says on a share (0 to 1) of each cell. Returns what it did, as plain numbers."""
         raise NotImplementedError
 
+    lights = False  # True if `light` starts a fire
+
+    def light(self, place, how: dict) -> tuple[Fields, dict]:
+        """Start a fire here, now. Returns the event, as fields, and what it did, as plain numbers."""
+        raise NotImplementedError
+
+    burns = False  # True if `burn` changes this part
+
+    def burn(self, event: Fields) -> dict:
+        """Suffer a fire lit by hand. Returns what it did, as plain numbers."""
+        raise NotImplementedError
+
     blows = False  # True if `blow` changes this part
 
     def blow(self, how: dict) -> dict:
@@ -164,11 +177,13 @@ class Board:
     def __init__(self):
         self.past: dict[str, list[tuple[int, np.ndarray]]] = {}
 
-    def post(self, t: int, fields: Fields) -> None:
+    def post(self, t: int, fields: Fields, events: tuple[str, ...] = ()) -> None:
         for k, v in fields.items():
             v = np.array(v)
             v.flags.writeable = False
             h = self.past.setdefault(k, [])
+            if h and k in events and not v.any() and not h[-1][1].any():
+                continue  # still nothing: readers need not stop for it
             if h and h[-1][0] == t:
                 h.pop()
             h.append((t, v))

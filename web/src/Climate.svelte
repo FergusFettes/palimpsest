@@ -7,7 +7,7 @@
 </script>
 
 <section id="clim" class="p pop">
-  <h3>Change the climate</h3>
+  <h3>Change the climate{app.knobs.some((k) => k.part === "fire") ? " and fire" : ""}</h3>
   <div id="knobs">
     {#each app.knobs as k (k.part + k.key)}
       <div><label for="knob-{k.key}">{k.label}<output>{at(k)} {k.unit}</output></label>

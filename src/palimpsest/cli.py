@@ -35,6 +35,9 @@ def main():
             p.add_argument("--float32", action="store_true", help="faster 32-bit numbers, for trying things")
             p.add_argument("--every-species", action="store_true", help="let in seed of every species, not only those native to the place today")
             p.add_argument("--clearer", action="store_true", help="add the scripted clearer")
+            p.add_argument("--disturbance", default="reset", help="what kills whole stands: reset (weald's random one), none, fire, storm or storm+fire")
+            p.add_argument("--storm-adapt", type=float, default=0.0, help="how far trees are used to the wind of their place, 0 to 1")
+            p.add_argument("--starts", type=float, default=1.0, help="fires started per 100 km2 a year, with --disturbance fire")
             p.add_argument("--scientific", action="store_true", help="refuse experiments")
     a = ap.parse_args()
     os.environ.setdefault("JAX_COMPILATION_CACHE_DIR", str(a.runs.resolve() / ".jaxcache"))
@@ -51,7 +54,7 @@ def main():
     elif a.do == "record":
         from .session import Live
 
-        s = Live(dict(world=a.world, size=a.size, square=a.square, box=a.box, model=a.model, seed=a.seed, scientific=a.scientific, water=a.water, weather=a.weather, streams=a.streams, ground=a.ground, rain=a.rain, precision="float32" if a.float32 else "float64"))
+        s = Live(dict(world=a.world, size=a.size, square=a.square, box=a.box, model=a.model, seed=a.seed, scientific=a.scientific, water=a.water, weather=a.weather, streams=a.streams, ground=a.ground, rain=a.rain, disturbance=a.disturbance, starts=a.starts, storm_adapt=a.storm_adapt, precision="float32" if a.float32 else "float64"))
         if a.every_species:
             s.act("drift", {"how": s.trees.usual | {"native": ""}})
         if a.clearer:

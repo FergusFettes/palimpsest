@@ -50,7 +50,7 @@ class Hub:
             return js({"places": find(str(q.get("text", ""))[:80])})
         if path == "/new" and "from" in q:
             kept = start_settings(self.root, q["from"])
-            may = ("model", "precision") if kept["world"] == "island" else ("model", "precision", "seed")  # an island's seed is its shape
+            may = ("model", "precision", "disturbance", "starts") + (() if kept["world"] == "island" else ("seed",))  # an island's seed is its shape
             q = kept | {k: v for k, v in q.items() if k in may}
         if path == "/new":
             return js({"id": self.add(Live(q))})

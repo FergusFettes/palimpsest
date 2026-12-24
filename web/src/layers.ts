@@ -7,9 +7,11 @@ export const RAMPS: Record<string, string[]> = {
   heat: ["#fbf3c4", "#f5c56b", "#e5823f", "#bd3f35", "#6d1d3a"], rain: ["#f1f3e4", "#b5dbd3", "#62aec2", "#2f72a8", "#1f3a78"], wet: ["#efeeda", "#a9d3c3", "#4f9fb0", "#215f8b", "#14305e"],
   dry: ["#f6f1d6", "#e3c77c", "#c08f45", "#85572f", "#4b2e23"], sun: ["#f7f2df", "#f7d774", "#ee9c3c", "#b84a2f"], balance: ["#7e421e", "#d9a766", "#ecece6", "#7db4c9", "#1b5686"],
   height: ["#8aa67c", "#c3c98d", "#dcc48a", "#b48a62", "#8a6a5a", "#f0ece6"], steep: ["#f4f1e6", "#cdbb9a", "#8d7a6e", "#3e3a45"], soil: ["#efe4c8", "#c69c6a", "#7d5233", "#3d2619"],
+  wind: ["#f1efe6", "#cfd6da", "#8fa3b8", "#5b5f91", "#3a2352"],
+  burn: ["#ece8d8", "#e8a15a", "#b8432f", "#5a1a20", "#1d1210"], after: ["#1d1210", "#7d3524", "#d08d4e", "#dcd3a0", "#a9bd93"],
   lime: ["#a03c5c", "#dfb9ab", "#f2efdf", "#8fb0a0", "#2f6f7c"], green: ["#ece8d0", "#b7cc8a", "#5f9f5a", "#1f6a45", "#0d3b30"],
 };
-export const GROUPS = ["Forest", "Storms", "Water", "Climate", "Ground"];
+export const GROUPS = ["Forest", "Storms", "Fire", "Water", "Climate", "Ground"];
 export const NONE = 65535;
 
 /** One number a cell, NaN where there is none. */
@@ -19,7 +21,7 @@ export function values(l: Layer): Float32Array {
     const T = W.detail.labels.length, { E, solo } = app;
     return Float32Array.from(E!.total, (v, i) => (!land[i] ? NaN : v * l.step * (solo === null ? 1 : E!.share[i * T + solo] / 255)));
   }
-  if (l.live) return Float32Array.from((app.F as unknown as Record<string, Uint8Array>)[l.live], (v, i) => (land[i] ? v * l.step : NaN));
+  if (l.live) return Float32Array.from((app.F as unknown as Record<string, Uint8Array>)[l.live], (v, i) => (land[i] && v !== l.none ? v * l.step : NaN));
   const month = l.months ? app.month : 0, data = l.data!, memo = (l.memo ??= {});
   if (memo[month]) return memo[month];
   const out = new Float32Array(c), get = (m: number, i: number) => { const v = data[m * c + i]; return v === NONE ? NaN : l.lo + v * l.step; };
@@ -31,9 +33,9 @@ export function values(l: Layer): Float32Array {
 
 /** Lowest and highest value of the colours, so that every month is drawn on one scale. */
 export function range(l: Layer): [number, number] {
-  if (l.live === "blown") { // fitted, so a mild storm shows
+  if (l.live === "blown" || l.live === "fallen") { // fitted, so a mild storm shows
     const most = values(l).reduce((m, v) => (v > m ? v : m), 0);
-    return [0, [2, 5, 10, 20, 50].find((v) => v >= most) ?? 100];
+    return [0, [2, 5, 10, 20, 50, 100, 200].find((v) => v >= most) ?? l.max!];
   }
   if (l.live) return [0, l.live === "basal" && app.solo !== null ? Math.max(5, l.max! / 2) : l.max!];
   const k = l.months && app.month >= 0 ? "month" : "year", spans = (l.spans ??= {});
@@ -69,10 +71,10 @@ export function paint(fading = false) {
   if (!W || !F || !E || !l) return;
   const { nx, ny, c } = W, smooth = !map.show.cells;
   if (app.view === "forest") {
-    const cover = new Uint8Array(2 * c);
-    for (let i = 0; i < c; i++) { cover[2 * i] = W.land[i] ? F.cover[i] : 0; cover[2 * i + 1] = F.height[i]; }
+    const cover = new Uint8Array(4 * c); // cover, height, burned
+    for (let i = 0; i < c; i++) { cover[4 * i] = W.land[i] ? F.cover[i] : 0; cover[4 * i + 1] = F.height[i]; cover[4 * i + 2] = F.burned ? F.burned[i] : 0; }
     if (!E.drawn) { E.drawn = true; map.next("uTree", 4 * nx, 4 * ny, "c", dots(W, E.share), false); }
-    map.next("uCover", nx, ny, "rg", cover, smooth);
+    map.next("uCover", nx, ny, "c", cover, smooth);
     if (!fading) map.fade = { uCover: 1, uTree: 1 };
     map.mode = 0;
   } else {

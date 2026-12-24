@@ -5,6 +5,7 @@
   import { Atlas } from "./atlas.js";
   import { cellRef } from "./cells";
   import { herder } from "./herder.svelte";
+  import { lighter } from "./lighter.svelte";
   import { painter } from "./painter.svelte";
   import { seeder } from "./seeder.svelte";
   import Tip from "./Tip.svelte";
@@ -21,7 +22,7 @@
   });
 
   $effect(() => { // everything `marks` draws, apart from the camera
-    void [app.tool, app.radius, app.pick, app.E, app.drift, app.dragging, app.climate, painter.stroke, painter.mask, painter.mode, painter.shape, seeder.edges, seeder.amount];
+    void [app.tool, app.radius, app.pick, app.E, app.drift, app.dragging, app.climate, painter.stroke, painter.mask, painter.mode, painter.shape, seeder.edges, seeder.amount, lighter.wind, lighter.source];
     if (app.tool !== "look" || app.radius) void app.hover;
     app.map?.draw();
   });
@@ -50,7 +51,8 @@
       x.fillStyle = "#b0134f"; x.strokeStyle = "#f7f6f0"; x.lineWidth = 2; x.stroke(); x.fill();
       x.font = "600 12px 'Avenir Next',sans-serif"; x.lineWidth = 3; x.strokeText(a.name, q + 11, r - 10); x.fillStyle = "#1c2733"; x.fillText(a.name, q + 11, r - 10);
     }
-    if (tool === "seed") seeder.marks(x);
+    if (tool === "fire") lighter.marks(x);
+    else if (tool === "seed") seeder.marks(x);
     else if (tool !== "look" && tool !== "storm" && tool !== "deer") painter.marks(x);
     else if (tool === "look" && hover && app.radius && !app.dragging) ring(x, hover.x, hover.y, app.radius * s, "#1c2733");
     const k = [50, 100, 200, 500, 1000, 2000, 5000, 10000].findLast((k) => k * s < 130) ?? 50;
@@ -60,7 +62,9 @@
   function down(e: PointerEvent) {
     top.focus({ preventScroll: true });
     if (!app.W || !app.E) return;
-    if (app.tool !== "look" && app.tool !== "seed" && app.tool !== "storm" && app.tool !== "deer" && e.button === 0 && !e.shiftKey) painter.down(app.map.toMap(e.clientX, e.clientY));
+    const act = e.button === 0 && !e.shiftKey, at = app.map.toMap(e.clientX, e.clientY);
+    if (app.tool === "fire" && act) return lighter.light(at);
+    if (app.tool !== "look" && app.tool !== "seed" && app.tool !== "storm" && app.tool !== "deer" && act) painter.down(at);
     else drag = { x: e.clientX, y: e.clientY, cx: app.map.cam.x, cy: app.map.cam.y };
     if (drag || painter.stroke) try { top.setPointerCapture(e.pointerId); } catch { /* the pointer is already gone */ }
   }

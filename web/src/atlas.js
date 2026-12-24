@@ -8,7 +8,7 @@ out vec4 o;
 uniform vec2 uC,uRes,uSize,uCtx;uniform float uFell,uFc,uFt,uS,uCell,uEx,uStep,uRelief;uniform int uMode,uSmooth,uHas;
 uniform sampler2D uElev,uLand,uCE,uCL,uCol,uTree,uCover,uTree0,uCover0,uFelled;
 const vec3 L=normalize(vec3(-.55,-.6,.62));
-vec2 cov(vec2 q){return mix(texture(uCover0,q).rg,texture(uCover,q).rg,uFc);}
+vec3 cov(vec2 q){return mix(texture(uCover0,q).rgb,texture(uCover,q).rgb,uFc);} // cover, height, burned
 float h1(vec2 p){p=fract(p*vec2(.1031,.1137));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x*7.13);}
 vec4 w(float t){float a=1.-t;return vec4(a*a*a,3.*t*t*t-6.*t*t+4.,3.*a*a*a-6.*a*a+4.,t*t*t)/6.;}
 vec4 dw(float t){float a=1.-t;return vec4(-a*a,3.*t*t-4.*t,-3.*a*a+4.*a,t*t)/2.;}
@@ -25,14 +25,16 @@ void main(){
  vec2 g=E.yz/k;vec3 n=normalize(vec3(-g*uEx,1.));float sh=dot(n,L)/L.z;sh=clamp(mix(1.,sh,uRelief),.5,1.28);
  vec3 c=ground(E.x);bool data=inn&&uMode==1;
  if(inn&&uMode==0){
-  float s=max(8.,exp2(floor(log2(10./uS*(uRes.x>2200.?1.6:1.)))));vec2 id=floor(p/s);float best=-1.,down=-1.;vec3 red=vec3(0);
+  float s=max(8.,exp2(floor(log2(10./uS*(uRes.x>2200.?1.6:1.)))));vec2 id=floor(p/s);float best=-1.,down=-1.,char=0.;vec3 red=vec3(0);
   c=mix(c,vec3(.33,.40,.25),.55*cov(p/uSize).r);
   for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){vec2 u=id+vec2(i,j);float a=h1(u),b=h1(u+71.7),d=h1(u+13.1);vec2 q=(u+.5+.42*(vec2(a,b)*2.-1.))*s;
    if(any(lessThan(q,vec2(0)))||any(greaterThan(q,uSize)))continue;
-   vec2 cv=cov(q/uSize);float r=s*(.40+.30*cv.g+.12*b);vec2 v=(p-q)/r;float l=dot(v,v);if(l>1.)continue;
+   vec3 cv=cov(q/uSize);if(cv.b>.001&&h1(u+97.3)<cv.b){vec2 z=(p-q)/(s*.8);char=max(char,1.-smoothstep(.55,1.,dot(z,z)));}
+   float r=s*(.40+.30*cv.g+.12*b);vec2 v=(p-q)/r;float l=dot(v,v);if(l>1.)continue;
    if(uFell>0.&&a>down){vec2 z=texture(uFelled,q/uSize).rg;if(z.g>.001&&d>=z.r&&d<z.r+z.g){down=a;red=vec3(.86,.10,.10)*(.9+.12*b)*(1.-.17*dot(v,vec2(.62,.68))-.26*l*l);}}
    if(cv.r<.003||d>cv.r*1.02||a<best)continue;best=a;
    vec2 J=uSmooth==1?vec2(h1(u+3.7)+h1(u+41.3),h1(u+17.9)+h1(u+53.1))-1.:vec2(0);ivec2 cl=clamp(ivec2(floor(q/uCell+.8*J)),ivec2(0),textureSize(uTree,0)/4-1),tx=cl*4+ivec2(vec2(h1(u+5.3),h1(u+29.9))*3.999);vec3 t=mix(texelFetch(uTree0,tx,0).rgb,texelFetch(uTree,tx,0).rgb,uFt);c=t*(.84+.13*b)*(1.-.17*dot(v,vec2(.62,.68))-.26*l*l);}
+  c=mix(c,vec3(.13,.10,.09),char*(best<0.?.82:.6));
   if(down>=0.)c=mix(c,red,uFell);
  }
  if(data){vec4 v=texture(uCol,p/uSize);

@@ -22,7 +22,8 @@ WATER = ("bucket", "engine")  # weald's monthly bucket on the average year, or w
 CELLS = (100, 250, 1000)  # metres, for a place anyone picks
 MOST_CELLS, LEAST_SIDE = 40_000, 10
 SIZES["place"] = {c: f"{c} m cells" for c in CELLS}
-DEFAULTS = {"world": "island", "size": 64, "square": "", "box": [], "name": "", "start": [], "model": "light", "precision": "float64", "seed": 1, "scientific": False, "exchange_years": 5, "climate": {}, "drift": {}, "water": "", "weather": "", "streams": "", "ground": "", "rain": "", "deer": None}
+DEFAULTS = {"world": "island", "size": 64, "square": "", "box": [], "name": "", "start": [], "model": "light", "precision": "float64", "seed": 1, "scientific": False, "exchange_years": 5, "climate": {}, "drift": {}, "water": "", "weather": "", "streams": "", "ground": "", "rain": "", "deer": None, "disturbance": "reset", "starts": 1.0, "storm_adapt": 0.0}
+DISTURBANCE = ("reset", "none", "fire", "storm", "storm+fire")
 OLD = {"water": "bucket", "weather": "average", "streams": "river", "ground": "dry", "rain": "terraclimate", "deer": -1}  # what a run saved without a word on them was made with
 
 
@@ -99,6 +100,14 @@ def settle(given: dict) -> dict:
         raise ValueError("precision must be float64 or float32")
     if s["scientific"] and s["precision"] != "float64":
         raise ValueError("a scientific run must use float64")
+    if s["disturbance"] not in DISTURBANCE:
+        raise ValueError(f"disturbance must be one of {', '.join(DISTURBANCE)}. The reset already stands for storms and fire, so it cannot run beside them")
+    s["storm_adapt"] = float(s["storm_adapt"])
+    if not 0 <= s["storm_adapt"] <= 1:
+        raise ValueError("storm_adapt must be between 0 and 1")
+    s["starts"] = float(s["starts"])
+    if not 0 <= s["starts"] <= 100:
+        raise ValueError("starts must be between 0 and 100 fires per 100 km² a year")
     if not 1 <= s["exchange_years"] <= 100:
         raise ValueError("exchange_years must be between 1 and 100")
     return s
@@ -126,7 +135,9 @@ def title(s: dict) -> str:
 def build(given: dict | None = None) -> World:
     from .models.cuts import ground as cut_ground
     from .models.ground import FINE_BOXES, STORE, Island, WoldGround, land_in
+    from .models.fire import Fire
     from .models.native import share
+    from .models.storm import Storm
     from .models.trees import Trees
 
     s = settle(given or {})
@@ -156,8 +167,13 @@ def build(given: dict | None = None) -> World:
 
         water = Water(ground.root, ground.box, ground.grid.land, ground.publish()["site_fraction"], ground.classes, s["seed"], s["weather"], s["streams"], s["ground"] == "wet", s["rain"])
         s["streams"] = water.streams
-    trees = Trees(ground.classes, s["model"], int(s["exchange_years"]), s["precision"], s["drift"], native, water, wet=s["ground"] == "wet")
+    trees = Trees(ground.classes, s["model"], int(s["exchange_years"]), s["precision"], s["drift"], native, water, wet=s["ground"] == "wet", disturbance=s["disturbance"], storm_adapt=s["storm_adapt"])
     parts = [ground, trees]
+    if trees.burns:
+        ground.for_fire()
+        parts.append(Fire(ground.classes, s["starts"]))
+    if trees.windy:
+        parts.append(Storm(*ground.national(), ground.lift(), ground.publish()["site_fraction"]))
     from .models.deer import Deer
 
     fits = Deer.fits(ground.grid.cell_m, ground.grid.land.size * ground.grid.cell_ha / 100)
