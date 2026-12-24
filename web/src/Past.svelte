@@ -52,7 +52,7 @@
     opening = false;
     nav.open({ world: "place", box: [e, n, e + 10, n + 10].map((v) => v * 1000), size: cell, name, precision: "float32", seed: dice(), ...{ deer: -1 }, opened: { history: run, bp } });
   }
-  const i = $derived(Math.max(0, years.findIndex((y) => y <= year)));
+  const i = $derived(years.length && years.at(-1)! > year ? years.length - 1 : Math.max(0, years.findIndex((y) => y <= year)));
   const problems = $derived([...new Set(sides.map((s) => got[s.run]).filter(Boolean).map((r) => `${r.h.title}: ${r.h.faults}`))]);
 
   async function need(name: string) {
