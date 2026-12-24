@@ -20,6 +20,7 @@ DRY_M = 10.0  # stands for no water within reach of roots
 STREAMS = ("limited", "river")  # lend at most what they carry that month to the land they reach, or without limit to all of it
 MEMORY = 10  # years over which `usual` forgets
 WEATHER = ("recorded", "average")
+LATE = 30  # years at the end of the record that stand for those after it, in a world with dates
 
 
 def nearest(box) -> tuple[float, float, float]:
@@ -39,10 +40,11 @@ def nearest(box) -> tuple[float, float, float]:
 class Water:
     """`year(y, climate)` gives the trees their water for year y; `accept(cover)` hears of the crowns that stood at its end."""
 
-    def __init__(self, root, box, land, share, classes, seed: int, weather: str = "recorded", streams: str = "", wet: bool = True, rain: str = "haduk"):
+    def __init__(self, root, box, land, share, classes, seed: int, weather: str = "recorded", streams: str = "", wet: bool = True, rain: str = "haduk", begins: int = 0):
         """streams: one of STREAMS, or "" for the first if wold's river lines are on this disk and the second if not.
         wet: wold's rules of 23 December 2026: grass between crowns, floodplain soil that holds its water, fens, and a floor at sea level. Not wet: as before.
-        rain: how it differs between years. haduk: the Met Office's 5 km grid at the middle of the box. terraclimate: the record that gives warmth and evaporation, whose rain swings too little."""
+        rain: how it differs between years. haduk: the Met Office's 5 km grid at the middle of the box. terraclimate: the record that gives warmth and evaporation, whose rain swings too little.
+        begins: the date of year 0, or 0 for a world without dates. A dated year has its own recorded weather where there is any."""
         from wold.engine import DRY_GROUND, Engine, Record
         from wold.engine.site import read_cells
         from wold.engine.stream import limits
@@ -54,7 +56,7 @@ class Water:
         if streams not in ("", *STREAMS):
             raise ValueError(f"streams must be one of {', '.join(STREAMS)}")
         self.land = land & (share[..., [not c.treeless for c in classes]].sum(-1) > 0)  # a cell that is all lake has no soil to follow
-        self.seed, self.weather, self.wet = seed, weather, wet
+        self.seed, self.weather, self.wet, self.begins = seed, weather, wet, begins
         self.shape = (*land.shape, len(classes))
         places, _ = read_cells(root, box, *np.nonzero(self.land))
         if list(places.habitats) != [c.name for c in classes]:
@@ -83,9 +85,14 @@ class Water:
     def _pick(self, y: int) -> int:
         from wold.engine import draw
 
+        years, late = self.record.years, 0
+        if self.begins:
+            if len(k := np.flatnonzero(years == self.begins + y)):
+                return int(k[0])
+            late = max(0, len(years) - LATE) if self.begins + y > years[-1] else 0
         if y >= len(self.picks):
-            self.picks = draw(self.seed, len(self.record.years), max(2 * y, 1000))
-        return int(self.picks[y])
+            self.picks = draw(self.seed, len(years), max(2 * y, 1000))
+        return late + int(self.picks[y]) % (len(years) - late)
 
     def climate(self, y: int, mean: dict) -> dict:
         """Year y's months, (ny, nx, 12) each, from the average year's."""
@@ -152,4 +159,5 @@ class Water:
     def note(self) -> dict:
         return dict(what="Water", status="modelled", text="wold's engine, year by year: soil, snow and a water table in every habitat, and the trees' own shade and thirst. "
                     + ("Streams lend what they carry that month, to the ground they reach; what one square kilometre takes is not missed by the next. " if self.stream else "Streams lend water without limit, so dry years beside them are too mild. ")
-                    + (f"Years are dealt from {self.record.years[0]} to {self.record.years[-1]}, as departures recorded {self.off_km:.0f} km from here" + (", the rain by the Met Office's 5 km grid." if self.rain == "haduk" else ".") if self.record else "Every year is the average year."))
+                    + ((f"Each year from {self.record.years[0]} to {self.record.years[-1]} has its own weather; later ones are dealt from the last {LATE} of them, which is assumed: no change of climate to come. Weather is told as" if self.begins else f"Years are dealt from {self.record.years[0]} to {self.record.years[-1]}, as")
+                       + f" departures recorded {self.off_km:.0f} km from here" + (", the rain by the Met Office's 5 km grid." if self.rain == "haduk" else ".") if self.record else "Every year is the average year."))

@@ -23,7 +23,7 @@
   const NAMES: Record<string, string> = { lakes_fine: "Lake District", humber_fine: "Humber", humber: "Humber", island: "Island", britain: "Britain", place: "Place" };
 
   let canvas: HTMLCanvasElement, picker: Picker, loading: Promise<void> | null = null;
-  let place = $state("affric"), size = $state(100), model = $state("light"), precision = $state("float32"), disturbance = $state("reset"), water = $state("recorded"), box = $state.raw<Box>(PLACES[0].box!), menu = $state.raw<Menu | null>(null);
+  let place = $state("affric"), size = $state(100), model = $state("light"), precision = $state("float32"), disturbance = $state("reset"), water = $state("recorded"), begins = $state<number | null>(null), box = $state.raw<Box>(PLACES[0].box!), menu = $state.raw<Menu | null>(null);
 
   const spot = $derived(PLACES.find((p) => p.k === place)), island = $derived(place === "island"), own = $derived(!!spot && !spot.pin); // own: a world with its own ground, not one cut for a box
   const sizes = $derived(spot?.sizes ?? CELLS), wide = $derived((box[2] - box[0]) / 1000), high = $derived((box[3] - box[1]) / 1000);
@@ -77,7 +77,7 @@
   function begin(then: "play" | "paint") {
     close();
     const b = box, p = picker.pin, o: Wanted = { world: own ? place : "place", size, model, precision, disturbance, seed: dice() };
-    if (!island) { o.water = water === "bucket" ? "bucket" : "engine"; o.weather = water === "recorded" ? "recorded" : "average"; }
+    if (!island) { o.water = water === "bucket" ? "bucket" : "engine"; o.weather = water === "recorded" ? "recorded" : "average"; if (begins) o.begins = begins; }
     if (!own) { o.box = b; o.name = p && p.x >= b[0] && p.x <= b[2] && p.y >= b[1] && p.y <= b[3] ? p.n : toRef(((b[0] + b[2]) / 2e4) | 0, ((b[1] + b[3]) / 2e4) | 0); }
     fresh(o, then);
   }
@@ -104,6 +104,7 @@
         <label>Trees<select id="model" bind:value={model}><option value="light">20 diameter classes, faster</option><option value="full">40 diameter classes</option><option value="height">20 height classes, weald's older rules</option></select></label>
         <label>Storms and fire<select id="disturbance" bind:value={disturbance}><option value="reset">Random, 1 in 300 years</option><option value="storm+fire">Storms and fire, early models</option><option value="storm">Storms, early model</option><option value="fire">Fire, early model</option><option value="none">None</option></select></label>
         {#if !island}<label>Water and weather<select id="water" bind:value={water}><option value="recorded">Wet and dry years</option><option value="average">Average year, repeated</option><option value="bucket">Older rules, faster</option></select></label>{/if}
+        {#if !island}<label title="Leave it empty for a world without dates. A dated year from 1950 to 2025 has the weather it really had">First year<input class="txt" id="begins" type="number" min="1000" max="2100" placeholder="No date" bind:value={begins}></label>{/if}
         <label>Numbers<select id="precision" bind:value={precision}><option value="float32">32-bit, faster, for trying things</option><option value="float64">64-bit, for runs to keep</option></select></label>
       </div>
       <p id="est" class={{ bad }}>{bad || estimate}</p>

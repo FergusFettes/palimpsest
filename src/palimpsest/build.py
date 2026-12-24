@@ -22,7 +22,7 @@ WATER = ("bucket", "engine")  # weald's monthly bucket on the average year, or w
 CELLS = (100, 250, 1000)  # metres, for a place anyone picks
 MOST_CELLS, LEAST_SIDE = 40_000, 10
 SIZES["place"] = {c: f"{c} m cells" for c in CELLS}
-DEFAULTS = {"world": "island", "size": 64, "square": "", "box": [], "name": "", "start": [], "model": "light", "precision": "float64", "seed": 1, "scientific": False, "exchange_years": 5, "climate": {}, "drift": {}, "water": "", "weather": "", "streams": "", "ground": "", "rain": "", "deer": None, "disturbance": "reset", "starts": 1.0, "storm_adapt": 0.0}
+DEFAULTS = {"world": "island", "size": 64, "square": "", "box": [], "name": "", "start": [], "model": "light", "precision": "float64", "seed": 1, "scientific": False, "exchange_years": 5, "begins": 0, "climate": {}, "drift": {}, "water": "", "weather": "", "streams": "", "ground": "", "rain": "", "deer": None, "disturbance": "reset", "starts": 1.0, "storm_adapt": 0.0}
 DISTURBANCE = ("reset", "none", "fire", "storm", "storm+fire")
 OLD = {"water": "bucket", "weather": "average", "streams": "river", "ground": "dry", "rain": "terraclimate", "deer": -1}  # what a run saved without a word on them was made with
 
@@ -86,6 +86,8 @@ def settle(given: dict) -> dict:
         raise ValueError("the bucket knows only the average year; choose water engine for recorded weather")
     if s["water"] == "engine" and s["world"] == "island":
         raise ValueError("wold's engine needs real ground, and the island is made up")
+    if isinstance(s["begins"], bool) or not isinstance(s["begins"], int) or not (s["begins"] == 0 or 1000 <= s["begins"] <= 2100):
+        raise ValueError("a world begins in a year from 1000 to 2100, or in 0 for no date")
     s["name"] = " ".join(str(s["name"]).split())[:60]
     if (s["world"] == "place") != bool(s["box"]):
         raise ValueError("a place needs a box, and only a place has one")
@@ -165,7 +167,7 @@ def build(given: dict | None = None) -> World:
     if s["water"] == "engine":
         from .models.engine import Water
 
-        water = Water(ground.root, ground.box, ground.grid.land, ground.publish()["site_fraction"], ground.classes, s["seed"], s["weather"], s["streams"], s["ground"] == "wet", s["rain"])
+        water = Water(ground.root, ground.box, ground.grid.land, ground.publish()["site_fraction"], ground.classes, s["seed"], s["weather"], s["streams"], s["ground"] == "wet", s["rain"], s["begins"])
         s["streams"] = water.streams
     trees = Trees(ground.classes, s["model"], int(s["exchange_years"]), s["precision"], s["drift"], native, water, wet=s["ground"] == "wet", disturbance=s["disturbance"], storm_adapt=s["storm_adapt"])
     parts = [ground, trees]

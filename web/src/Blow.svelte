@@ -20,7 +20,7 @@
   <div class="send"><b>Strongest gust</b><input type="range" id="gust" min="20" max="80" aria-label="Strongest gust" bind:value={b.gust}><output>{b.gust} m/s, {mph(b.gust)} mph{#if odds(b.gust)}<em id="odds">{odds(b.gust)}</em>{/if}</output><button class="b go" id="blow" onclick={() => b.blow()}>Blow</button></div>
   {#if last}
     <div id="toll">
-      <b>Year {fmt(last.year)}, {last.gust} m/s{odds(last.gust) && ` (${odds(last.gust).replace(/^[MR]/, (c) => c.toLowerCase())})`}: {fmt(last.did["basal area felled %"], 1)}% of basal area fell</b>
+      <b>{app.tell(last.year)}, {last.gust} m/s{odds(last.gust) && ` (${odds(last.gust).replace(/^[MR]/, (c) => c.toLowerCase())})`}: {fmt(last.did["basal area felled %"], 1)}% of basal area fell</b>
       <small>They show red in the Forest view for a minute. Share of trees that fell, by height:</small>
       {#each rows as r (r.above)}<span>{r.name}</span><i><u style:width="{r.part}%"></u></i><span class="n num">{r.part > 0 && r.part < 1 ? "under 1" : fmt(r.part)}% of {fmt(r.stood)}</span>{/each}
     </div>

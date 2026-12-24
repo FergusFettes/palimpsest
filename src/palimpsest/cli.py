@@ -30,6 +30,7 @@ def main():
             p.add_argument("--ground", default="", choices=["wet", "dry"], help="wold's and weald's wet-ground rules of 23 December 2026 (usual with the engine), or the drier ones before")
             p.add_argument("--weather", default="", choices=["recorded", "average"], help="years as recorded, or the average year repeated")
             p.add_argument("--rain", default="", choices=["haduk", "terraclimate"], help="how rain differs between recorded years: the Met Office's 5 km grid (usual), or TerraClimate, which swings too little")
+            p.add_argument("--begins", type=int, default=0, help="the date of year 0; its years then have their own recorded weather")
             p.add_argument("--seed", type=int, default=1)
             p.add_argument("--years", type=int, default=200)
             p.add_argument("--float32", action="store_true", help="faster 32-bit numbers, for trying things")
@@ -54,7 +55,7 @@ def main():
     elif a.do == "record":
         from .session import Live
 
-        s = Live(dict(world=a.world, size=a.size, square=a.square, box=a.box, model=a.model, seed=a.seed, scientific=a.scientific, water=a.water, weather=a.weather, streams=a.streams, ground=a.ground, rain=a.rain, disturbance=a.disturbance, starts=a.starts, storm_adapt=a.storm_adapt, precision="float32" if a.float32 else "float64"))
+        s = Live(dict(world=a.world, size=a.size, square=a.square, box=a.box, model=a.model, seed=a.seed, scientific=a.scientific, water=a.water, weather=a.weather, streams=a.streams, ground=a.ground, rain=a.rain, begins=a.begins, disturbance=a.disturbance, starts=a.starts, storm_adapt=a.storm_adapt, precision="float32" if a.float32 else "float64"))
         if a.every_species:
             s.act("drift", {"how": s.trees.usual | {"native": ""}})
         if a.clearer:

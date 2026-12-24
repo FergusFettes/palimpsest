@@ -92,7 +92,7 @@ class Herder {
       const first = knob === "release" && !before;
       const r = await app.send<{ deer: number }>("experiment", { part: "deer", knob, value });
       if (!r) return;
-      app.say(knob === "take" ? `Year ${fmt(r.year)}: the deer are gone.` : !r.deer ? "The land is full: no more can be let go." : `Year ${fmt(r.year)}: ${fmt(r.deer)} deer let go.`);
+      app.say(knob === "take" ? `${app.tell(r.year)}: the deer are gone.` : !r.deer ? "The land is full: no more can be let go." : `${app.tell(r.year)}: ${fmt(r.deer)} deer let go.`);
       if (first && app.speed > 1) app.speed = 1;
     });
   }

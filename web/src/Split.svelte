@@ -29,7 +29,7 @@
     {const q = $derived(line(l))}
     <figure>
       <svg viewBox="0 0 300 60" preserveAspectRatio="none" role="img" aria-label="{l.label}, mean over the land through time">{#if q.v.length > 1}<path d={q.d} />{/if}</svg>
-      <figcaption><small>Mean over the land, from year {fmt(app.hist[0]?.y ?? 0)}</small><small>{q.v.length ? `${fmt(q.v.at(-1)!, 1)} ${l.unit}` : ""}</small></figcaption>
+      <figcaption><small>Mean over the land, from {app.tell(app.hist[0]?.y ?? 0).toLowerCase()}</small><small>{q.v.length ? `${fmt(q.v.at(-1)!, 1)} ${l.unit}` : ""}</small></figcaption>
     </figure>
   {/if}
 {/snippet}

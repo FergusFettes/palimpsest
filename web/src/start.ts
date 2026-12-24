@@ -2,7 +2,7 @@
 import { app } from "./app.svelte";
 import { ask } from "./server";
 
-export type Wanted = { world?: string; size?: number; model?: string; precision?: string; disturbance?: string; water?: string; weather?: string; seed: number; box?: number[]; name?: string; from?: string };
+export type Wanted = { world?: string; size?: number; model?: string; precision?: string; disturbance?: string; water?: string; weather?: string; begins?: number; seed: number; box?: number[]; name?: string; from?: string };
 
 /** This world again from year 0. The old one stays open, one step back in the browser. */
 export function again() {
@@ -10,7 +10,7 @@ export function again() {
   app.during("Going back to year 0", async () => {
     const { id } = await ask<{ id: string }>(app.at("again"));
     app.open(id);
-    app.serial(() => app.say("Year 0 again. Browser Back: the old world."));
+    app.serial(() => app.say(`${app.tell(0)} again. Browser Back: the old world.`));
   });
 }
 

@@ -8,8 +8,8 @@
 </script>
 
 <section id="time" class="p" aria-label="Time">
-  <div id="year" aria-live="off"><small>Year</small><span id="y">{fmt(app.year)}</span></div>
-  <button class="ib" id="bagain" title="Start again from year 0" aria-label="Start again from year 0" disabled={app.recorded || !app.F?.t} onclick={again}><Icon name="again" /></button>
+  <div id="year" aria-live="off"><small>Year</small><span id="y">{app.dated ? app.tell(app.year) : fmt(app.year)}</span></div>
+  <button class="ib" id="bagain" title="Start again from {app.tell(0).toLowerCase()}" aria-label="Start again from the first year" disabled={app.recorded || !app.F?.t} onclick={again}><Icon name="again" /></button>
   <button id="play" title="Play or pause (space)" onclick={() => app.togglePlay()}><Icon name={app.playing ? "pause" : "play"} /></button>
   <div id="rate" role="group" aria-label="Speed, years a second">
     {#each [[1, "1"], [5, "5"], [15, "15"], [60, "60"], [1000, "Max"]] as [v, t] (v)}<button aria-pressed={app.speed === v} title={+v > 60 ? "As fast as the model runs" : `At most ${v} year${v === 1 ? "" : "s"} a second`} onclick={() => (app.speed = +v)}>{t}</button>{/each}

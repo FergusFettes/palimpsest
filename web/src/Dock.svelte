@@ -28,7 +28,7 @@
 
 <section id="dock" class={["p", { side, wide: app.W!.can_blow, both: app.W!.can_light }]} aria-label="Act on the land">
   {#if app.recorded}
-    <div id="tape"><b>Recorded</b><input id="seek" type="range" min="0" max={last} value={app.packet - 1} aria-label="Position in the run" onchange={(e) => app.seek(+e.currentTarget.value)}><span class="num">Year {fmt((app.E!.h.times.at(-1)! / 12) | 0)}</span></div>
+    <div id="tape"><b>Recorded</b><input id="seek" type="range" min="0" max={last} value={app.packet - 1} aria-label="Position in the run" onchange={(e) => app.seek(+e.currentTarget.value)}><span class="num">{app.tell((app.E!.h.times.at(-1)! / 12) | 0)}</span></div>
   {:else}
     {#if me && !me.free}
       <div id="work"><b>Work</b><div id="purse"><i style:width="{(100 * me.work) / most}%"></i><u style:left="{(100 * (me.work - spend)) / most}%" style:width="{(100 * spend) / most}%"></u></div><span class="num" id="left">{fmt(me.work)} of {fmt(most)}</span></div>

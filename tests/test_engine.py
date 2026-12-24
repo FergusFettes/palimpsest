@@ -76,6 +76,33 @@ def test_rain_swings_as_the_met_office_grid_has_it_and_old_runs_keep_theirs():
 
 
 @have
+@have
+def test_a_dated_year_has_its_own_weather():
+    w = build(SQUARE | {"begins": 2000})
+    e = trees(w).water
+    r = e.record.years
+    assert [int(r[e._pick(y)]) for y in range(4)] == [2000, 2001, 2002, 2003] and e._pick(int(r[-1]) - 2000) == len(r) - 1
+    after = [int(r[e._pick(y)]) for y in range(int(r[-1]) - 1999, 400)]
+    assert min(after) == r[-30] and max(after) == r[-1] and len(set(after)) == 30
+    from wold.engine import draw
+
+    plain = trees(build(SQUARE)).water
+    assert [plain._pick(y) for y in range(5)] == [int(k) for k in draw(plain.seed, len(r), 1000)[:5]]
+    for bad in (999, 2101, True, 2000.5):
+        with pytest.raises(ValueError, match="begins"):
+            settle({"begins": bad})
+
+
+@have
+def test_a_dated_world_is_saved_and_replayed(tmp_path):
+    w = build(SQUARE | {"begins": 1995})
+    w.advance(6 * YEAR)
+    w.save(tmp_path / "d")
+    again, same = replay(tmp_path / "d")
+    assert same and again.settings["begins"] == 1995
+    assert trees(w).water.felt[1]["summer"] != trees(w).water.felt[2]["summer"]
+
+
 def test_the_water_hears_of_trees_felled_by_hand():
     w = build(SQUARE)
     w.join("ann")
