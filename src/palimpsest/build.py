@@ -22,7 +22,7 @@ WATER = ("bucket", "engine")  # weald's monthly bucket on the average year, or w
 CELLS = (100, 250, 1000)  # metres, for a place anyone picks
 MOST_CELLS, LEAST_SIDE = 40_000, 10
 SIZES["place"] = {c: f"{c} m cells" for c in CELLS}
-DEFAULTS = {"world": "island", "size": 64, "square": "", "box": [], "name": "", "start": [], "model": "light", "precision": "float64", "seed": 1, "scientific": False, "exchange_years": 5, "begins": 0, "past": None, "opened": {}, "climate": {}, "drift": {}, "water": "", "weather": "", "streams": "", "ground": "", "rain": "", "deer": None, "disturbance": "reset", "starts": 1.0, "storm_adapt": 0.0}
+DEFAULTS = {"world": "island", "size": 64, "square": "", "box": [], "name": "", "start": [], "model": "light", "precision": "float64", "seed": 1, "scientific": False, "exchange_years": 5, "begins": 0, "past": None, "lived": [], "grown": "", "opened": {}, "climate": {}, "drift": {}, "water": "", "weather": "", "streams": "", "ground": "", "rain": "", "deer": None, "disturbance": "reset", "starts": 1.0, "storm_adapt": 0.0}
 DISTURBANCE = ("reset", "none", "fire", "storm", "storm+fire")
 OLD = {"water": "bucket", "weather": "average", "streams": "river", "ground": "dry", "rain": "terraclimate", "deer": -1}  # what a run saved without a word on them was made with
 
@@ -95,6 +95,13 @@ def settle(given: dict) -> dict:
             raise ValueError("a world of the past needs real ground, the average weather and no recorded years")
     if s["opened"]:
         s = _opened(s, given)
+    if not isinstance(s["lived"], (list, tuple)) or any(isinstance(y, bool) or not isinstance(y, int) for y in s["lived"]):
+        raise ValueError("lived is a list of recorded years, in the order a world lives them first")
+    s["lived"] = list(s["lived"])
+    if s["lived"] and (s["weather"] != "recorded" or s["begins"]):
+        raise ValueError("only a world with recorded weather and no date of its own can be told which years to live")
+    if not isinstance(s["grown"], str) or (s["grown"] and (s["opened"] or s["start"] or s["begins"])):
+        raise ValueError("a grown start is a name, and a world that has one is not opened from a history, painted or dated")
     s["name"] = " ".join(str(s["name"]).split())[:60]
     if (s["world"] == "place") != bool(s["box"]):
         raise ValueError("a place needs a box, and only a place has one")
@@ -191,7 +198,7 @@ def build(given: dict | None = None, fresh: bool = True) -> World:
     if s["water"] == "engine":
         from .models.engine import Water
 
-        water = Water(ground.root, ground.box, ground.grid.land, ground.publish()["site_fraction"], ground.classes, s["seed"], s["weather"], s["streams"], s["ground"] == "wet", s["rain"], s["begins"])
+        water = Water(ground.root, ground.box, ground.grid.land, ground.publish()["site_fraction"], ground.classes, s["seed"], s["weather"], s["streams"], s["ground"] == "wet", s["rain"], s["begins"], s["lived"])
         s["streams"] = water.streams
     trees = Trees(ground.classes, s["model"], int(s["exchange_years"]), s["precision"], {} if s["opened"] else s["drift"], native, water.writes if water else (), wet=s["ground"] == "wet", disturbance=s["disturbance"], storm_adapt=s["storm_adapt"])
     parts = [ground, trees, *([water] if water else [])]
@@ -216,6 +223,10 @@ def build(given: dict | None = None, fresh: bool = True) -> World:
         from .models.zoom import begin
 
         begin(w, trees, s, build if fresh else None)
+    if s["grown"] and fresh:
+        from .starts import begin as go_on
+
+        go_on(w, s["grown"])
     for p in s["start"]:
         w.paint(Paint.from_dict(p), record=False)
     if s["deer"] > 0:
