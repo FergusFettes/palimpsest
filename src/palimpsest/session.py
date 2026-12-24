@@ -6,6 +6,7 @@ from __future__ import annotations
 import json
 import re
 import shutil
+import tempfile
 import threading
 import time
 import zlib
@@ -30,6 +31,28 @@ def _named(name: str):
         raise ValueError("a name is small letters, digits and dashes")
 
 
+class Reel:
+    """Packets one after another in a file that goes when its world does, so a long run does not fill the memory."""
+
+    def __init__(self, packets=()):
+        self.file, self.spans = tempfile.TemporaryFile(prefix="palimpsest-"), []
+        for p in packets:
+            self.append(p)
+
+    def __len__(self):
+        return len(self.spans)
+
+    def __getitem__(self, i: int) -> bytes:
+        at, n = self.spans[i]
+        self.file.seek(at)
+        return self.file.read(n)
+
+    def append(self, p: bytes):
+        at = self.file.seek(0, 2)
+        self.file.write(p)
+        self.spans.append((at, len(p)))
+
+
 class Live:
     kind = "live"
     hurry = False  # someone waits to act: end the packet with the year in hand
@@ -45,14 +68,14 @@ class Live:
         if self.deer:
             self.deer.filming = True
         self.lock = threading.Lock()
-        self.packets, self.used = list(packets), time.monotonic()
+        self.packets, self.used = Reel(packets), time.monotonic()
         self._still("start")
 
     @classmethod
     def resume(cls, path: Path) -> Live:
         """Carry on from a saved run. The saved one stays as it is."""
         w, old = load(path), Recorded(path)
-        return cls({k: v for k, v in w.settings.items() if k != "versions"}, w, [old.packet(i) for i in range(len(old.spans) - 1)])
+        return cls({k: v for k, v in w.settings.items() if k != "versions"}, w, (old.packet(i) for i in range(len(old.spans) - 1)))
 
     def head(self) -> tuple[dict, list]:
         w, g = self.world, self.world.grid

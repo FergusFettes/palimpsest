@@ -59,20 +59,36 @@ export async function means(run: Run, keys: string[]) {
   return keys.map((k) => run.means[k]);
 }
 
+const floors = new WeakMap<About, number>();
+/** The value at the left end of the colours: 0, or less where the layer goes below it. One in a hundred values may lie under it. */
+export function floor(a: About, data: Raw): number {
+  let v = floors.get(a);
+  if (v === undefined) {
+    v = Math.min(0, a.lo);
+    if (a.type === "i2") {
+      const some: number[] = [], every = Math.max(1, Math.floor(data.length / 20000));
+      for (let i = 0; i < data.length; i += every) if (data[i] !== a.none) some.push(a.lo + data[i] * a.step);
+      v = Math.min(v, some.sort((x, y) => x - y)[(some.length * 0.01) | 0] ?? 0);
+    }
+    floors.set(a, v = v && +v.toPrecision(2));
+  }
+  return v;
+}
+
 /** 65,536 colours at most, one for each number a layer can hold. */
 const tables = new WeakMap<About, Uint8Array>();
-function table(a: About) {
+function table(a: About, data: Raw) {
   let t = tables.get(a);
   if (t) return t;
   const wide = a.type === "u1" ? 256 : 65536, off = a.type === "i2" ? 32768 : 0;
   t = new Uint8Array(3 * wide);
-  const c = (a.labels ? a.colours! : RAMPS[a.ramp]).map(rgb);
+  const c = (a.labels ? a.colours! : RAMPS[a.ramp]).map(rgb), least = floor(a, data);
   for (let i = 0; i < wide; i++) {
     const v = i - off;
     let k = [205, 203, 192];
     if (v !== a.none) {
       if (a.labels) k = c[v] ?? k;
-      else { const q = Math.max(0, Math.min(1, (a.lo + v * a.step) / a.max)) * (c.length - 1), j = Math.min(c.length - 2, q | 0); k = c[j].map((x, m) => x + (c[j + 1][m] - x) * (q - j)); }
+      else { const q = Math.max(0, Math.min(1, (a.lo + v * a.step - least) / (a.max - least))) * (c.length - 1), j = Math.min(c.length - 2, q | 0); k = c[j].map((x, m) => x + (c[j + 1][m] - x) * (q - j)); }
     }
     t.set(k, 3 * i);
   }
@@ -82,7 +98,7 @@ function table(a: About) {
 
 /** One colour a cell, into a picture one pixel a cell. */
 export function draw(run: Run, a: About, data: Raw, frame: number, img: ImageData, relief: boolean) {
-  const n = run.h.cells, o = frame * n, off = a.type === "i2" ? 32768 : 0, t = table(a), px = img.data;
+  const n = run.h.cells, o = frame * n, off = a.type === "i2" ? 32768 : 0, t = table(a, data), px = img.data;
   for (let i = 0; i < n; i++) {
     const p = 4 * run.cell[i];
     if (!run.land[o + i]) { px[p + 3] = 0; continue; }

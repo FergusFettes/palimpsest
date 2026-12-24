@@ -33,7 +33,7 @@
   </header>
   {#if tab === "folk"}<People />{:else}
     <div id="facts">{#each facts as [value, what], i (i)}<div><b>{value}</b><small>{what}</small></div>{/each}</div>
-    <table><thead><tr><th>Species</th><th class="trend">Trend</th><th>m²/ha</th><th>Share</th></tr></thead>
+    <table><thead><tr><th>Species</th><th class="trend" title="Over the whole map, whatever is picked">{pick ? "Trend, whole map" : "Trend"}</th><th>m²/ha</th><th>Share</th></tr></thead>
       <tbody id="rows">
         {#each rows as { x, i } (i)}
           {const name = $derived(W.detail.labels[i])}
@@ -43,6 +43,7 @@
         {/each}
       </tbody></table>
     {#if !rows.length}<div class="none">No trees yet.</div>{/if}
+    {#if pick}<small class="whole">Below: the whole map, not the place picked</small>{/if}
     <History />
     <Weather />
   {/if}

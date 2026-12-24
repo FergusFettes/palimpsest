@@ -1,7 +1,7 @@
 <script lang="ts">
-  import { draw, layer, means, read, type Entry, type Event, type Run } from "./playback";
+  import { draw, floor, layer, means, read, type Entry, type Event, type Run } from "./playback";
   import { RAMPS } from "./ramps";
-  import { sum, toRef, words } from "./util";
+  import { fmt, sum, toRef, words } from "./util";
 
   type View = { x: number; y: number; s: number };
   let { run, key, list, year, relief, at, hover, view = $bindable(), mark, pick, change }: { run: Run; key: string; list: Entry[]; year: number; relief: boolean; at: { e: number; n: number } | null; hover: (p: { e: number; n: number } | null) => void; view: View; mark: Event | null; pick: (e: Event | null) => void; change: (run: string, key?: string) => void } = $props();
@@ -114,7 +114,7 @@
     <div class="key">
       <div class="row"><b>{a.label}</b><span>{spot && at ? `${at.e >= 0 && at.n >= 0 && at.e < 700 && at.n < 1300 ? toRef((at.e / 10) | 0, (at.n / 10) | 0) + ", " : ""}${spot.text}` : ""}</span></div>
       {#if a.labels}<div class="kinds">{#each a.labels as l, k (l)}<span><i style:background={a.colours![k]}></i>{l}</span>{/each}</div>
-      {:else}<div class="bar" style:background="linear-gradient(90deg,{RAMPS[a.ramp]})"></div><div class="row"><small>0</small><small>{a.max} {a.unit} or more</small></div>{/if}
+      {:else}<div class="bar" style:background="linear-gradient(90deg,{RAMPS[a.ramp]})"></div><div class="row"><small>{ready ? fmt(floor(a, data!), floor(a, data!) % 1 ? 1 : 0) : ""}</small><small>{a.max} {a.unit} or more</small></div>{/if}
       {#if a.text}<small>{a.text}</small>{/if}
       <small>{H.credit}</small>
     </div>
