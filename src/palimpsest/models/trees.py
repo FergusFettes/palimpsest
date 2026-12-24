@@ -107,7 +107,7 @@ class Trees(Process):
         self.drift(self.outside or self.usual)
         self.trees = self.runner.init_state(0)
         self.acts = 0
-        # stems since year 0, by taxon: standing = recruited + planted - died - felled
+        # stems since year 0, by taxon: standing = recruited + planted - died - felled - burned
         self.ledger = {k: np.zeros(len(self.taxa)) for k in ("recruited", "died", "planted", "felled", *(["burned"] if self.burns else []))}
         self.blown = np.zeros(self.grid.shape)  # share of basal area felled by the last storm sent by hand
         self.fallen, self.years = np.zeros(self.grid.shape), 0  # stems felled by the yearly storms, over how many years
@@ -128,6 +128,8 @@ class Trees(Process):
         self.ground.now = self._ground(fields)
         if "burned" in fields and fields["burned"].any():  # last year's fires, before this year's growth
             self._burn(fields, [self.seed, 0xF14E, t0 // YEAR])
+            if self.water is not None:
+                self._see(tell=True)
         y, end, block = t0 // YEAR, t1 // YEAR, self.exchange // YEAR
         while y < end:
             # Whole exchanges in one call, single years around a command: two lengths to compile, the same bits.
@@ -169,7 +171,7 @@ class Trees(Process):
         """A fire lit by hand, now."""
         gone = self._burn(event, [self.seed, 0xF14E, 1, self.acts])
         self.acts += 1
-        self.seen = self._see()
+        self.seen = self._see(tell=True)
         return {"stems killed": gone}
 
     BANDS = (0, 5, 10, 15, 20, 25, 30)  # heights in m that a storm's toll is counted by; the last is open
@@ -201,7 +203,7 @@ class Trees(Process):
 
     def _see(self, tell=False):
         """The trees as they stand, from the state alone, so a loaded world answers a command as the first one did.
-        tell: let the water know of crowns changed by hand."""
+        tell: let the water know of crowns changed since the last year ended."""
         with jax.enable_x64(self.precision == "float64"):
             raw, area = self._look(self.trees)
             if tell and self.water is not None:

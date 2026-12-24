@@ -28,7 +28,8 @@ gives weald's older monthly bucket on the average year, which the island and run
 
 **Deer.** The Deer tool lets go red deer from wights, each with its own sex, age, weight, fat and calf, stepped by the month. The map shows where every one stands each season at one
 year a second, and each year when faster. The forest shades their food and shelters them; they do not eat the trees, because wights does not trust its browsing yet. Their food is wights' stand-in laid on our
-habitats, so how many the land carries is not a finding: numbers boom and crash. Lochs and sea put them off as fjords did collared Norwegian deer. Cells up to 500 m and places up to 400 km². A thousand
+habitats, so how many the land carries is not a finding: numbers boom and crash. Lochs and sea put them off as fjords did collared Norwegian deer. They feel one air, the mean of the whole map in an average
+year with chance of its own: high ground is no colder to them, and the trees' hard winters are not theirs. Cells up to 500 m and places up to 400 km². A thousand
 deer cost about half a second a year. `deer: 500` in a world's settings starts with some.
 
 **Rivers** are the Ordnance Survey's lines at the width wold gives their mean flow; point at one for its name, width and flow. Where wold's flow is far from what the river's length can carry, as on the lower Trent and the Don beside it, none is shown. The national network is wold's, kept outside git; a copy with the right checksum is kept in `~/.cache/palimpsest/rivers/`.
@@ -58,7 +59,8 @@ Not the default: with them the Lakes lose half their oak in 1,000 years against 
 untried on British ones, and its lowland gusts run 10 to 13 % calm at three stations.
 
 **Fire.** Off unless chosen as *Fire* or *Storms and fire* (`--disturbance fire`, `storm+fire`); it too replaces the reset. A set number
-of fires is started each year (1 per 100 km², assumed; a slider changes it). Most fail to take. The rest spread by fuel, dryness, wind and slope for a few hours. The map shows
+of fires is started each year (1 per 100 km², assumed; a slider changes it). Most fail to take. The rest spread by fuel, dryness, wind and slope for a few hours. Their weather is drawn around
+the average year, so the trees' drought years are not yet fire years. The map shows
 burned ground for that year, with layers for this year's fire and years since. *Light* starts one by hand in weather you choose, as an experiment. `tools/fire_record.py`
 compares it with Britain's fire records: sizes are about right on open ground, the season is too flat.
 

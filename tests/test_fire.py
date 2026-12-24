@@ -93,6 +93,20 @@ def test_a_fire_burns_as_much_at_either_cell_size():
     assert (a > 10).all() and b.mean() == pytest.approx(a.mean(), rel=0.15) and np.allclose(b, a, rtol=0.35)
 
 
+@pytest.mark.parametrize("wind", [0.01, 3, 6, 10])
+def test_a_fire_inside_one_cell_is_no_weaker_than_its_front_was(wind):
+    """On heath. Expect a strength between the head's and the mean of the front as it passed over the ground burned."""
+    e = field(3, 3, HEATH, w=Weather(3, 8, 20, 2, wind, 250))
+    share, power = spread(e, np.ones((3, 3)), 1e5, (1.5e5, 1.5e5), 60)
+    a, b, c, fuel = (float(getattr(e, k)[0, 0]) for k in ("a", "b", "c", "fuel"))
+    t = np.linspace(0, 2 * np.pi, 20001)[:-1]
+    out = np.stack([b * np.cos(t), a * np.sin(t)]) / np.hypot(b * np.cos(t), a * np.sin(t))
+    speed = (c + a * np.cos(t)) * out[0] + b * np.sin(t) * out[1]
+    swept = speed * np.hypot(a * np.sin(t), b * np.cos(t))
+    mean = (speed * swept).sum() / swept.sum()
+    assert 0 < share[1, 1] < 1 and 0.99 * mean <= power[1, 1] / (300 * fuel) <= a + c
+
+
 def test_wet_broadleaf_does_not_carry_fire():
     """Expect: soon after rain nothing takes. In summer leaf a broadleaf wood is too weak to burn even after a week's dry weather;
     the same wood in March and a pinewood in July both burn."""
