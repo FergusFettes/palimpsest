@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 
 from palimpsest.build import OLD, build, load, replay, settle
-from palimpsest.commands import Command
+from palimpsest.commands import Command, Experiment, Light
 from palimpsest.models.cuts import RAW
 from palimpsest.models.ground import FINE, STORE
 from palimpsest.parts import YEAR
@@ -111,6 +111,36 @@ def test_the_water_hears_of_trees_felled_by_hand():
     before = trees(w).water.engine.seen.sum()
     w.submit(Command("ann", w.t, "clear", (5000.0, 5000.0), 8000.0))
     assert trees(w).water.engine.seen.sum() < 0.1 * before
+
+
+@have
+def test_the_water_hears_of_trees_killed_by_fire():
+    """By hand and by the world's own fires. Expect the water to work each year under the crowns left standing when it starts."""
+    w = build(SQUARE | {"disturbance": "fire", "starts": 0.0})
+    w.advance(10 * YEAR)
+    t = trees(w)
+
+    def left():
+        raw, area = t._look(t.trees)
+        return np.asarray(t.runner.export(raw, area)["crown_cover"], float)[t.water.land][None]
+
+    before = t.water.engine.seen.sum()
+    did = w.light(Light(w.t, (5000.0, 5000.0), dict(month=4, dry_days=20, wind=8, source=225, hours=12)))
+    assert did["ok"] and did["did"]["stems killed"] > 0
+    assert np.allclose(t.water.engine.seen, left()) and t.water.engine.seen.sum() < before
+
+    burn, year, heard = t._burn, t.water.year, []
+    t._burn = lambda *a: heard.append(None) or burn(*a)
+
+    def spy(y, mean):
+        if heard and heard[-1] is None:
+            heard[-1] = np.allclose(t.water.engine.seen, left())
+        return year(y, mean)
+
+    t.water.year = spy
+    assert w.experiment(Experiment(w.t, "fire", "starts", 100.0))["ok"]
+    w.advance(20 * YEAR)
+    assert heard and all(heard)
 
 
 @have

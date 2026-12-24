@@ -1,0 +1,16 @@
+# Parked
+
+One chapter is open at a time. A new question comes here first.
+
+| Question | What it would answer | Worth opening when |
+|---|---|---|
+| Strength of a fire over a cell | burned ground takes the speed away from the start as the front's speed, wrong on the flanks: inside one cell, 0.9 (pine, light wind) to 2 times (gale) the true mean over the ground burned | fire gets its card |
+| Air by cell for the deer | whether high ground empties in winter; wights takes one air a map | deer and trees run both ways, after wights' winter |
+| Pinewoods with deer, Rum on real ground, wood pasture | what deer do to a wood that is known | deer and trees run both ways |
+| One adapter for wold's tiles | three copies of the same reader | the pins move, if it is easy there |
+| A lineage report over all four | where every number came from | the log in sim falls short |
+
+Looked at and left alone, 24 December 2026:
+
+- `vigour()` is weald's own reduction of growth. The "limits" wetness rule changes seedlings and killing, not growth, and no world of ours turns fertility on (`test_paint.py`).
+- A fire inside one cell is not half as strong as it should be: the head's strength is not the cell's (`test_fire.py`, and the first row above).

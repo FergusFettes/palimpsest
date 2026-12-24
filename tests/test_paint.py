@@ -1,5 +1,6 @@
 """Painting trees by hand, starting forests, and the ages they are given."""
 
+import dataclasses
 import json
 
 import numpy as np
@@ -151,3 +152,20 @@ def test_the_list_says_what_stops_a_species():
     trees.ground.now = now | {"aet_pet_tm": np.full_like(now["aet_pet_tm"], 0.88)}
     g = {t["name"]: t for t in trees.growth()["taxa"]}
     assert g["alder"]["dies"] == 1 and g["alder"]["why"] == "dry" and g["birch"]["dies"] < 0.5
+
+
+@pytest.mark.parametrize("wet_rule", ["weald", "limits"])
+def test_vigour_is_wealds_own_reduction_of_growth(wet_rule):
+    """Expect the factor growth is shown by to be the one weald grows a tree in full light by, with its wetness rule and its soils in."""
+    from weald.processes.registry import get
+
+    w = build(ISLAND)
+    w.advance(5 * YEAR)
+    t = w.parts[1]
+    m, p = t.runner.model, t.runner.params
+    m.cfg = dataclasses.replace(m.cfg, wet_rule=wet_rule)
+    f = {k: v[0] for k, v in t.runner.forcing(range(0, 1)).items()}
+    live = m.live(p)
+    drv = m._rates(t.trees, f, live)[5]
+    _, reduced = get("growth", "optimum_times_reduction").fn(1.0, 1.0, drv, live, m.cfg.combine, m.cfg.light_curve)
+    assert np.allclose(t.vigour(), reduced, rtol=1e-6)
