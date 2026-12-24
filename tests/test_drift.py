@@ -33,13 +33,13 @@ def test_a_ring_of_large_cells_sends_what_each_holds():
     crown = np.zeros((7, 7, 2))
     crown[3, 2] = [4000, 2000]  # the kilometre west of a 1 km box
     got = ring((20, 20), 50.0, crown, 1000.0, u, seeds)
-    g = np.arange(5, 1000, 10.0)  # the same added up point by point from weald's curve
+    g = np.arange(2.5, 1000, 5.0)  # the same added up point by point from weald's curve
     for k in range(2):
         for row, col in ((10, 0), (2, 1), (10, 6)):
-            sub = np.arange(5, 50, 10.0)
+            sub = np.arange(2.5, 50, 5.0)
             x, y = np.meshgrid(col * 50 + sub, row * 50 + sub)
             r2 = (x[..., None, None] + 1000 - g[None, None, None]) ** 2 + (y[..., None, None] - g[None, None, :, None]) ** 2
-            want = (1 / (np.pi * u[k] ** 2) * (1 + r2 / u[k] ** 2) ** -2).sum((2, 3)).mean() * 100 * crown[3, 2, k] / 1e4 * seeds[k]
+            want = (1 / (np.pi * u[k] ** 2) * (1 + r2 / u[k] ** 2) ** -2).sum((2, 3)).mean() * 25 * crown[3, 2, k] / 1e4 * seeds[k]
             assert got[row, col, k] == pytest.approx(want, rel=0.01)
     assert (ring((20, 20), 50.0, np.where(np.arange(49).reshape(7, 7, 1) == 24, 5000.0, 0), 1000.0, u, seeds) == 0).all()
 
