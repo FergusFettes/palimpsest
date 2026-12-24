@@ -10,7 +10,7 @@ import pytest
 from palimpsest.build import build, load, replay
 from palimpsest.commands import Experiment, Light
 from palimpsest.models import fire
-from palimpsest.models.fire import Weather, ellipses, moisture, spread
+from palimpsest.models.fire import Weather, ellipses, moisture, spread, through
 from palimpsest.parts import YEAR
 
 PINE, LEAF, HEATH = np.eye(3)
@@ -137,7 +137,19 @@ def test_a_fire_lit_by_hand_kills_once():
     w = build(ISLAND)
     w.advance(30 * YEAR)
     spring_fire(w, hours=12)
-    assert "carry" in spring_fire(w)["reason"] and "wet" in spring_fire(w, dry_days=0)["reason"]
+    c = w.grid.nx * w.grid.cell_m / 2
+    behind = dict(time=0, place=[c + w.grid.cell_m / 2, c - w.grid.cell_m / 2], how=SPRING)  # burned from side to side
+    assert "carry" in w.light(Light.from_dict(behind))["reason"] and "wet" in spring_fire(w, dry_days=0)["reason"]
+    assert spring_fire(w)["did"]["ha"] < 0.5  # the start lay at the edge of the first, where some was left
+
+
+def test_patchy_ground_lets_fire_through_by_degrees():
+    """Expect full pace where all can burn, none lost inside one patch, and no step over 0.05 for one more point of ground that can."""
+    share = np.arange(0.05, 1.0001, 0.01)
+    for reach in (5, 10, 20, 40):
+        pace = through(share, np.full(share.shape, float(reach)))
+        assert pace[-1] == pytest.approx(1) and np.abs(np.diff(pace)).max() < 0.05
+    assert through(0.25, 0.1) == pytest.approx(2)
 
 
 def test_replay_and_going_on(tmp_path):

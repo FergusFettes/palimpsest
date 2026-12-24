@@ -60,16 +60,16 @@ rules:
     numbers: {3.533: slope, 1.2: slope, 0.7: steepest slope told apart, 0.05039: f(wind), 0.01: least argument of a logarithm, 0.2: broadleaves in leaf against bare, 8.729: length over breadth, 0.03: length over breadth,
               2.155: length over breadth, 1.1: length over breadth in the open, 0.464: length over breadth in the open, 0.0011: heather, 3.6: m/s to km/h, 90: degrees, 180: degrees}
   the front from cell to cell:
-    code: [models.fire.spread, models.fire._front, models.fire._from]
-    equation: 'each place is reached by the quickest way there; a cell passes fire on as its burnable share, and not at all below 0.593 or 50 kW/m'
+    code: [models.fire.spread, models.fire._front, models.fire._from, models.fire.through]
+    equation: 'each place is reached by the quickest way there; a cell passes fire on at the pace drawn patches would, and not at all below 50 kW/m'
     status: adapted
     cite: [thonicke2010]
     read: source
-    how: least arrival time over an ellipse in every direction, held to the exact ellipse by tests; that speed falls evenly with the burnable share is assumed. A fire inside one cell takes one strength, 0.9 to 2 times the mean over what it burned
+    how: least arrival time over an ellipse in every direction, held to the exact ellipse by tests; that what can burn lies in patches by chance, 25 m wide, is assumed. A fire inside one cell takes one strength, 0.9 to 2 times the mean over what it burned
     numbers: {300: 'kW/m for kg/m2 and m/min, 18 MJ/kg'}
   what can burn:
-    code: [models.fire.Fire._burnable, models.fire.Fire._mix, models.fire.Fire._slope, models.fire.Fire.see, models.fire.Fire.burn]
-    equation: '(1 - wet) x min(1, years since fire / 10)'
+    code: [models.fire.Fire._burnable, models.fire.Fire._share, models.fire.Fire._mix, models.fire.Fire._slope, models.fire.Fire.see, models.fire.Fire.burn]
+    equation: '(1 - wet) x min(1, years since fire / 10); also the chance that a start there finds something to burn'
     status: prior
     cite: []
     read: none
@@ -126,7 +126,9 @@ tables:
   models.fire.HOT_SPREAD: {what: 'spread of a day''s high about its month''s, degrees', status: prior, cite: [], read: none}
   models.fire.WIND_MEAN: {what: 'mean wind at 10 m, m/s, everywhere alike', status: prior, cite: [], read: none}
   models.fire.REGROWTH: {what: years until fuel is back, status: prior, cite: [], read: none}
-  models.fire.JOINED: {what: 'least burnable share at which a cell passes fire on: where sites chosen by chance on a square lattice first join up', status: published, cite: [], read: none}
+  models.fire.PATCH_M: {what: 'width of patches that can burn or cannot, m', status: prior, cite: [], read: none}
+  models.fire.REACH: {what: 'rows of THROUGH: how many patches a fire would cross each way', status: measured, cite: [], read: none}
+  models.fire.THROUGH: {what: 'pace of a fire by the share of ground that can burn: from fires sent over drawn patches, tools/joined.py', status: measured, cite: [], read: none}
   models.fire.LEAST_KW: {what: 'heat below which a fire goes out, kW/m', status: published, cite: [thonicke2010], read: source}
   models.native.SOFT_M: {what: 'half the width of a region''s edge, m', status: prior, cite: [], read: none}
   models.native.REGIONS: {what: 'corners of eight regions, km', status: prior, cite: [], read: none}
