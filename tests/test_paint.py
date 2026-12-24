@@ -169,3 +169,13 @@ def test_vigour_is_wealds_own_reduction_of_growth(wet_rule):
     drv = m._rates(t.trees, f, live)[5]
     _, reduced = get("growth", "optimum_times_reduction").fn(1.0, 1.0, drv, live, m.cfg.combine, m.cfg.light_curve)
     assert np.allclose(t.vigour(), reduced, rtol=1e-6)
+
+
+def test_a_run_saved_before_the_rules_changed_keeps_its_own(tmp_path):
+    """Such a run says nothing of its rules. Expect it to go on under the earlier ones, and to say so when saved again."""
+    w = build(ISLAND | {"tree_rules": "earlier"})
+    del w.settings["tree_rules"]
+    w.save(tmp_path / "old")
+    back, new = load(tmp_path / "old"), build(ISLAND)
+    size, yew = zip(*((c.mortality_size, c.yew_measured) for c in (next(p for p in x.parts if p.name == "trees").runner.model.cfg for x in (back, new))), strict=True)
+    assert size == yew == (False, True) and back.settings["tree_rules"] == "earlier"
