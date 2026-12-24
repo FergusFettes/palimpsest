@@ -155,7 +155,10 @@ class Deer(Process):
     def state(self):
         f = self.food
         grew, month, air = f.last or (np.zeros(self.grid.shape), -1, 0.0)
-        return ({f"herd/{k}": np.array(v) for k, v in self.herd.state().items()} | {"crowns": self.crowns, "air": self.air}
+        herd = self.herd.state()
+        if not herd["owed"].any():  # as wights loads a herd saved without it, so older saves still match
+            del herd["owed"]
+        return ({f"herd/{k}": np.array(v) for k, v in herd.items()} | {"crowns": self.crowns, "air": self.air}
                 | ({} if f.age is None else {"age": f.age, "grew": grew, "last": np.array([month, air])}))
 
     def load(self, state):

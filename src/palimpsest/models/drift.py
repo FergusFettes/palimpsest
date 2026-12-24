@@ -1,7 +1,6 @@
 """Seed that blows in from outside the map: which species, how much, and from which side.
 
-weald takes one number for every species and cell, fixed when it compiles. Until it takes a field from the ground, `attach`
-adds one where establishment reads the density of seed."""
+weald takes it from the ground as `seed_in`, seeds per m² a year by cell and species."""
 
 from __future__ import annotations
 
@@ -77,20 +76,3 @@ def arriving(grid, taxa, disp, seed_m2, how, native=None) -> np.ndarray:
     for e in how["edges"]:
         missed = missed * (1 - side[e])
     return (1 - missed) * mix * seed_m2 * how["amount"]["cover"] / 100
-
-
-def attach(runner, field):
-    """Make a runner made with seed_rain=0 read `field()`, (ny, nx, species), each time it runs. Nothing is compiled again."""
-    forcing, establish = runner.forcing, runner.model.phase_b
-
-    def with_seed(years):
-        import jax.numpy as jnp
-
-        f = forcing(years)
-        now = field()
-        return f | {"seed_in": jnp.broadcast_to(jnp.asarray(now, f["gdd5"].dtype), (len(years), *now.shape))}
-
-    def with_density(state, dens, floor, drv, f, *a, **k):
-        return establish(state, dens + f["seed_in"][..., None, :], floor, drv, f, *a, **k)
-
-    runner.forcing, runner.model.phase_b = with_seed, with_density
