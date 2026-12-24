@@ -1,7 +1,7 @@
 <script lang="ts">
   import { draw, layer, means, read, type Entry, type Event, type Run } from "./playback";
   import { RAMPS } from "./ramps";
-  import { sum, toRef } from "./util";
+  import { sum, toRef, words } from "./util";
 
   type View = { x: number; y: number; s: number };
   let { run, key, list, year, relief, at, hover, view = $bindable(), mark, pick, change }: { run: Run; key: string; list: Entry[]; year: number; relief: boolean; at: { e: number; n: number } | null; hover: (p: { e: number; n: number } | null) => void; view: View; mark: Event | null; pick: (e: Event | null) => void; change: (run: string, key?: string) => void } = $props();
@@ -9,13 +9,14 @@
   let box: HTMLDivElement, canvas: HTMLCanvasElement, w = $state(0), h = $state(0), data: Awaited<ReturnType<typeof layer>> | null = $state.raw(null), of = $state(""), failed = $state(""), line: (number | null)[][] = $state.raw([]);
   const H = $derived(run.h), a = $derived(H.layers.find((l) => l.key === key)!), km = $derived(H.cell_m / 1000);
   const frame = $derived.by(() => { const k = H.years_bp.findIndex((y) => y <= year); return k < 0 ? H.years_bp.length - 1 : k; });
-  const now = $derived(H.events.filter((e) => e.bp >= H.years_bp[frame] && (frame === 0 || e.bp < H.years_bp[frame - 1])));
+  const over = $derived(year < H.years_bp.at(-1)! ? "This run ends in " : year > H.years_bp[0] ? "This run begins in " : "");
+  const now = $derived(over ? [] : H.events.filter((e) => e.bp >= H.years_bp[frame] && (frame === 0 || e.bp < H.years_bp[frame - 1])));
   const before = $derived(H.events.findLast((e) => e.bp >= (H.years_bp[frame - 1] ?? Infinity))), after = $derived(H.events.find((e) => e.bp < H.years_bp[frame]));
   const px = (e: number, n: number) => ({ x: w / 2 + (e / 1000 - view.x) * view.s, y: h / 2 + (view.y - n / 1000) * view.s });
   const ready = $derived(data && of === run.name + "/" + key);
   const groups = $derived([...new Set(H.layers.map((l) => l.group ?? ""))]);
-  const shares = $derived(H.layers.filter((l) => l.key.startsWith("share_")));
-  const mix = $derived(shares.length > 1 && (key === "lead" || key.startsWith("share_")));
+  const sort = $derived(H.layers.some((l) => l.key.startsWith("share_")) ? "share_" : "crown_"), shares = $derived(H.layers.filter((l) => l.key.startsWith(sort)));
+  const mix = $derived(shares.length > 1 && (key === "lead" || key.startsWith(sort)));
   const spot = $derived(ready && at ? read(run, a, data!, frame, (at.e * 1000 - H.west) / H.cell_m, (H.north - at.n * 1000) / H.cell_m) : null);
 
   $effect(() => {
@@ -90,7 +91,7 @@
   <!-- svelte-ignore a11y_no_static_element_interactions -->
   <div class="map" bind:this={box} bind:clientWidth={w} bind:clientHeight={h} onwheel={wheel} onpointermove={move} onpointerleave={() => hover(null)} onpointerup={() => (held = null)} onpointercancel={() => (held = null)}
     onpointerdown={(e) => { held = { x: e.clientX, y: e.clientY }; box.setPointerCapture(e.pointerId); }}>
-    <canvas bind:this={canvas}></canvas>
+    <canvas bind:this={canvas} class={{ stale: over }}></canvas>
     {#if now.length}
       <svg class="marks" width={w} height={h} role="group" aria-label="What happened here in these years">
         {#each now as e (e)}{const p = $derived(px(e.east, e.north))}
@@ -107,7 +108,7 @@
       </div>
     {/if}
     {#if at}<i class="cross" style:left="{w / 2 + (at.e - view.x) * view.s}px" style:top="{h / 2 + (view.y - at.n) * view.s}px"></i>{/if}
-    {#if failed}<p class="p note">{failed}</p>{:else if !ready}<p class="p note">Reading {a.label.toLowerCase()}</p>{/if}
+    {#if failed}<p class="p note">{failed}</p>{:else if !ready}<p class="p note">Reading {a.label.toLowerCase()}</p>{:else if over}<p class="p note ended">{over}{words(over.includes("ends") ? H.years_bp.at(-1)! : H.years_bp[0])}</p>{/if}
   </div>
   <div class="under">
     <div class="key">

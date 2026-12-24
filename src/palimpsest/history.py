@@ -16,6 +16,7 @@ flat row numbers in `cell`, north row first. Every layer is one array, frames by
 A layer in the head: key, label, and either labels and colours (the stored number is a place in the list) or lo, step,
 unit, max and ramp (value = lo + step * number). `none` is the stored number that means no value. `group` is its heading.
 A layer named share_<species> is that species' share of basal area, or of the ground if its text says so; `lead` is the leading species.
+crown_<species> is its crown area, m2 a ha; the page draws the mix through time from these where there are no shares.
 """
 
 from __future__ import annotations
@@ -135,14 +136,15 @@ def drowned(h: "History", peat: str = "peat_depth", least_m: float = 0.3, least_
     return rows
 
 
-def arrivals(h: "History", least: float = 5, least_km2: float = 25) -> list[dict]:
-    """The first frame in which a tree has `least` % or more of the ground on `least_km2` of a 100 km square, for those not there at the start."""
+def arrivals(h: "History", least: float = 5, least_km2: float = 25, layers: str = "share_") -> list[dict]:
+    """The first frame in which a tree has `least` or more, in the unit of its layer, on `least_km2` of a 100 km square, for those not there at the start.
+    layers: how the keys of the layers to read begin."""
     cell, m, years = h.cell.astype("i8"), h.head["cell_m"], h.years
     east, north = h.head["west"] + (cell % h.head["nx"] + 0.5) * m, h.head["north"] - (cell // h.head["nx"] + 0.5) * m
     names, square = np.unique(np.floor(east / 1e5) * 1000 + np.floor(north / 1e5), return_inverse=True)
     need, land, rows = least_km2 / (m / 1000) ** 2, h.layer("land").astype(bool), []
     for x in h.head["layers"]:
-        if not x["key"].startswith("share_"):
+        if not x["key"].startswith(layers):
             continue
         a = h.layer(x["key"])
         there = land & (x["lo"] + x["step"] * a.astype("f4") >= least)
