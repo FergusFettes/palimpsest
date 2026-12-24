@@ -5,6 +5,8 @@ One chapter is open at a time. A new question comes here first.
 | Question | What it would answer | Worth opening when |
 |---|---|---|
 | Strength of a fire over a cell | burned ground takes the speed away from the start as the front's speed, wrong on the flanks: inside one cell, 0.9 (pine, light wind) to 2 times (gale) the true mean over the ground burned | fire gets its card |
+| Whether broadleaves in leaf carry fire at all | a dryness below which leafed aspen carries none is published (Alexander 2010; perhaps a buildup index of 80 in GLC-X-10, from memory, unconfirmed); ours is 30, and they run at 0.2 of bare. If so, summer fires in broadleaved woods stop | the librarian has read it; before the fire arms of the shocks are run again |
+| A buildup index for each fire | all fires have 30: beside its own index a pine fire after a long drought runs about 30 % too slow (0.78 at 30, 0.99 at 60, 1.09 at 100) and burns too little. Until then drought with fire is not to be read against fire alone | with the row above |
 | Crowns that burn | only ground fuel is counted: in the worst weather a pine fire is about half as hot as published (18,562 kW/m for 42,315). The published rule is for pine with its lowest branches at 8 m; ours have heights of their own | fire is judged against a record by year |
 | Air by cell for the deer | whether high ground empties in winter; wights takes one air a map | deer and trees run both ways, after wights' winter |
 | Pinewoods with deer, Rum on real ground, wood pasture | what deer do to a wood that is known | deer and trees run both ways |
