@@ -114,3 +114,11 @@ says what the layers are, how to colour them, and which tools and knobs exist. A
 A ground part also gives `layers()`, a list of (what it is, 16-bit numbers) made with `models/layers.py`, and `scenery()`, pictures
 to draw around the square. The page asks for them when it opens a world and after a knob is turned. A save keeps them in
 `ground.bin` as they stood at the end; runs saved before this have none and show only the forest.
+
+## Histories
+
+A finished run of the whole country, one picture a century or so, is a file in `runs/histories/<name>.npz`; the page
+at `#past` plays it, two side by side. `history.py` states the format and has a `Writer` that needs only numpy, so a
+run on another machine can write one: any named layer a cell, as whole numbers with a step, or a list of kinds with
+colours. `lead` and `share_<species>` get the chart of shares. `faults` is shown under the map at all times.
+`tools/from_landsim.py` makes one from landsim's water run, Great Britain only.

@@ -11,7 +11,7 @@
 
   type Place = { k: string; t: string; d: string; box?: Box; pin?: Pin; sizes?: [number, string][] };
   type Old = { name: string; world: string; square?: string; place?: string; years: number };
-  type Menu = { worlds: (Old & { id: string })[]; runs: Old[]; starts?: { name: string; title: string }[] };
+  type Menu = { worlds: (Old & { id: string })[]; runs: Old[]; starts?: { name: string; title: string }[]; histories: { name: string; title: string; frames: number }[] };
 
   const PLACES: Place[] = [
     { k: "affric", t: "Glen Affric", d: "Native pinewood, lochs and high hills. 10 km, 100 m cells.", box: [214000, 818000, 224000, 828000], pin: { n: "Glen Affric", x: 222722, y: 824319 } },
@@ -109,6 +109,7 @@
       <p id="est" class={{ bad }}>{bad || estimate}</p>
       <div class="go2"><button class="b go" id="new" disabled={!!bad} onclick={() => begin("play")}>Start from bare ground</button><button class="b" id="newpaint" disabled={!!bad} onclick={() => begin("paint")}>Paint a forest first</button></div>
       <div id="menu">
+        {#if menu?.histories.length}<h3>All of Britain, played back</h3>{#each menu.histories as x (x.name)}<button class="run" onclick={() => (location.hash = `past=${x.name}:`)}><b>{x.title}</b><small>{x.frames} pictures</small></button>{/each}{/if}
         {#if menu?.starts?.length}<h3>Starting forests</h3>{#each menu.starts as x (x.name)}<button class="run" onclick={() => { close(); fresh({ from: x.name, seed: dice() }, "play"); }}><b>{x.name}</b><small>{x.title}</small></button>{/each}{/if}
         {#if others.length}<h3>Open now</h3>{#each others as x (x.id)}<button class="run" onclick={() => { close(); app.open(x.id); }}><b>{named(x, x.name)}</b><small>year {fmt(x.years)}</small></button>{/each}{/if}
         {#if menu?.runs.length}<h3>Saved runs</h3>{#each menu.runs as x (x.name)}<div class="runrow"><button class="run" onclick={() => play(x.name)}><b>{x.name}</b><small>{named(x, x.place)}, {fmt(x.years)} years</small></button><button class="b sm" title="Open it as a live world, from its last year. The saved run stays as it is." onclick={() => resume(x.name)}>Carry on</button></div>{/each}{/if}

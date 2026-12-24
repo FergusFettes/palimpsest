@@ -10,6 +10,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib import resources
 from pathlib import Path
 
+from .history import FOLDER, History, histories
 from .session import Live, Recorded, runs, start_settings, starts
 
 MAX_WORLDS = 8
@@ -36,7 +37,7 @@ class Hub:
         if path == "/menu":
             with self.lock:
                 live = [dict(id=k, years=s.world.t // 12, players=len(s.world.accounts), **{a: v for a, v in s.settings.items() if a != "start"}) for k, s in self.open.items() if s.kind == "live"]
-            return js({"worlds": live, "runs": runs(self.root), "starts": starts(self.root)})
+            return js({"worlds": live, "runs": runs(self.root), "starts": starts(self.root), "histories": histories(self.root)})
         if path == "/britain":
             from .models.ground import overview
             from .session import pack
@@ -44,6 +45,17 @@ class Hub:
             if self.britain is None:
                 self.britain = pack(*overview())
             return self.britain, "bin"
+        if path in ("/history", "/history-layer", "/history-means"):
+            from .session import pack
+
+            if q.get("name") not in [x["name"] for x in histories(self.root)]:
+                raise ValueError("no such history")
+            h = History(self.root / FOLDER / f"{q['name']}.npz")
+            if path == "/history":
+                return pack(h.about(), [h.cell, h.layer("land")]), "bin"
+            if path == "/history-means":
+                return js(h.means([str(k) for k in q["keys"]]))
+            return pack({}, [h.layer(str(q["key"]))]), "bin"
         if path == "/find":
             from .models.places import find
 
