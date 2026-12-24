@@ -293,8 +293,9 @@ class Trees(Process):
         """Size classes for species t: where each stands on the axis weald divides, and its height (m) and diameter (cm) in the open."""
         m, (h, d) = self.runner.model, self._curve()
         if m.dbh_bins:
-            at = np.asarray(m.d_bins, float)
-            return at, np.asarray(m._h_ref({k: v[t] for k, v in m.params0.items()}), float), at
+            each = {k: v[:, None] for k, v in m.params0.items()}  # mean classes differ by species, shared ones do not
+            at, h = (np.broadcast_to(np.asarray(v, float), (m.T, m.cfg.n_bins))[t] for v in (m.d_bins, m._h_ref(each)))
+            return at, h, at
         at = np.asarray(m.h_bins, float)
         return at, at, np.asarray(rates.dbh(jnp.asarray(at), m.params0["h_max"][t]), float)
 
