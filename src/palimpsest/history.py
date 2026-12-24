@@ -16,6 +16,7 @@ flat row numbers in `cell`, north row first. Every layer is one array, frames by
 A layer in the head: key, label, and either labels and colours (the stored number is a place in the list) or lo, step,
 unit, max and ramp (value = lo + step * number). `none` is the stored number that means no value. `group` is its heading.
 A layer named share_<species> is that species' share of basal area, or of the ground if its text says so; `lead` is the leading species.
+crown_<species> is its crown area, m2 a ha; the page draws the mix through time from these where there are no shares.
 """
 
 from __future__ import annotations

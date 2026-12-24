@@ -14,8 +14,8 @@
   const px = (e: number, n: number) => ({ x: w / 2 + (e / 1000 - view.x) * view.s, y: h / 2 + (view.y - n / 1000) * view.s });
   const ready = $derived(data && of === run.name + "/" + key);
   const groups = $derived([...new Set(H.layers.map((l) => l.group ?? ""))]);
-  const shares = $derived(H.layers.filter((l) => l.key.startsWith("share_")));
-  const mix = $derived(shares.length > 1 && (key === "lead" || key.startsWith("share_")));
+  const sort = $derived(H.layers.some((l) => l.key.startsWith("share_")) ? "share_" : "crown_"), shares = $derived(H.layers.filter((l) => l.key.startsWith(sort)));
+  const mix = $derived(shares.length > 1 && (key === "lead" || key.startsWith(sort)));
   const spot = $derived(ready && at ? read(run, a, data!, frame, (at.e * 1000 - H.west) / H.cell_m, (H.north - at.n * 1000) / H.cell_m) : null);
 
   $effect(() => {
