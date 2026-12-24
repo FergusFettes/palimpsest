@@ -14,7 +14,7 @@ from . import history
 
 FOLDER = "starts"
 FREE = ("disturbance", "storm_adapt")  # of weald's settings, those a world may change after its start: they strike a wood and do not shape its growth
-SAME = ("world", "square", "box", "size", "model", "precision", "water", "weather", "streams", "ground", "rain", "water_steps", "level_years", "past", "climate", "drift")  # settings a world must share with its start
+SAME = ("world", "square", "box", "size", "model", "precision", "water", "weather", "streams", "ground", "rain", "water_steps", "level_years", "by_square", "past", "climate", "drift")  # settings a world must share with its start
 
 
 def file(name: str):
