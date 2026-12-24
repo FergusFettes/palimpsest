@@ -26,7 +26,7 @@ from ..parts import YEAR, Process
 NEEDLE, BROAD, OPEN = range(3)
 C3, D1 = (110.0, 0.0444, 3.0), (30.0, 0.0232, 1.6)
 IN_LEAF = range(4, 10)  # May to October
-LEAFY = 0.2  # speed in broadleaves in leaf beside bare ones: the report assumes it, for want of any fire measured
+LEAFY = 0.2  # speed in broadleaves in leaf beside bare ones: the report assumes it, for want of any fire measured. 0 is the only published guidance at BUILDUP: none under 70 (Alexander 2010, p. 208, one aspen stand)
 BUILDUP = 30.0  # the Canadian index of how far down the fuel is dry, in every fire alike
 DEEP = tuple(math.exp(50 * math.log(q) * (1 / BUILDUP - 1 / usual)) for q, usual in ((0.75, 62.0), (0.90, 32.0)))  # speed at that index beside the usual one: needles, bare broadleaves
 MONTH_DAYS = np.array([31, 28.25, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31])
@@ -135,9 +135,9 @@ class Ellipse:
         return Ellipse(*(getattr(self, k)[i] for k in ("a", "b", "c", "way", "fuel")))
 
 
-def ellipses(mix, slope, up, w: Weather) -> Ellipse:
+def ellipses(mix, slope, up, w: Weather, leafy=LEAFY) -> Ellipse:
     """mix: share of each fuel in what can burn, (..., 3). slope as rise over run, up the bearing of uphill in the grid's radians."""
-    dry, kmh, leafy = _dry(w.moisture), 3.6 * w.wind, w.month in IN_LEAF
+    dry, kmh = _dry(w.moisture), 3.6 * w.wind
     sf = np.where(slope >= 0.7, 10.0, np.exp(3.533 * np.minimum(slope, 0.7) ** 1.2))
     # the wind that would drive a fire on the flat as fast as this slope does in still air
     same = np.zeros(mix.shape)
@@ -149,7 +149,7 @@ def ellipses(mix, slope, up, w: Weather) -> Ellipse:
     to = math.radians(w.source + 180 - 90)  # compass, clockwise from north, to clockwise from east
     x, y = kmh * math.cos(to) + pull * np.cos(up), kmh * math.sin(to) + pull * np.sin(up)
     v = np.hypot(x, y)
-    cut = np.array([DEEP[NEEDLE], DEEP[BROAD] * (LEAFY if leafy else 1.0), 1.0])
+    cut = np.array([DEEP[NEEDLE], DEEP[BROAD] * (leafy if w.month in IN_LEAF else 1.0), 1.0])
 
     def speed(wind_factor, heath):
         isi = dry * wind_factor
@@ -297,12 +297,12 @@ class Fire(Process):
     visible = ()
     knobs = (dict(key="starts", label="Fires started, by people or lightning", min=0, max=100, step=0.5, unit="per 100 km² a year"),)
 
-    def __init__(self, classes, starts=1.0, yearly=False, recorded=False):
-        """yearly: some part publishes each year's own weather and water. recorded: its rain already differs between years, so none is dealt here."""
+    def __init__(self, classes, starts=1.0, yearly=False, recorded=False, leafy=LEAFY):
+        """leafy: speed in broadleaves in leaf beside bare ones; 0, they carry none. yearly: some part publishes each year's own weather and water. recorded: its rain already differs between years, so none is dealt here."""
         self.classes, self.year, self.spread = classes, "year_" if yearly else "", 0.0 if recorded else YEAR_SPREAD
         if yearly:
             self.reads = self.reads | dict.fromkeys(("year_tas", "year_pr", "year_wetness"), "last")
-        self.values = {"starts": float(starts)}
+        self.values, self.leafy = {"starts": float(starts)}, leafy
         self.treeless = np.array([c.treeless for c in classes])
         self.wet = np.array([1.0 if c.treeless else c.wetness for c in classes])  # share of each habitat too wet to burn
         self.filming, self._film = False, []
@@ -353,7 +353,7 @@ class Fire(Process):
         """One fire. Returns the hectares burned."""
         frac = np.asarray(f["site_fraction"])
         each = self._burnable(frac)
-        share, power = spread(ellipses(self._mix(f), *self._ground, w), (each * frac).sum(-1), self.grid.cell_m, place, length)
+        share, power = spread(ellipses(self._mix(f), *self._ground, w, self.leafy), (each * frac).sum(-1), self.grid.cell_m, place, length)
         new = share[..., None] * each
         ha = float((new * frac).sum() * self.grid.cell_ha)
         if ha > 0:

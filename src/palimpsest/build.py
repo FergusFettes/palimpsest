@@ -22,7 +22,7 @@ WATER = ("bucket", "engine")  # weald's monthly bucket on the average year, or w
 CELLS = (100, 250, 1000)  # metres, for a place anyone picks
 MOST_CELLS, LEAST_SIDE = 40_000, 10
 SIZES["place"] = {c: f"{c} m cells" for c in CELLS}
-DEFAULTS = {"world": "island", "size": 64, "square": "", "box": [], "name": "", "start": [], "model": "light", "precision": "float64", "seed": 1, "scientific": False, "exchange_years": 5, "begins": 0, "past": None, "lived": [], "grown": "", "water_steps": 0, "level_years": 0, "opened": {}, "climate": {}, "drift": {}, "water": "", "weather": "", "streams": "", "ground": "", "rain": "", "deer": None, "browsing": "", "held": None, "twig_mix": 0.6, "meets": 1, "body": "working", "disturbance": "reset", "starts": 1.0, "storm_adapt": 0.0}
+DEFAULTS = {"world": "island", "size": 64, "square": "", "box": [], "name": "", "start": [], "model": "light", "precision": "float64", "seed": 1, "scientific": False, "exchange_years": 5, "begins": 0, "past": None, "lived": [], "grown": "", "water_steps": 0, "level_years": 0, "opened": {}, "climate": {}, "drift": {}, "water": "", "weather": "", "streams": "", "ground": "", "rain": "", "deer": None, "browsing": "", "held": None, "twig_mix": 0.6, "meets": 1, "body": "working", "disturbance": "reset", "starts": 1.0, "leafy": 0.2, "storm_adapt": 0.0}
 DISTURBANCE = ("reset", "none", "fire", "storm", "storm+fire")
 OLD = {"water": "bucket", "weather": "average", "streams": "river", "ground": "dry", "rain": "terraclimate", "deer": -1, "water_steps": 1, "level_years": 1, "body": "default"}  # what a run saved without a word on them was made with
 
@@ -130,6 +130,9 @@ def settle(given: dict) -> dict:
     s["starts"] = float(s["starts"])
     if not 0 <= s["starts"] <= 100:
         raise ValueError("starts must be between 0 and 100 fires per 100 km² a year")
+    s["leafy"] = float(s["leafy"])
+    if not 0 <= s["leafy"] <= 1:
+        raise ValueError("leafy, the speed of fire in broadleaves in leaf beside bare ones, must be between 0 and 1")
     from .models.deer import BODIES, CHOICES
 
     if s["browsing"] not in ("", *CHOICES):
@@ -222,7 +225,7 @@ def build(given: dict | None = None, fresh: bool = True) -> World:
     recorded = s["weather"] == "recorded"
     if trees.burns:
         ground.for_fire()
-        parts.append(Fire(ground.classes, s["starts"], water is not None, recorded))
+        parts.append(Fire(ground.classes, s["starts"], water is not None, recorded, s["leafy"]))
     if trees.windy:
         parts.append(Storm(*ground.national(), ground.lift(), ground.publish()["site_fraction"]))
     from .models.deer import Deer
