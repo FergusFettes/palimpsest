@@ -42,6 +42,24 @@ def test_a_start_goes_on_with_the_same_wood_and_water(grown, tmp_path):
     assert load(tmp_path).digest() == w.digest() and replay(tmp_path)[1]
 
 
+def test_the_page_offers_each_grown_wood_once_and_opens_it(grown):
+    """Expect copies of a place in one row, and a world of that name whose year 0 has the kept wood."""
+    import json
+    import shutil
+
+    from palimpsest.server import Hub
+
+    shutil.copy(starts.file("small"), starts.file("small-s2"))
+    hub = Hub(history.ROOT)
+    rows = json.loads(hub.handle("/menu", {})[0])["woods"]
+    assert [sorted(r["names"]) for r in rows] == [["small", "small-s2"]] and rows[0]["place"] == "Small"
+    s = hub.open[json.loads(hub.handle("/new", {"wood": "small", "seed": 9})[0])["id"]]
+    assert s.settings["name"] == "Small" and s.settings["seed"] == 9
+    assert np.array_equal(part(build(s.settings), "trees").trees["n"], part(grown, "trees").trees["n"])
+    with pytest.raises(ValueError):
+        hub.handle("/new", {"wood": "none", "seed": 1})
+
+
 def test_a_start_is_refused_when_its_rules_have_changed(grown):
     path = starts.file("small")
     with np.load(path) as z:

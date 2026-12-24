@@ -15,6 +15,8 @@ from pathlib import Path
 
 import numpy as np
 
+from . import history
+from . import starts as grown
 from .build import build, load, settle, title
 from .commands import RULES, WORK_MAX, Blow, Command, Drift, Experiment, Light, Paint
 from .parts import YEAR
@@ -327,6 +329,19 @@ def starts(root: Path) -> list[dict]:
         s = json.loads(p.read_text())
         out.append(dict(name=p.stem, title=title(s), strokes=len(s["start"])))
     return out
+
+
+def woods() -> list[dict]:
+    """The grown starts, one row a place and cell size, with the names of its copies."""
+    out = {}
+    for p in sorted((history.ROOT / grown.FOLDER).glob("*.npz")):
+        if p.name.endswith(".part.npz"):
+            continue
+        h = grown.head(p.stem)
+        r = h["rules"]
+        row = out.setdefault((*r["box"], r["world"], r["square"], r["size"], h["years"]), dict(place=p.stem.split("-")[0].capitalize(), size=r["size"], years=h["years"], names=[]))
+        row["names"].append(p.stem)
+    return list(out.values())
 
 
 def start_settings(root: Path, name: str) -> dict:
