@@ -28,7 +28,7 @@ gives weald's older monthly bucket on the average year, which the island and run
 
 **Deer.** The Deer tool lets go red deer from wights, each with its own sex, age, weight, fat and calf, stepped by the month. The map shows where every one stands each season at one
 year a second, and each year when faster. The forest shades their food and shelters them; they do not eat the trees, because wights does not trust its browsing yet. Their food is wights' stand-in laid on our
-habitats, so how many the land carries is not a finding: numbers boom and crash, and are not to be trusted from year to year (some years nine in ten die, in average weather too). Lochs and sea put them off as fjords did collared Norwegian deer. They feel one air, the mean of the whole map, of the
+habitats, so how many the land carries is not a finding: numbers boom and crash, and are not to be trusted from year to year (after a poor summer for grass most can die, at worst nine in ten). Lochs and sea put them off as fjords did collared Norwegian deer. They feel one air, the mean of the whole map, of the
 same recorded year as the trees: high ground is no colder to them, and so far a hard winter hardly shows in how many die (1963: 20 % against 19.5 in an average year). Drought does not touch their grass. Cells up to 500 m and places up to 400 km². A thousand
 deer cost about half a second a year. `deer: 500` in a world's settings starts with some.
 

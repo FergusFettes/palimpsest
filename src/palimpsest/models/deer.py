@@ -290,6 +290,7 @@ class Deer(Process):
     def notes(self):
         eat = "They eat young trees" if self.browsing else "They do not eat the trees"
         kept = "are not hunted" if self.held is None else f"are brought down to {self.held:g} a km² each autumn"
+        older = "" if self.body.get("breed") else ". This run's deer are of an older kind, which does so more often and was not measured for these numbers"
         return [dict(what="Red deer", status="prior", text="wights' deer: each with its own sex, age, weight, fat and calf. Their food is a stand-in, not measured here: grass, heath and wet ground by our soils, less under crowns. "
-                     f"{eat}, {kept} and cannot leave. How many the land carries is not pinned down: the same rules end between 1 and over 100 a km², and herds swing about twice as far as Rum's did. They can lose two in three in one year with nothing unusual in the weather, which no real herd is known to do: do not trust the number in any one year. "
+                     f"{eat}, {kept} and cannot leave. Left alone, a herd on wights' own test ground settles at some 16 to 31 deer a km², other places will differ, and its numbers change from year to year about three times as much as Rum's did. After a poor summer for grass it can lose most of its deer in one year, at worst nine in ten, which no real herd we know of does{older}. They can also bite off two days' worth of grass in a day, a fault still open. Do not trust the number in any one year. "
                      f"Lakes and sea put them off as fjords did collared Norwegian deer; a river narrower than about half a cell ({self.grid.cell_m / 2:g} m) does not.")]
