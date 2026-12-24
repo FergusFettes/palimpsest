@@ -219,7 +219,7 @@ class Water(Process):
 
     def look(self) -> list:
         return [dict(key="thirst", group="Water", label="Thirst met", type="ramp", ramp="wet", status="modelled", unit="%", per=100 / 255, max=100, text="Water the trees' ground gave over what they wanted, over about the last ten years, by wold's engine."),
-                dict(key="soaked", group="Water", label="Roots in water", type="ramp", ramp="wet", status="modelled", unit="%", per=100 / 255, max=100, text="Share of the root zone under water in the growing months, over about the last ten years, by wold's engine. Low ground is likely too dry.")]
+                dict(key="soaked", group="Water", label="Roots in water", type="ramp", ramp="wet", status="modelled", unit="%", per=100 / 255, max=100, text="Share of the root zone under water in the growing months, over about the last ten years, by wold's engine. How wet low ground should be is not settled.")]
 
     def pixels(self) -> dict:
         m = self.maps()
