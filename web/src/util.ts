@@ -12,3 +12,5 @@ export function toRef(e: number, n: number) {
   const c = ((e / 10) | 0) + 10, r = 19 - ((n / 10) | 0);
   return LET[((r / 5) | 0) * 5 + (((c / 5) | 0) % 5)] + LET[(r % 5) * 5 + (c % 5)] + (e % 10) + (n % 10);
 }
+/** A year before 1950 as a date. */
+export const words = (bp: number) => { const y = 1950 - bp; return y > 0 ? `AD ${y}` : `${fmt(1 - y)} BC`; };

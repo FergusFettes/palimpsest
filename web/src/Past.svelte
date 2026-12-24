@@ -4,7 +4,7 @@
   import PastMap from "./PastMap.svelte";
   import { ask } from "./server";
   import { open, type Entry, type Event, type Run } from "./playback";
-  import { fmt } from "./util";
+  import { fmt, words } from "./util";
 
   type Side = { run: string; key: string };
   let list: Entry[] = $state([]), sides: Side[] = $state([]), got: Record<string, Run> = $state.raw({});
@@ -15,7 +15,6 @@
 
   const years = $derived([...new Set(sides.flatMap((s) => got[s.run]?.h.years_bp ?? []))].sort((a, b) => b - a));
   const i = $derived(Math.max(0, years.findIndex((y) => y <= year)));
-  const words = (bp: number) => { const y = 1950 - bp; return y > 0 ? `AD ${y}` : `${fmt(1 - y)} BC`; };
   const problems = $derived([...new Set(sides.map((s) => got[s.run]).filter(Boolean).map((r) => `${r.h.title}: ${r.h.faults}`))]);
 
   async function need(name: string) {
