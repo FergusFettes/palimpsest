@@ -26,7 +26,7 @@ from ..parts import YEAR, Process
 NEEDLE, BROAD, OPEN = range(3)
 C3, D1 = (110.0, 0.0444, 3.0), (30.0, 0.0232, 1.6)
 IN_LEAF = range(4, 10)  # May to October
-LEAFY = 0.2  # speed in broadleaves in leaf beside bare ones: the report assumes it, for want of any fire measured. 0 is the only published guidance at BUILDUP: none under 70 (Alexander 2010, p. 208, one aspen stand)
+LEAFY = 0.2  # speed in broadleaves in leaf beside bare ones: the report assumes it, for want of any fire measured. 0 is the only published guidance at BUILDUP: none under 70 (Alexander 2010, p. 208: for interim use, one aspen stand, not shown by its tests)
 BUILDUP = 30.0  # the Canadian index of how far down the fuel is dry, in every fire alike
 DEEP = tuple(math.exp(50 * math.log(q) * (1 / BUILDUP - 1 / usual)) for q, usual in ((0.75, 62.0), (0.90, 32.0)))  # speed at that index beside the usual one: needles, bare broadleaves
 MONTH_DAYS = np.array([31, 28.25, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31])
@@ -128,8 +128,9 @@ class Ellipse:
         """m/min in a direction."""
         u, v = np.cos(angle - self.way), np.sin(angle - self.way)
         a2, b2 = self.a**2, self.b**2
-        p, q = u * u / a2 + v * v / b2, u * self.c / a2
-        return (q + np.sqrt(np.maximum(q * q + p * (1 - self.c**2 / a2), 0))) / p
+        with np.errstate(divide="ignore", invalid="ignore"):  # ground that carries no fire has no ellipse; whoever asks passes it by
+            p, q = u * u / a2 + v * v / b2, u * self.c / a2
+            return (q + np.sqrt(np.maximum(q * q + p * (1 - self.c**2 / a2), 0))) / p
 
     def at(self, i):
         return Ellipse(*(getattr(self, k)[i] for k in ("a", "b", "c", "way", "fuel")))
@@ -446,7 +447,7 @@ class Fire(Process):
 
     def notes(self):
         return [dict(what="Fire", status="prior", text=f"{self.values['starts']:g} fires started per 100 km² a year, which is assumed; most fail to take. Spread follows Canadian equations under trees and Cairngorm heather burns in the open. "
-                     "All open ground counts as heather. " + ("Warmth, rain and wet ground are those of the year the trees live. " if self.year else "") + "Wind, the days between rains and fuel are stand-ins. A fire burns for hours, never days. Peat and soil do not burn. weald decides which trees die.")]
+                     "All open ground counts as heather. " + (f"In leaf, broadleaves carry it at {self.leafy:g} of the speed of bare ones, which is assumed. " if self.leafy else "Broadleaves in leaf carry none, which is assumed. ") + ("Warmth, rain and wet ground are those of the year the trees live. " if self.year else "") + "Wind, the days between rains and fuel are stand-ins. A fire burns for hours, never days. Peat and soil do not burn. weald decides which trees die.")]
 
     # ---- pictures ----------------------------------------------------------------------------------
 
