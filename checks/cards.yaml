@@ -15,3 +15,10 @@
     "2.1": {title: "Seed from larger cells around, against the same sum done by brute force", for: S}
     "2.2": {title: "Where each species is native, against mapped native records", for: S, parked: "the regions are drawn by hand, and no map of native records has been found that may be used"}
     "2.3": {title: "How much seed comes in", for: S, parked: "nothing to hold it against: 0.02 a m2 is a floor, not a measurement"}
+3:
+  title: The joined history of Britain
+  checks:
+    "3.1": {title: "The mix of trees in England's pollen, 11,500 to 5,500 years ago", for: W}
+    "3.2": {title: "When trees come in, same pollen", for: W}
+    "3.3": {title: "Peat, and how wet the ground is", for: W, parked: "wold's card, on its own sealed squares"}
+    "3.4": {title: "Scotland, Wales and Ireland", for: W, parked: "shut until weald's one scoring run; Birks's dates with them"}
