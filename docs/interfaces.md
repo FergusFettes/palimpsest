@@ -124,3 +124,6 @@ colours. `lead` and `share_<species>` get the chart of shares. `faults` is shown
 Each file has its own extent and its own land in each frame, so sea that was land is drawn; the means are over Great
 Britain wherever a run covers it, so that two runs compare.
 `tools/from_landsim.py` makes one from landsim's water run.
+
+In a live world `c`, or the button beside the clock, puts two maps of it side by side: `Atlas.follow` gives the second
+the camera, clock and tools of the first, and only the layer is its own.

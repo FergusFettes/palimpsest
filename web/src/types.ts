@@ -32,7 +32,7 @@ export type PacketHead = { why?: string; times: number[]; layers: string[]; ms?:
 export type Felt = { warm: number; summer: number; winter: number; rain: number; drink: number };
 export type Frame = { t: number; felt?: Felt; cover: Uint8Array; height: Uint8Array; taxon: Uint8Array; blown?: Uint8Array; burned?: Uint8Array; end?: End; deer?: Uint16Array[] };
 /** The last year of a packet, which also says what every species has. */
-export type End = { h: PacketHead; frame: Frame; total: Uint8Array; share: Uint8Array; drawn?: boolean };
+export type End = { h: PacketHead; frame: Frame; total: Uint8Array; share: Uint8Array };
 
 export type Cell = { x: number; y: number; mx: number; my: number };
 export type Pick = Cell & { r: number };

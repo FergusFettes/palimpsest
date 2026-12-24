@@ -13,12 +13,14 @@
   import NameForm from "./NameForm.svelte";
   import Paint from "./Paint.svelte";
   import Seed from "./Seed.svelte";
+  import Split from "./Split.svelte";
   import Stand from "./Stand.svelte";
   import Time from "./Time.svelte";
   import Worlds from "./Worlds.svelte";
   import { onMount } from "svelte";
 
   let about = $state(false), saving = $state(false), keeping = $state(false);
+  $effect(() => { document.body.classList.toggle("split", app.split); });
   const side = $derived(app.tool === "paint" || app.tool === "seed");
 
   onMount(() => {
@@ -31,13 +33,14 @@
   function keys(e: KeyboardEvent) {
     const t = e.target as HTMLInputElement;
     if ((/INPUT|SELECT|TEXTAREA/.test(t.tagName) && !["range", "checkbox"].includes(t.type)) || document.querySelector("dialog[open]") || e.metaKey || e.ctrlKey || !app.W) return;
-    const zoom = (f: number) => app.map.zoom(f, innerWidth / 2, innerHeight / 2);
+    const zoom = (f: number) => app.map.zoom(f, app.map.el.clientWidth / 2, app.map.el.clientHeight / 2);
     if (e.key === " " && t.tagName !== "BUTTON") { e.preventDefault(); app.togglePlay(); }
     else if (e.key >= "1" && e.key <= "9") { const k = app.tools[+e.key - 1]; if (k) app.setTool(k); }
     else if (e.key === "[" || e.key === "]") app.resize((app.radius || app.W.cell_m * 0.5) * (e.key === "]" ? 1.25 : 0.8));
     else if (e.key === "z" && app.tool === "paint") document.getElementById("pundo")!.click();
     else if (e.key === "+" || e.key === "=") zoom(1.3);
     else if (e.key === "-") zoom(1 / 1.3);
+    else if (e.key === "c") app.setSplit(!app.split);
     else if (e.key === "0") app.map.fit();
     else if (e.key === "Escape") { if (app.tool !== "look") app.setTool("look"); else app.pick = null; }
   }
@@ -62,10 +65,10 @@
 
 <MapView />
 {#if app.W && app.G && app.E}
-  {#if app.tool === "paint"}<Paint keep={() => (keeping = true)} />{:else if app.tool === "seed"}<Seed />{:else}<Stand />{/if}
-  <Layers />
+  {#if app.tool === "paint"}<Paint keep={() => (keeping = true)} />{:else if app.tool === "seed"}<Seed />{:else if !app.split}<Stand />{/if}
+  {#if app.split}<Split />{:else}<Layers />{/if}
   {#if app.climate}<Climate />{/if}
-  {#if !side}<Key />{/if}
+  {#if !side && !app.split}<Key l={app.layer!} />{/if}
   <Dock {side} />
 {/if}
 <Time about={() => (about = true)} save={() => (saving = true)} />

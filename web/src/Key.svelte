@@ -3,9 +3,12 @@
   import { app } from "./app.svelte";
   import { inside, mean } from "./cells";
   import { monthly, NONE, RAMPS, range, values } from "./layers";
+  import type { Layer } from "./types";
   import { cap, fmt, MONTH } from "./util";
 
-  const W = $derived(app.W!), l = $derived(app.layer!), month = $derived(app.month);
+  let { l }: { l: Layer } = $props();
+  const W = $derived(app.W!), month = $derived(app.month);
+  const turn = (m: number) => app.setView(app.view, m);
   const name = $derived((l.key === "basal" && app.solo !== null ? `${cap(W.detail.labels[app.solo])} alone` : l.label) + (l.months ? `, ${month < 0 ? "whole year" : MONTH[month]}` : ""));
   const ends = $derived(l.ramp ? range(l) : null), digits = $derived(!ends ? 0 : ends[1] - ends[0] < 3 ? 2 : ends[1] - ends[0] < 12 ? 1 : 0);
 
@@ -41,8 +44,8 @@
   {/if}
   {#if l.months}
     <div id="months">
-      {#each bars as b, m (m)}<button title={b.title} aria-pressed={month === m} onclick={() => app.setView(l.key, m)}><b style:height="{b.high}px"></b>{MONTH[m][0]}</button>{/each}
-      <button class="yr" title="The whole year" aria-pressed={month < 0} onclick={() => app.setView(l.key, -1)}>Year</button>
+      {#each bars as b, m (m)}<button title={b.title} aria-pressed={month === m} onclick={() => turn(m)}><b style:height="{b.high}px"></b>{MONTH[m][0]}</button>{/each}
+      <button class="yr" title="The whole year" aria-pressed={month < 0} onclick={() => turn(-1)}>Year</button>
     </div>
   {/if}
   <p id="ktext">{l.text}</p>
