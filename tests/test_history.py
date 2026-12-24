@@ -3,7 +3,7 @@ import threading
 import numpy as np
 import pytest
 
-from palimpsest.history import FOLDER, History, Writer, add_events, drowned, histories, pack_events
+from palimpsest.history import FOLDER, History, Writer, add_events, arrivals, drowned, histories, pack_events
 
 LAND = np.array([[[0, 1, 1], [0, 1, 0]], [[1, 1, 0], [0, 1, 0]]], bool)
 HEAD = dict(years_bp=[200, 100], land=LAND, west=1000, north=5000, cell_m=1000, title="Small", credit="made up", faults="made up")
@@ -62,6 +62,17 @@ def test_drowned_peatland_is_found_where_the_sea_took_it(tmp_path):
     h = History(tmp_path / "x.npz")
     assert drowned(h, "depth", 0.3, 5) == [dict(bp=100, east=2500, north=3500, kind="Peatland drowned", text="9 km² of peatland lost to the sea", km2=9)]
     assert drowned(h, "depth", 1.5, 1) == [] and len(drowned(h, "depth", 0.3, 1)) == 2
+
+
+def test_a_tree_arrives_once_in_each_square_and_not_where_it_began(tmp_path):
+    a = np.zeros((3, 2, 4), "u1")
+    a[:, :, 0] = 30  # in the west from the start
+    a[1, 0, 2] = 30  # one cell is too few
+    a[2, :, 2:] = 30
+    with Writer(tmp_path / "x.npz", **HEAD | dict(years_bp=[300, 200, 100], land=np.ones((3, 2, 4), bool), west=0, north=100_000, cell_m=50_000)) as w:
+        w.layer(a, key="share_oak", label="Oak", lo=0, step=1, unit="%", max=60, ramp="green")
+    rows = arrivals(History(tmp_path / "x.npz"), 5, 5000)
+    assert [(r["bp"], r["east"] // 1e5, r["kind"]) for r in rows] == [(100, 1, "First oak")]
 
 
 def test_a_wrong_layer_is_refused_and_leaves_no_file(tmp_path):

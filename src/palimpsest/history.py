@@ -15,7 +15,7 @@ flat row numbers in `cell`, north row first. Every layer is one array, frames by
 
 A layer in the head: key, label, and either labels and colours (the stored number is a place in the list) or lo, step,
 unit, max and ramp (value = lo + step * number). `none` is the stored number that means no value. `group` is its heading.
-A layer named share_<species> is that species' share of basal area; `lead` is the leading species.
+A layer named share_<species> is that species' share of basal area, or of the ground if its text says so; `lead` is the leading species.
 """
 
 from __future__ import annotations
@@ -132,6 +132,28 @@ def drowned(h: "History", peat: str = "peat_depth", least_m: float = 0.3, least_
             size = round(len(y) * km2)
             rows.append(dict(bp=int(h.years[t]), east=h.head["west"] + (int(c[i]) + 0.5) * h.head["cell_m"], north=h.head["north"] - (int(y[i]) + 0.5) * h.head["cell_m"],
                              kind="Peatland drowned", text=f"{size:,} km² of peatland lost to the sea", km2=size))
+    return rows
+
+
+def arrivals(h: "History", least: float = 5, least_km2: float = 25) -> list[dict]:
+    """The first frame in which a tree has `least` % or more of the ground on `least_km2` of a 100 km square, for those not there at the start."""
+    cell, m, years = h.cell.astype("i8"), h.head["cell_m"], h.years
+    east, north = h.head["west"] + (cell % h.head["nx"] + 0.5) * m, h.head["north"] - (cell // h.head["nx"] + 0.5) * m
+    names, square = np.unique(np.floor(east / 1e5) * 1000 + np.floor(north / 1e5), return_inverse=True)
+    need, land, rows = least_km2 / (m / 1000) ** 2, h.layer("land").astype(bool), []
+    for x in h.head["layers"]:
+        if not x["key"].startswith("share_"):
+            continue
+        a = h.layer(x["key"])
+        there = land & (x["lo"] + x["step"] * a.astype("f4") >= least)
+        if "none" in x:
+            there &= a != x["none"]
+        enough = np.stack([np.bincount(square[f], minlength=len(names)) for f in there]) >= need
+        for s in np.flatnonzero(enough.any(0) & ~enough[0]):
+            t = int(enough[:, s].argmax())
+            on = np.flatnonzero(there[t] & (square == s))
+            i = on[np.argmin((east[on] - east[on].mean()) ** 2 + (north[on] - north[on].mean()) ** 2)]
+            rows.append(dict(bp=int(years[t]), east=float(east[i]), north=float(north[i]), kind=f"First {x['label'].lower()}", text=f"{x['label']} takes hold here, the first in this 100 km square"))
     return rows
 
 
