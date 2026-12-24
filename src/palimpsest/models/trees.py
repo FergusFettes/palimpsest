@@ -85,7 +85,7 @@ class Trees(Process):
     drifts = True
     blows = True
 
-    def __init__(self, classes, model="light", exchange_years=5, precision="float64", seed=None, native=None, yearly=(), wet=False, disturbance="reset", storm_adapt=0.0, browsed=False):
+    def __init__(self, classes, model="light", exchange_years=5, precision="float64", seed=None, native=None, yearly=(), wet=False, disturbance="reset", storm_adapt=0.0, browsed=False, past=None):
         """exchange_years: how often others hear of the trees, where every year is alike. Where years differ they hear each year.
         yearly: the fields of each year's own weather and water, if something publishes them.
         native: a function from species names to how native each is in each cell, or None for a world that is nowhere.
@@ -94,7 +94,7 @@ class Trees(Process):
         storm_adapt: how far trees are used to the wind of their place, 0 to 1. At 0 a gust fells as many on a hilltop as in a sheltered lowland."""
         self.pace = exchange_years * YEAR
         self.exchange = YEAR if yearly or browsed else self.pace
-        self.eaten = browsed
+        self.eaten, self.past = browsed, past  # past: years before 1950, for the notes alone
         self.precision = precision
         self.classes, self.cfg, self.outside = classes, MODELS[model] | {"wet_rule": "limits" if wet else "weald"}, seed or None
         self.native = native
@@ -539,6 +539,8 @@ class Trees(Process):
             return []
         text = (f"From {o['title']}, {o['bp']:,} years before 1950: how much crown each species has in each {o['coarse'] / 1000:g} km square. Sizes, ages and places inside a square are this model's own, grown for {o['grown']} years and "
                 "then scaled to what is filed. After 100 years of its own, a box in the Chilterns had 7 to 14% more crown than the history, and one by the Humber 20 to 24%.")
+        if o.get("label"):
+            text += f" Its bogs: {o['label']}."
         if o["lost"] >= 0.005:
             text += f" {100 * o['lost']:.0f}% of the filed crowns found no ground here that suits them and were left out."
         if o["void"]:
@@ -554,6 +556,8 @@ class Trees(Process):
             kept = {t for i, t in enumerate(self.taxa) if self.native[self.grid.land][..., i].any()}
             out = sorted(sent - kept)
             only = " Only species native here today come in" + (f", so not {', '.join(out)}" if out else "") + "; ranges are mostly from the Plant Atlas 2020, by broad region."
+            if self.past:
+                only += " They are today's ranges, on a world of the past: pine, for one, once grew further out."
             sent &= kept
         n = len(sent)
         if not how["edges"]:

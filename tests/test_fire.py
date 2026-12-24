@@ -131,6 +131,19 @@ def test_wet_broadleaf_does_not_carry_fire():
     assert ha["leaf in July"] == 0 and ha["leaf in March"] > 0 and ha["pine in July"] > 0
 
 
+def test_broadleaves_in_leaf_may_carry_none_at_all():
+    """A gale after a month without rain. Expect a July fire in broadleaves at a fifth of the bare speed and none at 0; in April, before leaf, and in pine the setting is nothing."""
+    rate = lambda mix, month, leafy: float((e := ellipses(np.array(mix), np.zeros(()), np.zeros(()), Weather(month, 30, 28, 5, 12, 225), leafy)).a + e.c)  # noqa: E731
+    assert rate(LEAF, 6, 0.2) == pytest.approx(0.2 * rate(LEAF, 3, 0.2)) and rate(LEAF, 6, 0.0) == 0
+    assert rate(LEAF, 3, 0.0) == rate(LEAF, 3, 0.2) > 0 and rate(PINE, 6, 0.0) == rate(PINE, 6, 0.2) > 0
+    half = field(20, 20, 0.5 * PINE + 0.5 * LEAF, w=Weather(6, 30, 28, 5, 12, 225))
+    assert np.isfinite(half.a).all()
+    still = ellipses(np.broadcast_to(LEAF, (20, 20, 3)), np.zeros((20, 20)), np.zeros((20, 20)), Weather(6, 30, 28, 5, 12, 225), 0.0)
+    assert spread(still, np.ones((20, 20)), 100, (1050, 1050), 180)[0].sum() == 0
+    with pytest.raises(ValueError, match="leafy"):
+        build(ISLAND | dict(leafy=2))
+
+
 def spring_fire(w, **how):
     c = w.grid.nx * w.grid.cell_m / 2
     return w.light(Light.from_dict(dict(time=0, place=[c, c], how=SPRING | how)))

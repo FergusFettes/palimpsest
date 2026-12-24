@@ -12,9 +12,11 @@ FAULT = [(-100, 600), (200, 640), (229, 682), (252, 701), (277, 722), (302, 742)
 BORDER = [(-100, 515), (285, 525), (300, 548), (332, 567), (360, 585), (378, 610), (400, 655), (800, 720)]
 NORTH = [(-100, 420), (250, 405), (330, 385), (400, 395), (485, 415), (540, 408), (800, 408)]  # Mersey to Humber
 MARCH = [(330, 385), (328, 300), (355, 240), (355, 175)]  # England and Wales
+MINCH = [(-100, 770), (80, 770), (95, 845), (125, 885), (165, 920), (205, 984), (310, 984), (350, 978), (800, 975)]  # the Minch and the Pentland Firth
 WASH = [(355, 175), (390, 235), (500, 262), (560, 300), (640, 335), (800, 340)]  # Severn to the Norfolk coast
 REGIONS = {
-    "Highlands and Islands": [*FAULT, (800, 1400), (-100, 1400)],
+    "Highlands and Inner Hebrides": [*FAULT, *reversed(MINCH)],
+    "Outer Hebrides, Orkney and Shetland": [*MINCH, (800, 1400), (-100, 1400)],
     "Southern Scotland": [*BORDER, *reversed(FAULT)],
     "Northern England": [*NORTH, *reversed(BORDER)],
     "Midlands and East Anglia": [*WASH, (800, 408), (540, 408), (485, 415), (400, 395), *MARCH[:-1]],
@@ -32,11 +34,11 @@ LIMITS = {
     "beech": (("South-east England", "South-east Wales"), ATLAS + "fa2", "as a native it is thought to be restricted to south-eastern England and south-eastern Wales",
               "The Atlas adds that the range has never been precisely defined."),
     "lime": ((*ENGLAND, *WALES), ATLAS + "w3q", "T. cordata is native in England and Wales", "Planting has made the exact range impossible to map. Within these regions warmth sets its limit."),
-    "pine": (("Highlands and Islands",), ATLAS + "fwn", "occurs as a native in Scotland; the native range is defined by the Caledonian Pinewood Inventory",
-             "That the inventory's woods lie north of the Highland fault is general knowledge, not read. Native today: pine once grew further south."),
-    "yew": ((*ENGLAND, *WALES), "Botanical Society of Scotland, 30 November 2020, https://botsoc.scot/2020/11/29/plant-of-the-week-30th-november-yew-taxus-baccata/ (through a search summary)",
-            "it is uncertain whether the species occurs naturally in Scotland",
-            "DISPUTED: left out of Scotland because nobody has shown it is native there. Its native woods are mostly on chalk and limestone, which a range cannot say; the Plant Atlas could not tell native from planted."),
+    "pine": (("Highlands and Inner Hebrides",), ATLAS + "fwn", "occurs as a native in Scotland; the native range is defined by the Caledonian Pinewood Inventory",
+             "The southernmost wood is Glen Falloch (Glasgow Naturalist 23(3), 1998, p. 16), north of the Highland fault; the northernmost is in Sutherland, so the outer islands have none. The inventory itself is not read. Native today: pine once grew further out."),
+    "yew": ((*ENGLAND, *WALES), "Thomas and Polwart 2003, Biological Flora of the British Isles, p. 490, https://doi.org/10.1046/j.1365-2745.2003.00783.x",
+            "whether yew is native to Scotland has been debated",
+            "DISPUTED, and left out of Scotland by our choice: the same page has apparently native yews from Perth and Argyll to Orkney. Its native woods are mostly on chalk and limestone, which a range cannot say; the Plant Atlas could not tell native from planted."),
 }
 EVERYWHERE = {  # native throughout as far as the accounts say, with what they leave open
     "ash": (ATLAS + "yxr", "In the north of Scotland the Atlas has it native on limestone only."),

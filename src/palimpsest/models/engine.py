@@ -119,6 +119,7 @@ class Water(Process):
         return {"index": np.zeros(self.shape), "wetness": np.zeros(self.shape)} | ({"depth": np.zeros((*self.shape, 12))} if self.wet else {})
 
     def start(self, grid, seed):
+        self.cell_m = grid.cell_m
         air = np.zeros((*self.shape[:2], 12))
         self.now = dict.fromkeys(AIR, air) | {"gdd55": np.zeros(self.shape[:2])} | self.given(self._none())
         return self.publish()
@@ -233,4 +234,5 @@ class Water(Process):
         return [dict(what="Weather and water", status="modelled", text="wold's engine, year by year: soil, snow and a water table in every habitat, and the trees' own shade and thirst. "
                     + ("Streams lend what they carry that month, to the ground they reach; what one square kilometre takes is not missed by the next. " if self.stream else "Streams lend water without limit, so dry years beside them are too mild. ")
                     + ((f"Each year from {self.record.years[0]} to {self.record.years[-1]} has its own weather; later ones are dealt from the last {LATE} of them, which is assumed: no change of climate to come. Weather is told as" if self.begins else f"Years are dealt from {self.record.years[0]} to {self.record.years[-1]}, as")
-                       + f" departures recorded {self.off_km:.0f} km from here" + (", the rain by the Met Office's 5 km grid." if self.rain == "haduk" else ".") if self.record else "Every year is the average year.") + " Trees, fire and deer all live the same year.")]
+                       + f" departures recorded {self.off_km:.0f} km from here" + (", the rain by the Met Office's 5 km grid." if self.rain == "haduk" else ".") if self.record else "Every year is the average year.") + " Trees, fire and deer all live the same year."
+                     + (" Cells this small pass each other no water under ground, so valley floors are too dry: at 100 m by 0.34 m on the Humber and 0.12 in Breckland, on wold's own trial; at 250 m it is not measured." if self.cell_m < 1000 else ""))]

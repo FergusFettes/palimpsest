@@ -12,6 +12,7 @@ from pathlib import Path
 
 import numpy as np
 
+from . import history
 from .commands import Drift, Paint
 from .world import World, read_run
 
@@ -22,7 +23,7 @@ WATER = ("bucket", "engine")  # weald's monthly bucket on the average year, or w
 CELLS = (100, 250, 1000)  # metres, for a place anyone picks
 MOST_CELLS, LEAST_SIDE = 40_000, 10
 SIZES["place"] = {c: f"{c} m cells" for c in CELLS}
-DEFAULTS = {"world": "island", "size": 64, "square": "", "box": [], "name": "", "start": [], "model": "light", "precision": "float64", "seed": 1, "scientific": False, "exchange_years": 5, "begins": 0, "past": None, "lived": [], "grown": "", "water_steps": 0, "level_years": 0, "opened": {}, "climate": {}, "drift": {}, "water": "", "weather": "", "streams": "", "ground": "", "rain": "", "deer": None, "browsing": "", "held": None, "twig_mix": 0.6, "meets": 1, "body": "working", "disturbance": "reset", "starts": 1.0, "storm_adapt": 0.0}
+DEFAULTS = {"world": "island", "size": 64, "square": "", "box": [], "name": "", "start": [], "model": "light", "precision": "float64", "seed": 1, "scientific": False, "exchange_years": 5, "begins": 0, "past": None, "lived": [], "grown": "", "water_steps": 0, "level_years": 0, "opened": {}, "climate": {}, "drift": {}, "water": "", "weather": "", "streams": "", "ground": "", "rain": "", "deer": None, "browsing": "", "held": None, "twig_mix": 0.6, "meets": 1, "body": "working", "disturbance": "reset", "starts": 1.0, "leafy": 0.2, "storm_adapt": 0.0}
 DISTURBANCE = ("reset", "none", "fire", "storm", "storm+fire")
 OLD = {"water": "bucket", "weather": "average", "streams": "river", "ground": "dry", "rain": "terraclimate", "deer": -1, "water_steps": 1, "level_years": 1, "body": "default"}  # what a run saved without a word on them was made with
 
@@ -130,6 +131,9 @@ def settle(given: dict) -> dict:
     s["starts"] = float(s["starts"])
     if not 0 <= s["starts"] <= 100:
         raise ValueError("starts must be between 0 and 100 fires per 100 km² a year")
+    s["leafy"] = float(s["leafy"])
+    if not 0 <= s["leafy"] <= 1:
+        raise ValueError("leafy, the speed of fire in broadleaves in leaf beside bare ones, must be between 0 and 1")
     from .models.deer import BODIES, CHOICES
 
     if s["browsing"] not in ("", *CHOICES):
@@ -149,7 +153,7 @@ def settle(given: dict) -> dict:
 def _opened(s: dict, given: dict) -> dict:
     """A box of a filed history, at one of its dates: that date's weather, and the trees and rules an opening is tried with."""
     o = s["opened"]
-    if not isinstance(o, dict) or set(o) != {"history", "bp"} or not isinstance(o["history"], str) or isinstance(o["bp"], bool) or not isinstance(o["bp"], int):
+    if not isinstance(o, dict) or set(o) - {"label"} != {"history", "bp"} or not isinstance(o["history"], str) or isinstance(o["bp"], bool) or not isinstance(o["bp"], int):
         raise ValueError("an opened world needs the name of a history and a year before 1950")
     if s["world"] != "place" or s["water"] != "engine" or s["model"] != "light" or s["ground"] != "wet":
         raise ValueError("a history is opened as a place, with wold's water and the light trees")
@@ -157,7 +161,9 @@ def _opened(s: dict, given: dict) -> dict:
         raise ValueError("a history is opened under the random clearing it was made with, not storms or fire of its own")
     if given.get("past", o["bp"]) not in (None, o["bp"]) or given.get("weather", "average") not in ("", "average") or s["begins"]:
         raise ValueError("an opened world has the average weather of its own date")
-    return s | {"past": o["bp"], "weather": "average", "rain": "terraclimate"}
+    if (path := history.ROOT / history.FOLDER / f"{o['history']}.npz").exists() and (label := history.History(path).head.get("label")):
+        o = o | {"label": label}  # what must be said of the bogs goes with the world, and is kept with it
+    return s | {"opened": o, "past": o["bp"], "weather": "average", "rain": "terraclimate"}
 
 
 def _box(box, cell) -> list[int]:
@@ -217,12 +223,12 @@ def build(given: dict | None = None, fresh: bool = True) -> World:
 
         water = Water(ground.root, ground.box, ground.grid.land, ground.publish()["site_fraction"], ground.classes, s["seed"], s["weather"], s["streams"], s["ground"] == "wet", s["rain"], s["begins"], s["lived"], s["water_steps"], s["level_years"])
         s["streams"] = water.streams
-    trees = Trees(ground.classes, s["model"], int(s["exchange_years"]), s["precision"], {} if s["opened"] else s["drift"], native, water.writes if water else (), wet=s["ground"] == "wet", disturbance=s["disturbance"], storm_adapt=s["storm_adapt"], browsed=bool(s["browsing"]))
+    trees = Trees(ground.classes, s["model"], int(s["exchange_years"]), s["precision"], {} if s["opened"] else s["drift"], native, water.writes if water else (), wet=s["ground"] == "wet", disturbance=s["disturbance"], storm_adapt=s["storm_adapt"], browsed=bool(s["browsing"]), past=s["past"])
     parts = [ground, trees, *([water] if water else [])]
     recorded = s["weather"] == "recorded"
     if trees.burns:
         ground.for_fire()
-        parts.append(Fire(ground.classes, s["starts"], water is not None, recorded))
+        parts.append(Fire(ground.classes, s["starts"], water is not None, recorded, s["leafy"]))
     if trees.windy:
         parts.append(Storm(*ground.national(), ground.lift(), ground.publish()["site_fraction"]))
     from .models.deer import Deer

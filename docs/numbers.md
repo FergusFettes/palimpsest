@@ -55,8 +55,8 @@ Fire, native ranges, seed from outside and boxes opened from a history. Made by 
 | `models.fire.THROUGH` | pace of a fire by the share of ground that can burn: from fires sent over drawn patches, tools/joined.py | in the code | measured |  |
 | `models.fire.LEAST_KW` | heat below which a fire goes out, kW/m | 50.0 | published, read there | thonicke2010 |
 | `models.native.SOFT_M` | half the width of a region's edge, m | 25000.0 | assumed |  |
-| `models.native.REGIONS` | corners of eight regions, km | in the code | assumed |  |
-| `models.native.LIMITS` | species not native everywhere: beech, lime, pine, yew | in the code | published, as another gives it | plantatlas2020, caledonianinventory, botsoc2020yew |
+| `models.native.REGIONS` | corners of nine regions, km | in the code | assumed |  |
+| `models.native.LIMITS` | species not native everywhere: beech, lime, pine, yew | in the code | published, as another gives it | plantatlas2020, caledonianinventory, glasgownat1998, thomas2003yew |
 | `models.native.EVERYWHERE` | species native throughout | in the code | published, read there | plantatlas2020 |
 | `models.drift.USUAL` | seeds per m2 a year of every species | 0.02 | assumed |  |
 | `models.zoom.INTERVAL` | years between wipings that the first ages come from; weald's own reset | 300.0 | adapted, read there | weald |

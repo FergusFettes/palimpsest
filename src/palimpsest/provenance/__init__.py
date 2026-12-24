@@ -9,7 +9,7 @@ from .walk import Book
 HERE = Path(__file__).parent
 BOOK = Book("palimpsest", ("models.fire", "models.native", "models.drift", "models.zoom"), HERE / "records.yaml", not_rules={
     "models.fire": {"NEEDLE", "BROAD", "OPEN", "MONTH_DAYS", "SUB", "RING", "BETWEEN"},
-    "models.native": {"FAULT", "BORDER", "NORTH", "MARCH", "WASH", "ENGLAND", "WALES", "ATLAS"},  # pieces of REGIONS and LIMITS
+    "models.native": {"FAULT", "BORDER", "NORTH", "MARCH", "MINCH", "WASH", "ENGLAND", "WALES", "ATLAS"},  # pieces of REGIONS and LIMITS
 })  # fmt: skip
 
 
