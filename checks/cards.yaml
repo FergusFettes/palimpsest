@@ -1,0 +1,16 @@
+# Every check there should be of what is palimpsest's own. A file c<card>_<number>_<name>.py answers one; how to write one is in checks/README.md of wold.
+1:
+  title: Fire
+  checks:
+    "1.1": {title: "What burns grows smoothly as the ground dries", for: F}
+    "1.2": {title: "On even ground a fire is the ellipse of its equations", for: F}
+    "1.3": {title: "Sizes in the open, England 2009 to 2021", for: F}
+    "1.4": {title: "Season by kind of ground, Scotland 2009 to 2020", for: F}
+    "1.5": {title: "Area burned by year, dry years against wet", for: F, parked: "needs a record by year, not yet used for anything: docs/parked.md"}
+    "1.6": {title: "Which trees a fire kills", for: F, parked: "weald's rule, weald's card"}
+2:
+  title: Seed from outside
+  checks:
+    "2.1": {title: "Seed from larger cells around, against the same sum done by brute force", for: S}
+    "2.2": {title: "Where each species is native, against mapped native records", for: S, parked: "the regions are drawn by hand, and no map of native records has been found that may be used"}
+    "2.3": {title: "How much seed comes in", for: S, parked: "nothing to hold it against: 0.02 a m2 is a floor, not a measurement"}

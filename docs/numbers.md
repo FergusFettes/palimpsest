@@ -1,0 +1,55 @@
+# Every number and rule that is palimpsest's own
+
+Fire, native ranges and seed from outside. Made by `palimpsest provenance` from `src/palimpsest/provenance/records.yaml` and the code; a test holds it to both. How trees grow and die, how water moves and how deer live is in the same tables of weald, wold and wights.
+
+**Published**: as the source has it. **Adapted**: changed from the source. **Assumed**: nobody has given it, or no source was written down. None was moved to suit a record. Sources by key are in [sources.tsv](sources.tsv).
+
+|  | measured | published | adapted | assumed | all |
+|---|---|---|---|---|---|
+| rules | 0 | 3 | 6 | 5 | 14 |
+| tables | 0 | 8 | 2 | 11 | 21 |
+
+## Rules
+
+| Rule | As | Kind | From | Note | Numbers inside | Where |
+|---|---|---|---|---|---|---|
+| drying of fine fuel | `m = E + (150 - E) 10^(-k d), E and k from warmth, damp of the air and wind; d dry days alike` | adapted, as another gives it | vanwagner1987, cffdrs | the Canadian daily rule, run over a dry spell of equal days instead of day by day; made for litter under pine, used for heather and leaves too | 0.942 E; 0.679 E; 11 E; 0.18 E; 21.1 E; 0.115 E; 0.424 k; 1.7 k; 0.0694 k; 8 k; 0.581 k; 0.0365 k; 3.6 m/s to km/h | `models.fire.moisture`, `models.fire.Weather.moisture` |
+| damp of the air | `RH = e(night low) / e(day high)` | assumed |  | Tetens' curve; that the dew point is the night's low is assumed, and fails by the sea and in long droughts | 17.27 Tetens; 237.3 Tetens | `models.fire.humidity` |
+| chance that a start takes | `max(0, 1 - m / 30)` | published, read there | thonicke2010 | SPITFIRE's fire danger index, from one kind of fuel |  | `models.fire.takes` |
+| how long a fire burns | `241 / (1 + 240 exp(-11.06 danger)) minutes, times a chance of mean 1` | adapted, read there | thonicke2010 | SPITFIRE's eq. 14 is the time of every fire; here it is the mean of an exponential draw. No fire lasts into a second day | 241 minutes; 240 rise; 11.06 rise | `models.fire.minutes` |
+| spread under trees | `R = a (1 - exp(-b ISI))^c, ISI = 0.208 f(m) f(wind)` | published, as another gives it | fbp1992, wotton2009, cffdrs | read from the code of cffdrs, not the reports; Canadian pine and aspen stand for Scots pine and all British broadleaves, untried here | 0.208 ISI; 91.9 f(m); 0.1386 f(m); 5.31 f(m); 49300000.0 f(m); 0.05039 f(wind); 40 km/h where the wind's curve bends; 12 f(wind); 0.0818 f(wind); 28 f(wind) | `models.fire._dry`, `models.fire._wind`, `models.fire._canadian` |
+| spread in the open | `R = -0.147 + 0.0011 h^2 v, never under 0.5 m/min` | published, read there | davies2006 | fifteen managed burns in the Cairngorms in spring and autumn; grass, bracken, bog and crops burn as if heather | 0.147 m/min; 0.0011 per cm2 of height; 3.6 km/h to m/s | `models.fire._heather` |
+| shape, slope and heat | `an ellipse of length over breadth from the wind, slope told as the wind that would drive it as fast; heat = 300 x fuel x speed` | adapted, as another gives it | fbp1992, cffdrs | FBP eqs. 39, 47 to 50, 69, 75 to 81, 89. Speeds are mixed by the share of each fuel in a cell; the slope's pull in heather is ours | 3.533 slope; 1.2 slope; 0.7 steepest slope told apart; 0.05039 f(wind); 0.01 least argument of a logarithm; 0.2 broadleaves in leaf against bare; 8.729 length over breadth; 0.03 length over breadth; 2.155 length over breadth; 1.1 length over breadth in the open; 0.464 length over breadth in the open; 0.0011 heather; 3.6 m/s to km/h; 90 degrees; 180 degrees | `models.fire.ellipses`, `models.fire.Ellipse.rate`, `models.fire.Ellipse.at` |
+| the front from cell to cell | `each place is reached by the quickest way there; a cell passes fire on as its burnable share, and not at all below 0.593 or 50 kW/m` | adapted, read there | thonicke2010 | least arrival time over an ellipse in every direction, held to the exact ellipse by tests; that speed falls evenly with the burnable share is assumed. A fire inside one cell takes one strength, 0.9 to 2 times the mean over what it burned | 300 kW/m for kg/m2 and m/min, 18 MJ/kg | `models.fire.spread`, `models.fire._front`, `models.fire._from` |
+| what can burn | `(1 - wet) x min(1, years since fire / 10)` | assumed |  | wet is the share of the growing season roots stood in water that year, by wold's engine; without it one number a habitat. Crowns decide the fuel, needles first; no litter, grass or shrub is followed |  | `models.fire.Fire._burnable`, `models.fire.Fire._mix`, `models.fire.Fire._slope`, `models.fire.Fire.see`, `models.fire.Fire.burn` |
+| starts and their weather | `a Poisson number a year, evenly over land and days; dry days since rain from the month's rain; wind by Rayleigh's curve from any side` | assumed |  | warmth and rain are the recorded year's; the day is drawn. People light more fires in spring, on dry days and near roads, and this does not | 61774 name of a stream of chance; 60 longest dry spell in days; 360 degrees | `models.fire.Fire.run`, `models.fire.Fire.draw` |
+| how native, by place | `a species' share is that of the regions it is native in, falling evenly over 25 km each side of an edge` | assumed, read there | plantatlas2020 | which regions is the Atlas's; where they end was drawn by hand |  | `models.native._inside`, `models.native.regions`, `models.native.share` |
+| the usual seed from outside | `0.02 seeds per m2 a year of every species native there, alike` | assumed |  | a floor that lets a species come back, not a measurement; that all species send alike is the weakest part | 6 places of rounding | `models.drift.usual`, `models.drift.arriving` |
+| seed from a wood beyond the edge | `1/2 (1 - d / sqrt(u^2 + d^2)), averaged over each cell` | adapted, read there | weald | weald's own dispersal curve added up over a half plane, so the seed is the one its trees send |  | `models.drift.beyond` |
+| seed from larger cells around | `the same curve added up over each cell of the rim, by its corners` | adapted, read there | weald | exact but for the mean over a cell, taken at four points; what lies beyond the rim is left out, under 1 part in 500 at 3 km |  | `models.drift.ring`, `models.drift._corner` |
+
+## Numbers and tables
+
+| Name | What | Value | Kind | From |
+|---|---|---|---|---|
+| `models.fire.C3` | pine: a, b, c of the speed | (110.0, 0.0444, 3.0) | published, as another gives it | fbp1992, cffdrs |
+| `models.fire.D1` | bare broadleaves: a, b, c of the speed | (30.0, 0.0232, 1.6) | published, as another gives it | fbp1992, cffdrs |
+| `models.fire.IN_LEAF` | months in leaf | range(4, 10) | assumed |  |
+| `models.fire.HEATHER_CM` | height of heather, for all open ground, cm | 30.0 | assumed |  |
+| `models.fire.CREEP` | slowest fire, m/min | 0.5 | published, read there | davies2006 |
+| `models.fire.FUEL_KG` | fuel burned: pine, broadleaves, heather, kg/m2 | [0.6 0.6 0.7] | adapted, as another gives it | fbp1992, cffdrs, davies2006 |
+| `models.fire.WET_AFTER_RAIN` | moisture of fine fuel after a wet day, % | 150.0 | assumed |  |
+| `models.fire.EXTINCTION` | moisture above which nothing takes, % | 30.0 | adapted, read there | thonicke2010 |
+| `models.fire.GREEN` | how many times less often open ground in leaf takes | 5.5 | published, read there | nikonovas2024 |
+| `models.fire.RAIN_HALF` | rain at which half of days are wet, mm a day | 4.0 | assumed |  |
+| `models.fire.YEAR_SPREAD` | spread of a month's rain between years, where none is recorded | 0.5 | assumed |  |
+| `models.fire.HOT_SPREAD` | spread of a day's high about its month's, degrees | 3.0 | assumed |  |
+| `models.fire.WIND_MEAN` | mean wind at 10 m, m/s, everywhere alike | 4.5 | assumed |  |
+| `models.fire.REGROWTH` | years until fuel is back | 10.0 | assumed |  |
+| `models.fire.JOINED` | least burnable share at which a cell passes fire on: where sites chosen by chance on a square lattice first join up | 0.593 | published |  |
+| `models.fire.LEAST_KW` | heat below which a fire goes out, kW/m | 50.0 | published, read there | thonicke2010 |
+| `models.native.SOFT_M` | half the width of a region's edge, m | 25000.0 | assumed |  |
+| `models.native.REGIONS` | corners of eight regions, km | in the code | assumed |  |
+| `models.native.LIMITS` | species not native everywhere: beech, lime, pine, yew | in the code | published, as another gives it | plantatlas2020, caledonianinventory, botsoc2020yew |
+| `models.native.EVERYWHERE` | species native throughout | in the code | published, read there | plantatlas2020 |
+| `models.drift.USUAL` | seeds per m2 a year of every species | 0.02 | assumed |  |
