@@ -3,20 +3,54 @@ import { ask, bin } from "./server";
 import { KINDS, LAYERS, RAMPS } from "./ramps";
 import { rgb } from "./util";
 
-export type About = { key: string; label: string; type: "u1" | "u2" | "i2"; group?: string; text?: string; none?: number; labels?: string[]; colours?: string[]; lo: number; step: number; unit: string; max: number; ramp: string; digits?: number };
+export type About = { key: string; label: string; type: "u1" | "u2" | "i2"; group?: string; text?: string; none?: number; labels?: string[]; colours?: string[]; lo: number; step: number; unit: string; max: number; ramp: string; digits?: number; least?: number; still?: boolean /* one frame, of today, on the national grid */ };
 export type Head = { nx: number; ny: number; west: number; north: number; cell_m: number; title: string; credit: string; faults: string; layers: About[]; years_bp: number[]; cells: number; elevation: boolean; events: Event[] };
 export type Event = { bp: number; east: number; north: number; kind: string; text: string; path?: [number, number][]; km2?: number };
 export type Entry = { name: string; title: string; frames: number };
 /** Pollen counted at a site against what a run would shed there: shares of trees, by the older end of each span of years. */
 export type Pollen = { trees: string[]; step: number; credit: string; sites: { site: string; east: number; north: number; times: { bp: number; seen: number[]; made: number[]; miss: number }[] }[] };
-type Raw = Uint8Array | Uint16Array | Int16Array;
+export type Raw = Uint8Array | Uint16Array | Int16Array;
 export type Run = { name: string; h: Head; cell: Int32Array; land: Uint8Array; at: Int32Array; shade: Float32Array; data: Map<string, Promise<Raw>>; means: Record<string, (number | null)[]>; over: string; pollen: Pollen | null };
 
 const KEPT = 6; // layers of one run held at once; one is up to 55 MB
 const runs = new Map<string, Promise<Run>>();
-let relief: Promise<{ nx: number; ny: number; x0: number; y1: number; z: Uint16Array }> | null = null;
+let relief: Promise<{ nx: number; ny: number; x0: number; y1: number; z: Uint16Array; land: Uint8Array }> | null = null;
 
-const ground = () => (relief ??= bin<{ nx: number; ny: number; x0: number; y1: number }>("/britain").then((r) => ({ ...r!.h, z: r!.take16(r!.h.nx * r!.h.ny) })));
+type Nation = { nx: number; ny: number; west: number; north: number; cell_m: number; layers: About[]; rivers: { km: number; lake: boolean; p: number[] }[] };
+let today: Promise<Nation> | null = null;
+const stills = new Map<string, Promise<Uint16Array>>();
+/** Today's ground, water and climate over all of Britain. The first asking takes the server some ten seconds. */
+export const nation = () => (today ??= ask<Nation>("/nation").catch((e) => { today = null; throw e; }));
+export function still(key: string): Promise<Uint16Array> {
+  if (!stills.has(key)) stills.set(key, Promise.all([nation(), bin("/nation-layer", { key })]).then(([h, r]) => r!.take16(h.nx * h.ny)));
+  stills.get(key)!.catch(() => stills.delete(key));
+  return stills.get(key)!;
+}
+/** A finished run with today's layers after its own. */
+export const withToday = (r: Run, h: Nation): Run => (r.h.layers.some((l) => l.still) ? r : { ...r, h: { ...r.h, layers: [...r.h.layers, ...h.layers] } });
+
+/** The coast of today and the larger rivers, as paths in km on the British grid, y to the north. */
+export async function outlines() {
+  const g = await ground(), h = await nation(), coast = new Path2D(), on = (x: number, y: number) => x >= 0 && y >= 0 && x < g.nx && y < g.ny && g.land[y * g.nx + x] >= 128, X = g.x0 / 1000, Y = g.y1 / 1000;
+  const run = (n: number, m: number, edge: (i: number, j: number) => boolean, put: (a: number, b: number, j: number) => void) => {
+    for (let j = 0; j <= m; j++) for (let i = 0, from = -1; i <= n; i++) { const e = i < n && edge(i, j); if (e && from < 0) from = i; if (!e && from >= 0) { put(from, i, j); from = -1; } }
+  };
+  run(g.nx, g.ny, (x, y) => on(x, y) !== on(x, y - 1), (a, b, y) => { coast.moveTo(X + a, Y - y); coast.lineTo(X + b, Y - y); });
+  run(g.ny, g.nx, (y, x) => on(x, y) !== on(x - 1, y), (a, b, x) => { coast.moveTo(X + x, Y - a); coast.lineTo(X + x, Y - b); });
+  const rivers = [500, 100, 0].map((least, k) => {
+    const path = new Path2D(), most = [Infinity, 500, 100][k];
+    for (const r of h.rivers) if (r.km >= least && r.km < most) for (let i = 0; i < r.p.length; i += 2) { const x = (h.west + r.p[i]) / 1000, y = (h.north - r.p[i + 1]) / 1000; if (i) path.lineTo(x, y); else path.moveTo(x, y); }
+    return { path, wide: [2.2, 1.3, 0.7][k] };
+  });
+  return { coast, rivers };
+}
+/** Height today, m, between the middles of the 1 km cells; 0 at sea. */
+export async function heights() {
+  const g = await ground(), at = (x: number, y: number) => (x < 0 || y < 0 || x >= g.nx || y >= g.ny ? 0 : g.z[y * g.nx + x] - 100);
+  return (e: number, n: number) => { const x = e - g.x0 / 1000 - 0.5, y = g.y1 / 1000 - n - 0.5, i = Math.floor(x), j = Math.floor(y), p = x - i, q = y - j; return (1 - q) * ((1 - p) * at(i, j) + p * at(i + 1, j)) + q * ((1 - p) * at(i, j + 1) + p * at(i + 1, j + 1)); };
+}
+
+const ground = () => (relief ??= bin<{ nx: number; ny: number; x0: number; y1: number }>("/britain").then((r) => ({ ...r!.h, z: r!.take16(r!.h.nx * r!.h.ny), land: r!.take(r!.h.nx * r!.h.ny) })));
 
 export function open(name: string): Promise<Run> {
   if (!runs.has(name)) runs.set(name, (async () => {
@@ -43,16 +77,31 @@ export function open(name: string): Promise<Run> {
 export function layer(run: Run, a: About): Promise<Raw> {
   const had = run.data.get(a.key);
   run.data.delete(a.key);
-  const got = had ?? bin("/history-layer", { name: run.name, key: a.key }).then((r) => {
+  const got = had ?? (a.still ? Promise.all([nation(), still(a.key)]).then(([g, v]) => {
+    const h = run.h, out = new Uint16Array(h.cells).fill(a.none!);
+    run.cell.forEach((c, i) => {
+      const x = Math.floor((h.west + ((c % h.nx) + 0.5) * h.cell_m - g.west) / g.cell_m), y = Math.floor((g.north - h.north + (((c / h.nx) | 0) + 0.5) * h.cell_m) / g.cell_m);
+      if (x >= 0 && y >= 0 && x < g.nx && y < g.ny) out[i] = v[y * g.nx + x];
+    });
+    return out;
+  }) : bin("/history-layer", { name: run.name, key: a.key }).then((r) => {
     const n = run.h.cells * run.h.years_bp.length;
     if (a.type === "u1") return r!.take(n);
     const v = r!.take16(n);
     return a.type === "i2" ? new Int16Array(v.buffer) : v;
-  });
+  }));
   run.data.set(a.key, got);
   got.catch(() => run.data.delete(a.key));
   if (run.data.size > KEPT) run.data.delete(run.data.keys().next().value!);
   return got;
+}
+
+/** Some layers through all time at a few cells, given by their place in the run's list: for each key the numbers, frame after frame. */
+export async function line(run: Run, keys: string[], cells: number[]) {
+  const want = [...new Set(cells)].sort((x, y) => x - y), r = (await bin<{ cells: number[] }>("/history-line", { name: run.name, keys, cells: want }))!, n = want.length * run.h.years_bp.length;
+  const land = r.take(n), out: Record<string, Raw> = {};
+  for (const k of keys) { const t = run.h.layers.find((l) => l.key === k)!.type; const v = t === "u1" ? r.take(n) : r.take16(n); out[k] = t === "i2" ? new Int16Array(v.slice().buffer) : v; }
+  return { at: new Map(want.map((c, i) => [c, i])), n: want.length, land, got: out };
 }
 
 export async function means(run: Run, keys: string[]) {
@@ -64,6 +113,7 @@ export async function means(run: Run, keys: string[]) {
 const floors = new WeakMap<About, number>();
 /** The value at the left end of the colours: 0, or less where the layer goes below it. One in a hundred values may lie under it. */
 export function floor(a: About, data: Raw): number {
+  if (a.least !== undefined) return a.least;
   let v = floors.get(a);
   if (v === undefined) {
     v = Math.min(0, a.lo);
@@ -100,11 +150,11 @@ function table(a: About, data: Raw) {
 
 /** One colour a cell, into a picture one pixel a cell. */
 export function draw(run: Run, a: About, data: Raw, frame: number, img: ImageData, relief: boolean) {
-  const n = run.h.cells, o = frame * n, off = a.type === "i2" ? 32768 : 0, t = table(a, data), px = img.data;
+  const n = run.h.cells, o = frame * n, d = a.still ? 0 : o, off = a.type === "i2" ? 32768 : 0, t = table(a, data), px = img.data;
   for (let i = 0; i < n; i++) {
     const p = 4 * run.cell[i];
     if (!run.land[o + i]) { px[p + 3] = 0; continue; }
-    const k = 3 * (data[o + i] + off), s = relief ? run.shade[i] : 1;
+    const k = 3 * (data[d + i] + off), s = relief ? run.shade[i] : 1;
     px[p] = t[k] * s; px[p + 1] = t[k + 1] * s; px[p + 2] = t[k + 2] * s; px[p + 3] = 255;
   }
 }
@@ -114,7 +164,7 @@ export type Side = { run: Run; a: About; data: Raw; frame: number };
 export function less(one: Side, two: Side): Float32Array {
   const n = two.run.h.cells, out = new Float32Array(n).fill(NaN), H = two.run.h, G = one.run.h;
   for (let i = 0; i < n; i++) {
-    const c = two.run.cell[i], v = two.data[two.frame * n + i];
+    const c = two.run.cell[i], v = two.data[(two.a.still ? 0 : two.frame * n) + i];
     if (!two.run.land[two.frame * n + i] || v === two.a.none) continue;
     const x = Math.floor((H.west + ((c % H.nx) + 0.5) * H.cell_m - G.west) / G.cell_m), y = Math.floor((G.north - H.north + (((c / H.nx) | 0) + 0.5) * H.cell_m) / G.cell_m);
     const j = x < 0 || y < 0 || x >= G.nx || y >= G.ny ? -1 : one.run.at[y * G.nx + x], k = one.frame * G.cells + j;
@@ -142,6 +192,6 @@ export function read(run: Run, a: About, data: Raw, frame: number, x: number, y:
   if (x < 0 || y < 0 || x >= h.nx || y >= h.ny) return null;
   const i = run.at[(y | 0) * h.nx + (x | 0)];
   if (i < 0 || !run.land[frame * h.cells + i]) return null;
-  const v = data[frame * h.cells + i];
+  const v = data[(a.still ? 0 : frame * h.cells) + i];
   return { text: v === a.none ? "No value" : a.labels ? a.labels[v] : `${(a.lo + v * a.step).toFixed(a.digits ?? 0)} ${a.unit}` };
 }

@@ -10,6 +10,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib import resources
 from pathlib import Path
 
+import numpy as np
+
 from . import history
 from . import starts as grown
 from .history import FOLDER, History, histories
@@ -22,6 +24,7 @@ TYPES = {"bin": "application/octet-stream", "json": "application/json", "html": 
 class Hub:
     def __init__(self, root: Path):
         self.root, self.open, self.lock, self.britain, self.kept = root, {}, threading.Lock(), None, {}
+        self.once = threading.Lock()
         root.mkdir(parents=True, exist_ok=True)
         history.ROOT = root
 
@@ -79,7 +82,18 @@ class Hub:
             if self.britain is None:
                 self.britain = pack(*overview())
             return self.britain, "bin"
-        if path in ("/history", "/history-layer", "/history-means", "/history-pollen"):
+        if path in ("/nation", "/nation-layer"):
+            from .nation import britain
+            from .session import pack
+
+            with self.once:  # two pages may ask at the same time
+                head, arrays = britain()
+            if path == "/nation":
+                return js(head)
+            if q.get("key") not in arrays:
+                raise ValueError("no such layer of today")
+            return pack({}, [arrays[q["key"]]]), "bin"
+        if path in ("/history", "/history-layer", "/history-means", "/history-pollen", "/history-line"):
             from .session import pack
 
             if q.get("name") not in [x["name"] for x in histories(self.root)]:
@@ -88,6 +102,11 @@ class Hub:
                 p = self.root / FOLDER / f"{q['name']}.pollen.json"
                 return (p.read_bytes() if p.exists() else b"null"), "json"
             h = self.history(q["name"])["run"]
+            if path == "/history-line":  # some layers through all time at a few cells, by their place in the run's own list
+                at = np.unique(np.asarray(q["cells"], int))
+                if not 0 < at.size <= 2000 or at[0] < 0 or at[-1] >= len(h.cell):
+                    raise ValueError("no such cells")
+                return pack({"cells": at.tolist()}, [h.layer(str(k))[:, at] for k in ["land", *q["keys"]]]), "bin"
             if path == "/history":
                 return pack(h.about(), [h.cell, h.layer("land"), *([] if h.elevation is None else [h.elevation])]), "bin"
             if path == "/history-means":
