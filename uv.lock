@@ -554,9 +554,9 @@ dev = [
 requires-dist = [
     { name = "numpy", specifier = ">=2.5.5" },
     { name = "pyyaml", specifier = ">=6.0.5" },
-    { name = "weald", git = "ssh://git@github.com/FergusFettes/weald?rev=28d4b577a7e8b38b3d71666e8bb9e5fa200932af" },
-    { name = "wights", git = "ssh://git@github.com/FergusFettes/wights?rev=b82192d2b546ce12298c1ab4ac2e28d12ac1ce95" },
-    { name = "wold", git = "ssh://git@github.com/FergusFettes/wold?rev=81007061988432549df8154e7d2d47449fdb6450" },
+    { name = "weald", git = "ssh://git@github.com/FergusFettes/weald?rev=bc9a0811c6a8dd743f01e140a427b3d1dfe2e40d" },
+    { name = "wights", git = "ssh://git@github.com/FergusFettes/wights?rev=9db020d9f218cf44bb15b1170eb2298ee564068e" },
+    { name = "wold", git = "ssh://git@github.com/FergusFettes/wold?rev=5eb4eee2d14055bd8815256eb816b175c6c1fc25" },
 ]
 
 [package.metadata.requires-dev]
@@ -1122,7 +1122,7 @@ wheels = [
 [[package]]
 name = "weald"
 version = "0.1.0"
-source = { git = "ssh://git@github.com/FergusFettes/weald?rev=28d4b577a7e8b38b3d71666e8bb9e5fa200932af#28d4b577a7e8b38b3d71666e8bb9e5fa200932af" }
+source = { git = "ssh://git@github.com/FergusFettes/weald?rev=bc9a0811c6a8dd743f01e140a427b3d1dfe2e40d#bc9a0811c6a8dd743f01e140a427b3d1dfe2e40d" }
 dependencies = [
     { name = "jax" },
     { name = "numpy" },
@@ -1134,7 +1134,7 @@ dependencies = [
 [[package]]
 name = "wights"
 version = "0.1.0"
-source = { git = "ssh://git@github.com/FergusFettes/wights?rev=b82192d2b546ce12298c1ab4ac2e28d12ac1ce95#b82192d2b546ce12298c1ab4ac2e28d12ac1ce95" }
+source = { git = "ssh://git@github.com/FergusFettes/wights?rev=9db020d9f218cf44bb15b1170eb2298ee564068e#9db020d9f218cf44bb15b1170eb2298ee564068e" }
 dependencies = [
     { name = "numba" },
     { name = "numpy" },
@@ -1144,7 +1144,7 @@ dependencies = [
 [[package]]
 name = "wold"
 version = "0.1.0"
-source = { git = "ssh://git@github.com/FergusFettes/wold?rev=81007061988432549df8154e7d2d47449fdb6450#81007061988432549df8154e7d2d47449fdb6450" }
+source = { git = "ssh://git@github.com/FergusFettes/wold?rev=5eb4eee2d14055bd8815256eb816b175c6c1fc25#5eb4eee2d14055bd8815256eb816b175c6c1fc25" }
 dependencies = [
     { name = "geopandas" },
     { name = "h5netcdf" },
