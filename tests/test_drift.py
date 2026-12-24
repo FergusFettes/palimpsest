@@ -111,3 +111,18 @@ def test_a_painting_cannot_be_undone_past_a_change_of_seed():
     assert w.can_undo() == 1
     set_drift(w, OAK_WEST)
     assert w.can_undo() == 0
+
+
+def test_the_seed_that_lands_is_the_seed_that_is_sent(monkeypatch):
+    """What weald's establishment reads on bare ground, against what the map was told. Expect one times it: not none, not twice."""
+    from weald.core.model import Model
+
+    got, establish = [], Model.phase_b
+    monkeypatch.setattr(Model, "phase_b", lambda self, state, dens, *a, **k: got.append(dens) or establish(self, state, dens, *a, **k))
+    w = build(ISLAND | {"drift": {"edges": [], "amount": {"seeds": 3.0}, "mix": {"oak": 1, "birch": 2}}})
+    t, land = w.parts[1], w.grid.land
+    f = {k: v[0] for k, v in t.runner.forcing(range(0, 1)).items()}
+    got.clear()
+    t.runner.model.step(t.trees, f, 0, t.runner.params, 1, t.runner.gcell)
+    sent = t.arriving[land][:, None, :]
+    assert len(got) == 1 and sent.sum() > 0 and np.allclose(np.asarray(got[0], float).reshape(*land.shape, -1, len(t.taxa))[land], sent, rtol=1e-5)
