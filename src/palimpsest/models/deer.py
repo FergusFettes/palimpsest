@@ -188,5 +188,5 @@ class Deer(Process):
 
     def notes(self):
         return [dict(what="Red deer", status="prior", text="wights' deer: each with its own sex, age, weight, fat and calf. Their food is a stand-in, not measured here: grass, heath and wet ground by our soils, less under crowns. "
-                     "They do not eat the trees, are not hunted and cannot leave. How many the land carries is not pinned down: the same rules end between 1 and over 100 a km², and herds swing about twice as far as Rum's did. "
+                     "They do not eat the trees, are not hunted and cannot leave. How many the land carries is not pinned down: the same rules end between 1 and over 100 a km², and herds swing about twice as far as Rum's did. They can lose nine in ten in one year with nothing unusual in the weather, which no real herd is known to do: do not trust the number in any one year. "
                      f"Lakes and sea put them off as fjords did collared Norwegian deer; a river narrower than about half a cell ({self.grid.cell_m / 2:g} m) does not.")]

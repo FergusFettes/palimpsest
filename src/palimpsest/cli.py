@@ -1,4 +1,4 @@
-"""palimpsest serve | record | replay"""
+"""palimpsest serve | record | replay | provenance | cards"""
 
 from __future__ import annotations
 
@@ -40,7 +40,25 @@ def main():
             p.add_argument("--storm-adapt", type=float, default=0.0, help="how far trees are used to the wind of their place, 0 to 1")
             p.add_argument("--starts", type=float, default=1.0, help="fires started per 100 km2 a year, with --disturbance fire")
             p.add_argument("--scientific", action="store_true", help="refuse experiments")
+    p = sub.add_parser("provenance", help="write docs/numbers.md, every rule and number with where it comes from; fails if any has no record")
+    p.add_argument("docs", nargs="?", type=Path, default=Path("docs"))
+    p = sub.add_parser("cards", help="run the checks and print the scorecards")
+    p.add_argument("only", nargs="*", help="cards or checks, such as 1 or 1.3; all if left out")
+    p.add_argument("--checks", type=Path, default=Path("checks"))
+    p.add_argument("--slow", action="store_true", help="run those over a minute too")
+    p.add_argument("--no-save", action="store_true")
     a = ap.parse_args()
+    if a.do == "cards":
+        from .cards import cards
+
+        raise SystemExit(cards(a.checks.resolve(), a.only, a.slow, not a.no_save))
+    if a.do == "provenance":
+        from . import provenance
+
+        if lacks := {k: v for k, v in provenance.missing(a.docs / "sources.tsv").items() if v}:
+            raise SystemExit("\n".join(f"{k}: {', '.join(v)}" for k, v in lacks.items()))
+        (a.docs / "numbers.md").write_text(provenance.numbers())
+        return
     os.environ.setdefault("JAX_COMPILATION_CACHE_DIR", str(a.runs.resolve() / ".jaxcache"))
     os.environ.setdefault("JAX_PERSISTENT_CACHE_MIN_COMPILE_TIME_SECS", "0.2")
     if a.do == "serve":

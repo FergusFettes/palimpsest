@@ -39,7 +39,17 @@ YEAR_SPREAD = 0.5  # spread (log) of a month's rain between years, where no reco
 HOT_SPREAD = 3.0  # °C, spread of a day's maximum about the month's
 WIND_MEAN = 4.5  # m/s at 10 m
 REGROWTH = 10.0  # years until burned ground has its fuel back
-JOINED = 0.593  # below this burnable share the burnable ground in a cell no longer joins up (site percolation, square lattice)
+PATCH_M = 25.0  # width of the patches that ground which can burn and ground which cannot lie in
+REACH = (0.5, 2, 5, 10, 20, 40, 80)  # patches a fire would cross each way if all could burn
+THROUGH = np.array([  # its pace where only 0.05, 0.10 ... 1 of the ground can burn, by REACH: tools/joined.py
+    1 / np.sqrt(np.arange(1, 21) / 20),  # inside one patch: the area is the same whatever lies around
+    (1.37, 1.08, 0.97, 0.93, 0.90, 0.90, 0.90, 0.90, 0.91, 0.91, 0.92, 0.93, 0.94, 0.95, 0.96, 0.97, 0.98, 0.99, 0.99, 1.00),
+    (0.58, 0.46, 0.42, 0.42, 0.43, 0.46, 0.49, 0.54, 0.59, 0.64, 0.70, 0.75, 0.80, 0.85, 0.89, 0.93, 0.96, 0.98, 0.99, 1.00),
+    (0.30, 0.23, 0.22, 0.21, 0.22, 0.24, 0.27, 0.32, 0.37, 0.45, 0.53, 0.62, 0.71, 0.80, 0.87, 0.92, 0.96, 0.98, 0.99, 1.00),
+    (0.14, 0.11, 0.11, 0.11, 0.11, 0.12, 0.14, 0.16, 0.19, 0.28, 0.37, 0.51, 0.66, 0.79, 0.89, 0.94, 0.97, 0.99, 1.00, 1.00),
+    (0.07, 0.06, 0.05, 0.05, 0.05, 0.05, 0.06, 0.08, 0.10, 0.14, 0.26, 0.44, 0.67, 0.84, 0.91, 0.96, 0.98, 0.99, 1.00, 1.00),
+    (0.04, 0.03, 0.03, 0.03, 0.03, 0.03, 0.04, 0.04, 0.05, 0.07, 0.17, 0.45, 0.76, 0.89, 0.95, 0.97, 0.99, 0.99, 1.00, 1.00),
+])  # fmt: skip
 LEAST_KW = 50.0
 
 
@@ -161,23 +171,34 @@ def _from(a, dx, dy, fill):
     return out
 
 
+def through(burnable, reach):
+    """Pace of a fire through ground of which this share can burn; `reach` in patches."""
+    last = THROUGH.shape[1] - 1
+    p = np.clip(np.asarray(burnable) * (last + 1) - 1, 0, last)
+    r = np.interp(np.log(np.maximum(reach, REACH[0])), np.log(REACH), np.arange(len(REACH)))
+    i, k = np.minimum(p.astype(int), last - 1), np.minimum(r.astype(int), len(REACH) - 2)
+    p, r = p - i, r - k
+    return (1 - r) * ((1 - p) * THROUGH[k, i] + p * THROUGH[k, i + 1]) + r * ((1 - p) * THROUGH[k + 1, i] + p * THROUGH[k + 1, i + 1])
+
+
 def spread(shape: Ellipse, burnable, cell: float, start, length: float):
     """(share of each cell's burnable ground reached, intensity in kW/m) of a fire from `start` (x, y in metres) that burns for
-    `length` minutes. A cell passes fire on in proportion to its burnable share, and not at all below JOINED or LEAST_KW."""
+    `length` minutes. A cell passes fire on as patchy ground would, and not at all below LEAST_KW."""
     share, power = np.zeros(burnable.shape), np.zeros(burnable.shape)
     head = 300 * shape.fuel * (shape.a + shape.c)
-    live = (burnable >= JOINED) & (head >= LEAST_KW)
+    live = (burnable > 0) & (head >= LEAST_KW)
+    paces = np.where(live, through(burnable, np.sqrt(shape.a * shape.b) * length / PATCH_M), 0.0)
     j0, i0 = int(start[1] // cell), int(start[0] // cell)
     if not live[j0, i0]:
         return share, power
-    own, pace = shape.at((j0, i0)), burnable[j0, i0]
+    own, pace = shape.at((j0, i0)), paces[j0, i0]
     if 2 * own.a * pace * length < cell:  # it stays about where it started
         share[j0, i0] = min(1.0, math.pi * own.a * own.b * (pace * length) ** 2 / cell**2)
         power[j0, i0] = 300 * own.fuel * own.a
         return share, power
     far = int(np.ceil((shape.a + shape.c)[live].max() * length / cell)) + 2
     box = slice(max(0, j0 - far), j0 + far + 1), slice(max(0, i0 - far), i0 + far + 1)
-    got, came = _front(shape.at(box), np.where(live, burnable, 0.0)[box], cell, (start[0] - box[1].start * cell, start[1] - box[0].start * cell), length)
+    got, came = _front(shape.at(box), np.minimum(paces, 1)[box], cell, (start[0] - box[1].start * cell, start[1] - box[0].start * cell), length)
     share[box] = got
     power[box] = np.where(got > 0, 300 * shape.fuel[box] * shape.at(box).rate(came), 0.0)
     return share, power
@@ -313,6 +334,11 @@ class Fire(Process):
         """Share of each habitat that would carry a fire: dry enough, and with its fuel grown back."""
         return (1 - self.wet) * np.minimum(1, self.age / REGROWTH) * (frac > 0) * self.grid.land[..., None]
 
+    def _share(self, f, cell):
+        """Chance that a start in this cell falls on ground that can burn."""
+        frac = np.asarray(f["site_fraction"])
+        return float((self._burnable(frac)[cell] * frac[cell]).sum())
+
     def _mix(self, f):
         """What burns, by kind."""
         n, b = np.clip(f["cover_needle"], 0, 1), np.clip(f["cover_broad"], 0, 1)
@@ -329,8 +355,8 @@ class Fire(Process):
         if ha > 0:
             self.power = np.where(share > 0, np.maximum(self.power, power), self.power)
             self.burned = 1 - (1 - self.burned) * (1 - new)
-            # a habitat burned in part keeps, on average, the fuel of the rest
-            fuel = np.minimum(1, self.age / REGROWTH) * (1 - new)
+            # what the fire did not reach keeps its fuel; ground too wet to burn holds none for the next one
+            fuel = np.minimum(1, self.age / REGROWTH) * (1 - share[..., None])
             self.age = np.where(new > 0, fuel * REGROWTH, self.age)
         return ha
 
@@ -357,7 +383,7 @@ class Fire(Process):
                 chance = takes(w.moisture)
                 if month in IN_LEAF:
                     chance *= 1 - self._mix(fields)[j, i, OPEN] * (1 - 1 / GREEN)
-                if a >= chance:
+                if a >= chance * self._share(fields, (j, i)):
                     continue
                 ha = self.burn(fields, w, spot, b * minutes(takes(w.moisture)))
                 if ha > 0:

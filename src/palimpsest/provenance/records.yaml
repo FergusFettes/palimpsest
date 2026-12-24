@@ -1,0 +1,141 @@
+# Every rule, number and table of fire, native ranges and seed from outside, joined to the live code. A test fails on any without a record here.
+# status: published (as the source has it), adapted (changed from the source), measured (worked out from data here), prior (assumed: nobody has given it, or no source was written down).
+# read:   source (read there), secondhand (as another gives it), unread, none (nothing to read). cite: keys of docs/sources.tsv.
+# numbers: literals inside a function that are part of the rule. No number here was moved to suit a fire record.
+rules:
+  drying of fine fuel:
+    code: [models.fire.moisture, models.fire.Weather.moisture]
+    equation: 'm = E + (150 - E) 10^(-k d), E and k from warmth, damp of the air and wind; d dry days alike'
+    status: adapted
+    cite: [vanwagner1987, cffdrs]
+    read: secondhand
+    how: the Canadian daily rule, run over a dry spell of equal days instead of day by day; made for litter under pine, used for heather and leaves too
+    numbers: {0.942: E, 0.679: E, 11: E, 0.18: E, 21.1: E, 0.115: E, 0.424: k, 1.7: k, 0.0694: k, 8: k, 0.581: k, 0.0365: k, 3.6: m/s to km/h}
+  damp of the air:
+    code: [models.fire.humidity]
+    equation: 'RH = e(night low) / e(day high)'
+    status: prior
+    cite: []
+    read: none
+    how: Tetens' curve; that the dew point is the night's low is assumed, and fails by the sea and in long droughts
+    numbers: {17.27: Tetens, 237.3: Tetens}
+  chance that a start takes:
+    code: [models.fire.takes]
+    equation: 'max(0, 1 - m / 30)'
+    status: published
+    cite: [thonicke2010]
+    read: source
+    how: SPITFIRE's fire danger index, from one kind of fuel
+  how long a fire burns:
+    code: [models.fire.minutes]
+    equation: '241 / (1 + 240 exp(-11.06 danger)) minutes, times a chance of mean 1'
+    status: adapted
+    cite: [thonicke2010]
+    read: source
+    how: SPITFIRE's eq. 14 is the time of every fire; here it is the mean of an exponential draw. No fire lasts into a second day
+    numbers: {241: minutes, 240: rise, 11.06: rise}
+  spread under trees:
+    code: [models.fire._dry, models.fire._wind, models.fire._canadian]
+    equation: 'R = a (1 - exp(-b ISI))^c, ISI = 0.208 f(m) f(wind)'
+    status: published
+    cite: [fbp1992, wotton2009, cffdrs]
+    read: secondhand
+    how: read from the code of cffdrs, not the reports; Canadian pine and aspen stand for Scots pine and all British broadleaves, untried here
+    numbers: {0.208: ISI, 91.9: f(m), 0.1386: f(m), 5.31: f(m), 49300000.0: f(m), 0.05039: f(wind), 40: km/h where the wind's curve bends, 12: f(wind), 0.0818: f(wind), 28: f(wind)}
+  spread in the open:
+    code: [models.fire._heather]
+    equation: 'R = -0.147 + 0.0011 h^2 v, never under 0.5 m/min'
+    status: published
+    cite: [davies2006]
+    read: source
+    how: fifteen managed burns in the Cairngorms in spring and autumn; grass, bracken, bog and crops burn as if heather
+    numbers: {0.147: m/min, 0.0011: per cm2 of height, 3.6: km/h to m/s}
+  shape, slope and heat:
+    code: [models.fire.ellipses, models.fire.Ellipse.rate, models.fire.Ellipse.at]
+    equation: 'an ellipse of length over breadth from the wind, slope told as the wind that would drive it as fast; heat = 300 x fuel x speed'
+    status: adapted
+    cite: [fbp1992, cffdrs]
+    read: secondhand
+    how: FBP eqs. 39, 47 to 50, 69, 75 to 81, 89. Speeds are mixed by the share of each fuel in a cell; the slope's pull in heather is ours
+    numbers: {3.533: slope, 1.2: slope, 0.7: steepest slope told apart, 0.05039: f(wind), 0.01: least argument of a logarithm, 0.2: broadleaves in leaf against bare, 8.729: length over breadth, 0.03: length over breadth,
+              2.155: length over breadth, 1.1: length over breadth in the open, 0.464: length over breadth in the open, 0.0011: heather, 3.6: m/s to km/h, 90: degrees, 180: degrees}
+  the front from cell to cell:
+    code: [models.fire.spread, models.fire._front, models.fire._from, models.fire.through]
+    equation: 'each place is reached by the quickest way there; a cell passes fire on at the pace drawn patches would, and not at all below 50 kW/m'
+    status: adapted
+    cite: [thonicke2010]
+    read: source
+    how: least arrival time over an ellipse in every direction, held to the exact ellipse by tests; that what can burn lies in patches by chance, 25 m wide, is assumed. A fire inside one cell takes one strength, 0.9 to 2 times the mean over what it burned
+    numbers: {300: 'kW/m for kg/m2 and m/min, 18 MJ/kg'}
+  what can burn:
+    code: [models.fire.Fire._burnable, models.fire.Fire._share, models.fire.Fire._mix, models.fire.Fire._slope, models.fire.Fire.see, models.fire.Fire.burn]
+    equation: '(1 - wet) x min(1, years since fire / 10); also the chance that a start there finds something to burn'
+    status: prior
+    cite: []
+    read: none
+    how: wet is the share of the growing season roots stood in water that year, by wold's engine; without it one number a habitat. Crowns decide the fuel, needles first; no litter, grass or shrub is followed
+  starts and their weather:
+    code: [models.fire.Fire.run, models.fire.Fire.draw]
+    equation: 'a Poisson number a year, evenly over land and days; dry days since rain from the month''s rain; wind by Rayleigh''s curve from any side'
+    status: prior
+    cite: []
+    read: none
+    how: warmth and rain are the recorded year's; the day is drawn. People light more fires in spring, on dry days and near roads, and this does not
+    numbers: {61774: name of a stream of chance, 60: longest dry spell in days, 360: degrees}
+  how native, by place:
+    code: [models.native._inside, models.native.regions, models.native.share]
+    equation: 'a species'' share is that of the regions it is native in, falling evenly over 25 km each side of an edge'
+    status: prior
+    cite: [plantatlas2020]
+    read: source
+    how: which regions is the Atlas's; where they end was drawn by hand
+  the usual seed from outside:
+    code: [models.drift.usual, models.drift.arriving]
+    equation: '0.02 seeds per m2 a year of every species native there, alike'
+    status: prior
+    cite: []
+    read: none
+    how: a floor that lets a species come back, not a measurement; that all species send alike is the weakest part
+    numbers: {6: places of rounding}
+  seed from a wood beyond the edge:
+    code: [models.drift.beyond]
+    equation: '1/2 (1 - d / sqrt(u^2 + d^2)), averaged over each cell'
+    status: adapted
+    cite: [weald]
+    read: source
+    how: weald's own dispersal curve added up over a half plane, so the seed is the one its trees send
+  seed from larger cells around:
+    code: [models.drift.ring, models.drift._corner]
+    equation: 'the same curve added up over each cell of the rim, by its corners'
+    status: adapted
+    cite: [weald]
+    read: source
+    how: exact but for the mean over a cell, taken at four points; what lies beyond the rim is left out, under 1 part in 500 at 3 km
+tables:
+  models.fire.C3: {what: 'pine: a, b, c of the speed', status: published, cite: [fbp1992, cffdrs], read: secondhand}
+  models.fire.D1: {what: 'bare broadleaves: a, b, c of the speed', status: published, cite: [fbp1992, cffdrs], read: secondhand}
+  models.fire.IN_LEAF: {what: months in leaf, May to October, status: prior, cite: [], read: none}
+  models.fire.HEATHER_CM: {what: 'height of heather, for all open ground, cm', status: prior, cite: [], read: none}
+  models.fire.CREEP: {what: 'slowest fire, m/min', status: published, cite: [davies2006], read: source}
+  models.fire.FUEL_KG: {what: 'fuel burned: pine, broadleaves, heather, kg/m2', status: adapted, cite: [fbp1992, cffdrs, davies2006], read: secondhand}
+  models.fire.WET_AFTER_RAIN: {what: 'moisture of fine fuel after a wet day, %', status: prior, cite: [], read: none}
+  models.fire.EXTINCTION: {what: 'moisture above which nothing takes, %', status: adapted, cite: [thonicke2010], read: source}
+  models.fire.GREEN: {what: how many times less often open ground in leaf takes, status: published, cite: [nikonovas2024], read: source}
+  models.fire.RAIN_HALF: {what: 'rain at which half of days are wet, mm a day', status: prior, cite: [], read: none}
+  models.fire.YEAR_SPREAD: {what: 'spread of a month''s rain between years, where none is recorded', status: prior, cite: [], read: none}
+  models.fire.HOT_SPREAD: {what: 'spread of a day''s high about its month''s, degrees', status: prior, cite: [], read: none}
+  models.fire.WIND_MEAN: {what: 'mean wind at 10 m, m/s, everywhere alike', status: prior, cite: [], read: none}
+  models.fire.REGROWTH: {what: years until fuel is back, status: prior, cite: [], read: none}
+  models.fire.PATCH_M: {what: 'width of patches that can burn or cannot, m', status: prior, cite: [], read: none}
+  models.fire.REACH: {what: 'rows of THROUGH: how many patches a fire would cross each way', status: measured, cite: [], read: none}
+  models.fire.THROUGH: {what: 'pace of a fire by the share of ground that can burn: from fires sent over drawn patches, tools/joined.py', status: measured, cite: [], read: none}
+  models.fire.LEAST_KW: {what: 'heat below which a fire goes out, kW/m', status: published, cite: [thonicke2010], read: source}
+  models.native.SOFT_M: {what: 'half the width of a region''s edge, m', status: prior, cite: [], read: none}
+  models.native.REGIONS: {what: 'corners of eight regions, km', status: prior, cite: [], read: none}
+  models.native.LIMITS: {what: 'species not native everywhere: beech, lime, pine, yew', status: published, cite: [plantatlas2020, caledonianinventory, botsoc2020yew], read: secondhand}
+  models.native.EVERYWHERE: {what: species native throughout, status: published, cite: [plantatlas2020], read: source}
+  models.drift.USUAL: {what: seeds per m2 a year of every species, status: prior, cite: [], read: none}
+constants: {default_read: {}}
+implied: {}
+plumbing: [models.fire.Fire.__init__, models.fire.Fire.start, models.fire.Fire._clear, models.fire.Fire.begin, models.fire.Fire.light, models.fire.Fire.publish, models.fire.Fire.turn, models.fire.Fire.state,
+           models.fire.Fire.load, models.fire.Fire.notes, models.fire.Fire.look, models.fire.Fire.pixels, models.fire.Fire.film]

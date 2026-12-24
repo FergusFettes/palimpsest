@@ -17,3 +17,4 @@ mountford2004	Mountford, Ball	2004	Storm-damage and vegetation change in East Ha
 en-r043			The Mens and The Cut after the storm of October 1987 (English Nature Research Report 43, parts 3 and 4)	https://publications.naturalengland.org.uk/file/151245	part	finding, no rule yet: loss by species in 1987; only the results of part 4 read	
 os-open-rivers	Ordnance Survey		OS Open Rivers		data	drawing: river lines and names (data, held by wold)	
 os-open-names	Ordnance Survey		OS Open Names		data	drawing and search: place names (data, held by wold)	
+weald	Fettes	2026	weald, the tree model (code)	https://github.com/FergusFettes/weald	full	rule: the dispersal curve added up for seed from outside (models/drift.py)	

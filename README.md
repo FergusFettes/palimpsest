@@ -61,7 +61,7 @@ untried on British ones, and its lowland gusts run 10 to 13 % calm at three stat
 **Fire.** Off unless chosen as *Fire* or *Storms and fire* (`--disturbance fire`, `storm+fire`); it too replaces the reset. A set number
 of fires is started each year (1 per 100 km², assumed; a slider changes it). Most fail to take. The rest spread by fuel, dryness, wind and slope for a few hours. Warmth, rain and wet
 ground are those of the year the trees live, so a dry summer is a fire summer: in the Lakes a start took 12 % of the time in the summer of 1976, 3 % in 1963. The days between rains, the wind and the fuel are
-stand-ins. Where a square is just dry enough for fire to join up (the Humber), a little less wet ground burns three times as much. The map shows
+stand-ins. Where only part of a cell can burn, fire gets through as it would over patches of 25 m strewn by chance; that width is a guess. The map shows
 burned ground for that year, with layers for this year's fire and years since. *Light* starts one by hand in weather you choose, as an experiment. `tools/fire_record.py`
 compares it with Britain's fire records: sizes are about right on open ground, the season is too flat.
 
@@ -104,11 +104,12 @@ up to a hectare with straight sides. The page blends dots across cell edges; *Sh
 
 ## Tests
 
-`uv run pytest` runs everything, in some 15 minutes; it needs wold's store and raw files on this machine and skips what they are missing for. `tools/fire_record.py` holds fires against Britain's records.
+`uv run pytest` runs everything, in some 15 minutes; it needs wold's store and raw files on this machine and skips what they are missing for. `uv run palimpsest cards` scores fire and outside seed (`checks/`; `--slow` for the longer ones).
 
 ## Results and sources
 
 [docs/sources.tsv](docs/sources.tsv) lists every source a rule, number or test here leans on, and how far it was read; what weald, wold and wights lean on is in theirs.
+[docs/numbers.md](docs/numbers.md) has every number of fire, native ranges and outside seed with where it comes from; `uv run palimpsest provenance` writes it, and a test fails on a number without a record.
 Experiments and their results are the git log. A commit that states, settles or withdraws one ends with a block:
 
 ```

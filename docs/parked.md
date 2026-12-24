@@ -9,7 +9,8 @@ One chapter is open at a time. A new question comes here first.
 | Pinewoods with deer, Rum on real ground, wood pasture | what deer do to a wood that is known | deer and trees run both ways |
 | One adapter for wold's tiles | three copies of the same reader | the pins move, if it is easy there |
 | A lineage report over all four | where every number came from | the log in sim falls short |
-| When fire can join up inside a cell | whether one threshold (0.593 of the ground dry enough) should decide so much: 0.60 to 0.64 of dry ground trebled the area burned at SE82 | fire gets its card |
+| How wide the patches are that can burn, and whether they lie by chance | 25 m is a guess; mapped heath, bog and wet ground at 10 to 50 m would say | fire is judged against a record by year |
+| A record of burned area by year | whether dry years burn as they should, now that fire has the year's weather (check 1.5) | one not yet looked at, with marks written first |
 | Drought on the deer's grass, and standing water as food changes | whether 1976 should thin the herd | wights gives a rule |
 | Gusts of the recorded year | storms are still dealt by chance, not by date | a dated world needs its own storms |
 
