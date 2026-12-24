@@ -1,6 +1,7 @@
 key	authors	year	title	DOI or URL	read	used for	file
 plantatlas2020	Botanical Society of Britain and Ireland	2020	Plant Atlas 2020, species accounts (beech, lime, pine, ash, holly, oak, elm, alder, hazel, aspen, juniper, rowan, birch, willow)	https://plantatlas2020.org/atlas	full	rule: where each species is native, so which seed comes from outside (models/native.py holds each account's address and words)	
-botsoc2020yew	Botanical Society of Scotland	2020	Plant of the Week, 30th November: Yew (Taxus baccata)	https://botsoc.scot/2020/11/29/plant-of-the-week-30th-november-yew-taxus-baccata/	secondhand	rule: yew's seed is left out of Scotland; disputed	
+glasgownat1998	Glasgow Naturalist	1998	Loch Sloy, Glasgow Naturalist 23(3): 16-23	https://archive.org/details/biostor-224878	secondhand	rule: the southernmost native pinewood is Glen Falloch, north of the Highland fault; read for us by the librarian	
+thomas2003yew	Thomas and Polwart	2003	Biological Flora of the British Isles: Taxus baccata L.	https://doi.org/10.1046/j.1365-2745.2003.00783.x	secondhand	rule: yew's seed is left out of Scotland, by choice; p. 490, read for us by the librarian	
 caledonianinventory			Caledonian Pinewood Inventory		secondhand	rule: pine's native range, as the Plant Atlas defines it by the inventory; its woods' places not read	
 vanwagner1987	Van Wagner	1987	Canadian Forest Fire Weather Index System		secondhand	rule: moisture of fine dead fuel (fire, off by default); equations read from the code of cffdrs	
 fbp1992	Forestry Canada Fire Danger Group	1992	Canadian Forest Fire Behavior Prediction System		secondhand	rule: spread under trees, slope, shape, intensity (fire); equations read from the code of cffdrs	

@@ -141,8 +141,8 @@ tables:
   models.fire.THROUGH: {what: 'pace of a fire by the share of ground that can burn: from fires sent over drawn patches, tools/joined.py', status: measured, cite: [], read: none}
   models.fire.LEAST_KW: {what: 'heat below which a fire goes out, kW/m', status: published, cite: [thonicke2010], read: source}
   models.native.SOFT_M: {what: 'half the width of a region''s edge, m', status: prior, cite: [], read: none}
-  models.native.REGIONS: {what: 'corners of eight regions, km', status: prior, cite: [], read: none}
-  models.native.LIMITS: {what: 'species not native everywhere: beech, lime, pine, yew', status: published, cite: [plantatlas2020, caledonianinventory, botsoc2020yew], read: secondhand}
+  models.native.REGIONS: {what: 'corners of nine regions, km', status: prior, cite: [], read: none}
+  models.native.LIMITS: {what: 'species not native everywhere: beech, lime, pine, yew', status: published, cite: [plantatlas2020, caledonianinventory, glasgownat1998, thomas2003yew], read: secondhand}
   models.native.EVERYWHERE: {what: species native throughout, status: published, cite: [plantatlas2020], read: source}
   models.drift.USUAL: {what: seeds per m2 a year of every species, status: prior, cite: [], read: none}
   models.zoom.INTERVAL: {what: 'years between wipings that the first ages come from; weald''s own reset', status: adapted, cite: [weald], read: source}

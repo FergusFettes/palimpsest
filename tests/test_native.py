@@ -9,7 +9,7 @@ from palimpsest.models.native import EVERYWHERE, LIMITS, REGIONS, regions, share
 from palimpsest.parts import YEAR
 
 PLACES = {  # km on the National Grid: region
-    "Inverness": (266, 845, "Highlands and Islands"), "Galashiels": (349, 636, "Southern Scotland"), "Ambleside": (337, 504, "Northern England"), "Derby": (435, 336, "Midlands and East Anglia"),
+    "Inverness": (266, 845, "Highlands and Inner Hebrides"), "Portree": (148, 843, "Highlands and Inner Hebrides"), "Stornoway": (143, 933, "Outer Hebrides, Orkney and Shetland"), "Lerwick": (447, 1141, "Outer Hebrides, Orkney and Shetland"), "Kirkwall": (345, 1011, "Outer Hebrides, Orkney and Shetland"), "Galashiels": (349, 636, "Southern Scotland"), "Ambleside": (337, 504, "Northern England"), "Derby": (435, 336, "Midlands and East Anglia"),
     "Guildford": (500, 149, "South-east England"), "Exeter": (292, 92, "South-west England"), "Merthyr": (305, 206, "South-east Wales"), "Dolgellau": (273, 318, "North and west Wales"),
     "Holyhead": (225, 382, "North and west Wales"), "Whithorn": (244, 540, "Southern Scotland"), "Lynmouth": (272, 149, "South-west England"), "Barry": (311, 168, "South-east Wales"), "Workington": (300, 528, "Northern England")}
 
@@ -29,7 +29,8 @@ def test_towns_lie_in_their_regions_and_the_land_is_covered_once():
 def test_who_is_native_where_and_the_edge_is_soft():
     taxa = ["beech", "lime", "pine", "oak", "yew"]
     at = lambda x, y: share(np.array([x * 1e3]), np.array([y * 1e3]), taxa)[0].tolist()  # noqa: E731
-    assert at(332, 512) == [0, 1, 0, 1, 1] and at(485, 421) == [0, 1, 0, 1, 1] and at(500, 149) == [1, 1, 0, 1, 1] and at(220, 823) == [0, 0, 1, 1, 0]
+    assert at(332, 512) == [0, 1, 0, 1, 1] and at(485, 421) == [0, 1, 0, 1, 1] and at(500, 149) == [1, 1, 0, 1, 1] and at(220, 823) == [0, 0, 1, 1, 0] and at(345, 1011) == at(447, 1141) == [0, 0, 0, 1, 0]
+    assert at(100, 870)[2] < 0.3  # North Uist, across the Minch, still lies within the soft edge
     line = share(np.full(40, 500e3), np.linspace(200e3, 330e3, 40), ["beech"])[:, 0]
     assert line[0] == 1 and line[-1] == 0 and (np.diff(line) <= 0).all() and ((line > 0.05) & (line < 0.95)).sum() > 5
 
