@@ -12,6 +12,7 @@ One chapter is open at a time. A new question comes here first.
 | How wide the patches are that can burn, and whether they lie by chance | 25 m is a guess; mapped heath, bog and wet ground at 10 to 50 m would say | fire is judged against a record by year |
 | Judging grown boxes in Scotland by pollen | Scotland is weald's validation part | weald has scored |
 | Boxes opened on the coast, or on ground that has since changed | rivers, soils and coast are today's at any date | wold's grown ground can be laid on a box, and its peat reaches the trees as peat |
+| How many size classes once deer eat trees | weald uses 12 mean classes, not 10, under browsing, to tell stems under 2 m apart | deer and trees run both ways: settle it before the first run |
 | A record of burned area by year | whether dry years burn as they should, now that fire has the year's weather (check 1.5) | one not yet looked at, with marks written first |
 | Drought on the deer's grass, and standing water as food changes | whether 1976 should thin the herd | wights gives a rule |
 | Gusts of the recorded year | storms are still dealt by chance, not by date | a dated world needs its own storms |
