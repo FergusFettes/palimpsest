@@ -69,7 +69,8 @@ def _window(h, m, frames, row, col):
     ny, nx = h.head["ny"], h.head["nx"]
     a = np.zeros(ny * nx)
     a[h.cell] = m[frames].mean(0)
-    a = np.pad(a.reshape(ny, nx), FAR)
+    a = np.pad(a.reshape(ny, nx), 2 * FAR)
+    row, col = row + FAR, col + FAR
     return a[row : row + 2 * FAR + 1, col : col + 2 * FAR + 1]
 
 
