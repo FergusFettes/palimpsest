@@ -28,7 +28,7 @@ def run(name, years=60, often=10.0):
             if y:
                 w.advance(y * YEAR)
                 fires += [(y, f["month"], round(f["ha"], 2)) for f in fire.last]
-            if y % 10 == 0:
+            if y % 10 == 0 or y == int(years):
                 ba[y] = np.round(trees._see()["ba"][land].mean(0), 4).tolist()
         out["arms"][leafy] = dict(fires=fires, ba=ba, started=int(fire.book[0]))
         print(f"{name} leafy {leafy}: {len(fires)} of {int(fire.book[0])} fires took, {sum(f[2] for f in fires):.0f} ha, basal area {sum(ba[int(years)]):.2f}, {time.time() - t0:.0f} s", flush=True)
