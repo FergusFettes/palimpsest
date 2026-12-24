@@ -3,6 +3,7 @@ is kept compressed, exactly as it is sent. The same page plays both."""
 
 from __future__ import annotations
 
+import base64
 import json
 import re
 import shutil
@@ -131,7 +132,7 @@ class Live:
     def _packet(self, frames: list, ms: float, why: str = ""):
         w, d = self.world, self.trees.detail()
         layers = list(frames[0][1])
-        head = dict(times=[t for t, _ in frames], layers=layers, why=why, mean=d["mean"], stats=d["stats"], ms=round(ms),
+        head = dict(times=[t for t, _ in frames], layers=layers, why=why, fate=d["fate"], mean=d["mean"], stats=d["stats"], ms=round(ms),
                     actors=[dict(name=a.name, place=a.place, work=round(a.balance(w.t)), policy=a.policy, free=a.free) for a in w.accounts.values()])
         if felt := next((p.felt for p in self.marks if hasattr(p, "felt")), None):
             years = [felt.get(t // YEAR - 1) for t, _ in frames] if ms else []
@@ -209,6 +210,10 @@ class Live:
             elif what == "undo":
                 r = w.undo()
                 r = {"ok": True, "undo": r["left"], "painted": len(self.start())}
+            elif what == "inside":
+                return self.trees.inside(q.get("cells")) | {"year": w.t // YEAR}
+            elif what == "stops":
+                return {"cells": base64.b64encode(self.trees.stops(str(q["species"])).tobytes()).decode(), "year": w.t // YEAR}
             elif what == "growth":
                 return self.trees.growth()
             else:

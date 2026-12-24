@@ -9,15 +9,16 @@
   let { l, aside = false }: { l: Layer; aside?: boolean } = $props();
   const W = $derived(app.W!), month = $derived(app.month);
   const turn = (m: number) => app.setView(app.view, m);
-  const name = $derived((l.key === "basal" && app.solo !== null ? `${cap(W.detail.labels[app.solo])} alone` : l.label) + (l.months ? `, ${month < 0 ? "whole year" : MONTH[month]}` : ""));
+  const name = $derived((l.key === "basal" && app.solo !== null ? `${cap(W.detail.labels[app.solo])} alone` : l.key === "stops" && app.solo !== null ? `What stops ${W.detail.labels[app.solo]}` : l.label) + (l.months ? `, ${month < 0 ? "whole year" : MONTH[month]}` : ""));
   const ends = $derived(l.ramp ? range(l) : null), digits = $derived(!ends ? 0 : ends[1] - ends[0] < 3 ? 2 : ends[1] - ends[0] < 12 ? 1 : 0);
 
   const swatches = $derived.by((): [string, string][] => {
     if (!l.colours) return W.detail.labels.map((t, i) => [t, W.detail.colours[i]]);
+    void app.asked;
     const here = new Set(l.data!);
     return l.labels!.map((t, i): [string, string, number] => [t, l.colours![i], i]).filter((q) => here.has(q[2])).map(([t, c]) => [t, c]);
   });
-  const holes = $derived(!!l.colours && l.data!.some((v, i) => v === NONE && W.land[i]));
+  const holes = $derived(app.asked >= 0 && !!l.colours && l.data!.some((v, i) => v === NONE && W.land[i]));
 
   const bars = $derived.by(() => {
     if (!l.months) return [];
@@ -40,7 +41,8 @@
     <div id="bar" style:background="linear-gradient(90deg,{RAMPS[l.ramp!]})">{#if under !== null}<u style:left="calc({under}% - 1px)"></u>{/if}</div>
     <div id="ends"><small>{fmt(ends[0], digits)}</small><small>{l.agg === "sum" && month < 0 ? `${l.unit} a year` : l.unit}</small><small>{fmt(ends[1], digits)}</small></div>
   {:else}
-    <div id="swatches">{#each swatches as [t, c], i (i)}<span><i style:background={c}></i>{cap(t)}</span>{/each}{#if holes}<span>Hatched: no data</span>{/if}</div>
+    {#if l.key === "stops"}<select aria-label="Species" value={app.solo} onchange={(e) => { app.solo = +e.currentTarget.value; e.currentTarget.blur(); }}>{#each W.detail.labels as t, k (t)}<option value={k}>{cap(t)}</option>{/each}</select>{#if app.year < app.asked}<small>As in {app.tell(app.asked)}, not the year on show</small>{/if}{/if}
+    <div id="swatches">{#each swatches as [t, c], i (i)}<span><i style:background={c}></i>{cap(t)}</span>{/each}{#if holes}<span>{l.key === "stops" ? "Hatched: no ground for trees" : "Hatched: no data"}</span>{/if}</div>
   {/if}
   {#if l.months}
     <div id="months">

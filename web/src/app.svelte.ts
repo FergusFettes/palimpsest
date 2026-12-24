@@ -11,7 +11,7 @@ import { area, cap, rgb, words } from "./util";
 
 type GroundHead = { layers: Layer[]; around?: Around; rivers?: River[]; names?: unknown[]; origin?: XY; opened?: Opened; void?: XY[] };
 
-export type Past = { y: number; mean: number[]; live: Record<string, number> };
+export type Past = { y: number; fate?: Record<string, number>; mean: number[]; live: Record<string, number> };
 
 const LARGEST = 10000, SMALLEST = 10; // brush radius, metres
 const LATELY = 100, KEPT = 5000; // years of weather in the graph, and kept
@@ -184,6 +184,8 @@ class App {
       ...W.layers.filter((l) => l.type === "ramp").map((l) => ({ ...live, group: l.group || "Forest", ramp: l.ramp || "green", key: l.key, label: named[l.key] ?? l.label, unit: l.unit, live: l.key, step: l.per, max: l.max, none: l.none, digits: 0,
         text: l.text || (l.key === "height" ? "Tallest tree in the cell." : "Share of the ground under crowns.") })),
       { ...live, key: "basal", label: "Basal area", unit: "m²/ha", live: "basal", step: W.detail.per, max: 60, digits: 1, text: "Trunk area at chest height. Click a species in the table to see it alone." },
+      ...(W.stops && W.kind !== "recorded" ? [{ ...live, ramp: undefined, key: "stops", label: "What stops a species", unit: "", step: 1, labels: W.stops.map((s) => s.label), colours: W.stops.map((s) => s.colour), data: new Uint16Array(c).fill(65535),
+        text: "For the kind of ground in the cell that suits it best. Too cold, dry or wet: it would grow at under a tenth of its pace. The rest is told from cover and seed, not tried." }] : []),
       ...layers] };
   }
 
@@ -230,7 +232,7 @@ class App {
     this.E = f.end;
     const y = (f.t / 12) | 0, last = this.hist.at(-1)?.y ?? -1, old = last === y ? this.hist.slice(0, -1) : this.hist;
     if (y < last) return; // looking back
-    this.hist = [...old, { y, mean: f.end.h.mean, live: this.#means(f) }];
+    this.hist = [...old, { y, fate: f.end.h.fate, mean: f.end.h.mean, live: this.#means(f) }];
   }
 
   /** The mean over the land of every layer that changes with time. */
@@ -403,8 +405,32 @@ class App {
   setView(k: string, month = this.month) {
     this.view = k;
     this.month = month;
-    if (k !== "basal") this.solo = null;
+    if (k !== "basal" && k !== "stops") this.solo = null;
+    if (k === "stops") this.solo ??= this.E!.h.mean.indexOf(Math.max(...this.E!.h.mean));
     paint();
+  }
+
+  /** Show what keeps a species out of each cell. */
+  why(species: number) { this.solo = species; this.setView("stops"); }
+
+  #asking = false;
+  asked = $state(0); // the year the layer of stops is of
+  /** Ask the running world for that layer again: another species, or time has passed. */
+  async stops() {
+    const l = this.G?.layers.find((x) => x.key === "stops"), name = this.solo === null ? undefined : this.W?.detail.labels[this.solo], id = this.id;
+    if (!l || !name || this.#asking) return;
+    this.#asking = true;
+    try {
+      const r = await ask<{ cells: string; year: number }>(this.at("stops"), { species: name });
+      if (id !== this.id) return;
+      const b = atob(r.cells), d = l.data!;
+      for (let i = 0; i < d.length; i++) { const v = b.charCodeAt(i); d[i] = v === 255 ? 65535 : v; }
+      l.memo = {}; this.asked = r.year;
+      paint();
+    } catch (e) { this.say((e as Error).message); } finally {
+      this.#asking = false;
+      if (this.solo !== null && this.W?.detail.labels[this.solo] !== name) this.stops();
+    }
   }
 
   setOther(k: string) { this.other = k; paint(); }
@@ -416,6 +442,7 @@ class App {
   }
 
   alone(species: number) {
+    if (this.view === "stops") { this.solo = species; return; }
     const off = this.solo === species && this.view === "basal";
     this.solo = off ? null : species;
     this.setView(off ? "forest" : "basal");

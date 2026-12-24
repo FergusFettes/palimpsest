@@ -3,6 +3,7 @@
   import { app } from "./app.svelte";
   import { cellRef, inside, mean, species } from "./cells";
   import History from "./History.svelte";
+  import Inside from "./Inside.svelte";
   import Icon from "./Icon.svelte";
   import People from "./People.svelte";
   import Spark from "./Spark.svelte";
@@ -29,10 +30,10 @@
   <header>
     <h3 id="who">{title}</h3>
     {#if pick}<button class="tab" id="unpick" title="Back to the whole map (Esc)" onclick={() => (app.pick = null)}>Whole map</button>{/if}
-    {#each [["trees", "Trees", "tree"], ["folk", "People", "folk"]] as [k, name, icon] (k)}<button class="tab" aria-pressed={tab === k} title={name} onclick={() => (tab = k)}><Icon name={icon} /></button>{/each}
+    {#each [["trees", "Trees", "tree"], ["sizes", "Sizes and deaths", "sizes"], ["folk", "People", "folk"]] as [k, name, icon] (k)}<button class="tab" aria-pressed={tab === k} title={name} onclick={() => (tab = k)}><Icon name={icon} /></button>{/each}
     <button class="tab" title={app.split ? "Close" : "Fold these panels away (h: both sides)"} aria-label="Fold away" onclick={() => { if (app.split) { app.table = false; app.pick = null; } else app.left = false; }}>‹</button>
   </header>
-  {#if tab === "folk"}<People />{:else}
+  {#if tab === "folk"}<People />{:else if tab === "sizes"}<Inside what="sizes" />{:else}
     <div id="facts">{#each facts as [value, what], i (i)}<div><b>{value}</b><small>{what}</small></div>{/each}</div>
     <table><thead><tr><th>Species</th><th class="trend" title="Over the whole map, whatever is picked">{pick ? "Trend, whole map" : "Trend"}</th><th>m²/ha</th><th>Share</th></tr></thead>
       <tbody id="rows">
@@ -44,7 +45,9 @@
         {/each}
       </tbody></table>
     {#if !rows.length}<div class="none">No trees yet.</div>{/if}
+    {#if pick && W.land[cells[0]]}<Inside what="ground" />{/if}
     {#if pick}<small class="whole">Below: the whole map, not the place picked</small>{/if}
+    {#if app.solo !== null && app.view === "basal"}<button class="b sm stops" onclick={() => app.why(app.solo!)}>What stops {W.detail.labels[app.solo]} elsewhere?</button>{/if}
     <History />
     <Weather />
   {/if}

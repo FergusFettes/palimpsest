@@ -21,6 +21,7 @@
 
   let about = $state(false), saving = $state(false), keeping = $state(false);
   $effect(() => { document.body.classList.toggle("split", app.split); });
+  $effect(() => { void [app.E, app.solo]; if ([app.view, app.split ? app.other : ""].includes("stops") && app.solo !== null) app.stops(); });
   const side = $derived(app.tool === "paint" || app.tool === "seed");
 
   onMount(() => {

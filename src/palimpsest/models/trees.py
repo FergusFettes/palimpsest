@@ -37,6 +37,10 @@ AGES = 8  # ages drawn from a range
 LONGEST = 800  # years a growth curve runs
 OPENED = 24  # ages a box opened from a history starts with
 I = {k: i for i, k in enumerate(RAW)}
+SIZES = (0, 6, 17, 27, 37, 47, 57, 67, 77, 88)  # cm; the lower ends of ten groups of trunks, between the size classes of the 20-class trees
+STOPS = {"grows": ("Grows here", "#2f7d4f"), "cold": ("Too cold", "#4a7fb5"), "dry": ("Too dry", "#d9a441"), "wet": ("Too wet", "#6a5a9c"),
+         "full": ("Would grow, but trees cover half the cell or more", "#9aa89a"), "seed": ("Would grow, but no seed gets here", "#c9654f"), "room": ("Would grow, and has room and seed", "#cfe0a8")}
+THERE = 0.25  # m² of trunk a hectare from which a species counts as growing in a cell
 GROUND_FIELDS = (*TREE_FIELDS, "gust", "gust_50")
 
 
@@ -116,6 +120,7 @@ class Trees(Process):
         # stems since year 0, by taxon: standing = recruited + planted - died - felled - burned
         self.ledger = {k: np.zeros(len(self.taxa)) for k in ("recruited", "died", "planted", "felled", *(["burned"] if self.burns else []))}
         self.blown = np.zeros(self.grid.shape)  # share of basal area felled by the last storm sent by hand
+        self.thrown = 0.0  # stems felled by any storm since this world was opened; for the page alone
         self.fallen, self.years = np.zeros(self.grid.shape), 0  # stems felled by the yearly storms, over how many years
         self._look = jax.jit(self._observe)
         self.seen = self._see()
@@ -162,6 +167,7 @@ class Trees(Process):
                 self.ledger[k] += raw[..., I[col]].sum((0, 1, 2, 3), dtype=float)
             for i in range(n):
                 self.fallen = self.fallen + raw[i][..., I["felled"]].sum((2, 3), dtype=float)
+                self.thrown += float(raw[i][..., I["felled"]].sum(dtype=float))
                 self.years += 1
                 if self.filming or y + i + 1 == end:
                     self.seen = self._reduce(raw[i], area[i])
@@ -216,6 +222,7 @@ class Trees(Process):
         after = self._raw_now()[..., I["ba"]].sum((2, 3))
         self.blown = np.where(before > 0, 1 - after / np.maximum(before, 1e-12), 0.0).clip(0, 1)
         self.ledger["died"] += gone.sum((0, 1, 2), dtype=float)
+        self.thrown += float(gone.sum(dtype=float))
         self.acts += 1
         self.seen = self._see()
         band = np.searchsorted(self.BANDS, h, side="right") - 1
@@ -519,6 +526,51 @@ class Trees(Process):
             return f"Seed from outside falls everywhere, {how['amount']['seeds']:g} per m² a year over {len(how['mix'])} species, which is assumed.{only}"
         return f"Seed from outside comes from a wood with {how['amount']['cover']:g}% cover and {n} species beyond the {' and '.join(how['edges'])} edge{'s' * (len(how['edges']) > 1)}, which is assumed. It spreads by weald's own seed numbers.{only}"
 
+    # ---- questions from the page -----------------------------------------------------------------------
+
+    def inside(self, cells=None) -> dict:
+        """What stands on each kind of ground in some cells (numbers along the map; all of it for None), and how thick the trunks are."""
+        at = np.flatnonzero(self.grid.land) if cells is None else np.unique(np.asarray(cells, int))
+        if not at.size or at.min() < 0 or at.max() >= self.grid.land.size:
+            raise ValueError("no such cells")
+        flat = lambda a: np.asarray(a, float).reshape(self.grid.land.size, *np.shape(a)[2:])[at]  # noqa: E731
+        frac, basal, n = flat(self.trees["frac"]), flat(self._raw_now()[..., I["ba"]]), flat(self.trees["n"])
+        area, ha = frac.sum(0) * self.grid.cell_m**2, len(at) * self.grid.cell_ha
+        water = {k: flat(self.ground.year[k]) for k in ("aet_pet_tm", "wetness") if k in self.ground.year}
+        known = bool(water) and any(v.any() for v in water.values())
+        rows = []
+        for c, kind in enumerate(self.classes):
+            if area[c] < 0.002 * ha * 1e4:
+                continue
+            m2 = basal[:, c].sum(0)
+            top = [[self.taxa[t], round(float(1e4 * m2[t] / area[c]), 2)] for t in np.argsort(-m2)[:3] if m2[t] > 0]
+            wet = {k: round(float((v[:, c] * frac[:, c]).sum() / frac[:, c].sum()), 3) for k, v in water.items()} if known else {}
+            rows.append(dict(label=kind.name.replace("_", " "), bare=bool(kind.treeless), share=round(float(area[c] / ha / 1e4), 4), basal=round(float(1e4 * m2.sum() / area[c]), 2), top=top,
+                             drink=wet.get("aet_pet_tm"), wet=wet.get("wetness")))
+        stems = np.zeros((len(SIZES), len(self.taxa)))
+        for t in range(len(self.taxa)):
+            np.add.at(stems[:, t], np.searchsorted(SIZES, self._classes(t)[2], side="right") - 1, n[:, :, t].sum((0, 1)))
+        return dict(habitats=rows, sizes=list(SIZES), stems=np.round(stems / ha, 2).tolist())
+
+    def stops(self, species: str) -> np.ndarray:
+        """What keeps a species out of each cell, as a place in STOPS; 255 where no ground could hold a tree. Told for the kind of ground that suits it best there."""
+        if species not in self.taxa:
+            raise ValueError(f"no species called {species}")
+        t, v = self.taxa.index(species), self.vigour()
+        ground = (np.asarray(self.trees["frac"]) > 0) & np.array([not c.treeless for c in self.classes])
+        fit = np.where(ground, v[..., t], -1)
+        best = fit.argmax(-1)[..., None]
+        pick = lambda a: np.take_along_axis(a, best, -1)[..., 0]  # noqa: E731
+        limits, names = self._vigour[2], list(STOPS)
+        out = np.where(self.seen["cover"] >= 0.5, names.index("full"), names.index("room"))
+        if not np.asarray(self.trees["n"])[..., t, :].any():
+            out[self.arriving[..., t] <= 0] = names.index("seed")
+        weak = np.stack([pick(limits[k][..., t]) for k in ("cold", "dry", "wet")]).argmin(0) + names.index("cold")
+        out = np.where(pick(fit) < rates.STRESS_R, weak, out)
+        out[self.seen["ba"][..., t] >= THERE] = names.index("grows")
+        out[~self.grid.land | ~ground.any(-1)] = 255
+        return out.astype("u1")
+
     # ---- pictures ------------------------------------------------------------------------------------
 
     def look(self) -> dict:
@@ -538,6 +590,7 @@ class Trees(Process):
             "choices": {"plant": self.taxa},
             "names": {t: NAMES[t] for t in self.taxa if t in NAMES},
             "habitats": self._habitats(),
+            "stops": [dict(label=a, colour=b) for a, b in STOPS.values()],
         }
 
     def _habitats(self) -> list:
@@ -559,7 +612,8 @@ class Trees(Process):
     def detail(self) -> dict:
         ba, land = self.seen["ba"], self.grid.land
         tot = ba.sum(-1)
-        return dict(total=np.clip(np.round(tot * 2), 0, 255).astype("u1"),
+        gone = {k: float(self.ledger[k].sum()) for k in ("recruited", "died", "felled", "burned") if k in self.ledger}
+        return dict(fate=gone | {"thrown": self.thrown}, total=np.clip(np.round(tot * 2), 0, 255).astype("u1"),
                     share=np.round(255 * ba / np.maximum(tot, 1e-9)[..., None]).astype("u1"),
                     mean=[round(float(v), 3) for v in ba[land].mean(0)],
                     stats=[f"{self.seen['stems'][land].mean():.0f} trees/ha", f"{100 * self.seen['cover'][land].mean():.0f}% cover"])
