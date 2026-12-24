@@ -93,7 +93,7 @@
   </div>
   <div class="under">
     <div class="key">
-      <div class="row"><b>{a.label}</b><span>{spot && at ? `${at.e >= 0 && at.n >= 0 ? toRef(at.e | 0, at.n | 0) + ", " : ""}${spot.text}` : ""}</span></div>
+      <div class="row"><b>{a.label}</b><span>{spot && at ? `${at.e >= 0 && at.n >= 0 && at.e < 700 && at.n < 1300 ? toRef((at.e / 10) | 0, (at.n / 10) | 0) + ", " : ""}${spot.text}` : ""}</span></div>
       {#if a.labels}<div class="kinds">{#each a.labels as l, k (l)}<span><i style:background={a.colours![k]}></i>{l}</span>{/each}</div>
       {:else}<div class="bar" style:background="linear-gradient(90deg,{RAMPS[a.ramp]})"></div><div class="row"><small>0</small><small>{a.max} {a.unit} or more</small></div>{/if}
       {#if a.text}<small>{a.text}</small>{/if}
@@ -101,12 +101,12 @@
     </div>
     {#if path || bands.length}
       <figure>
-        <svg viewBox="0 0 300 46" preserveAspectRatio="none" role="img" aria-label="Mean over Britain through time">
+        <svg viewBox="0 0 300 46" preserveAspectRatio="none" role="img" aria-label="Mean over {run.over} through time">
           {#each bands as b, k (k)}<path d={b.d} fill={b.c} />{/each}
           {#if path}<path class="ln" d={path} />{/if}
           <line x1={X(frame)} x2={X(frame)} y1="0" y2="46" />
         </svg>
-        <figcaption><small>{bands.length ? "Shares over Britain" : "Mean over Britain"}</small><small>{path && line[0][frame] !== null ? `${near(line[0][frame]!)} ${a.unit}` : ""}</small></figcaption>
+        <figcaption><small>{bands.length ? `Shares over ${run.over}` : `Mean over ${run.over}`}</small><small>{path && line[0][frame] !== null ? `${near(line[0][frame]!)} ${a.unit}` : ""}</small></figcaption>
       </figure>
     {/if}
   </div>

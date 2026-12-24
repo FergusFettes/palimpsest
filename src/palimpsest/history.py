@@ -1,12 +1,13 @@
 """Finished runs of a whole country: one picture a century or so, played back and never worked on.
 
-A run is one .npz file. Only cells that are land in some frame are kept, as flat row numbers in `cell`, north row
-first. Every layer is one array, frames by cells, so a layer can be read without the others.
+A run is one .npz file on its own grid, wherever that reaches. Only cells that are land in some frame are kept, as
+flat row numbers in `cell`, north row first. Every layer is one array, frames by cells, so a layer can be read without the others.
 
     head            JSON: nx, ny, west, north, cell_m, title, credit, faults (what a viewer must be told), layers
     years_bp        int32, one a frame, oldest first; years before 1950
     cell            int32, sorted
     land            uint8, frames by cells, 1 where the cell is land in that frame
+    elevation       int16, one a cell, metres; for the shading alone, and may be left out
     layer/<key>     uint8, uint16 or int16, frames by cells
 
 A layer in the head: key, label, and either labels and colours (the stored number is a place in the list) or lo, step,
@@ -32,8 +33,8 @@ FIXED = {"head", "years_bp", "cell", "land"}
 class Writer:
     """Write a run layer by layer, so no more than one layer need be in memory."""
 
-    def __init__(self, path: Path, *, years_bp, land, west: float, north: float, cell_m: float, title: str, credit: str, faults: str):
-        """land: frames by rows by columns."""
+    def __init__(self, path: Path, *, years_bp, land, west: float, north: float, cell_m: float, title: str, credit: str, faults: str, elevation=None):
+        """land: frames by rows by columns. elevation: rows by columns, metres."""
         land = np.asarray(land, bool)
         t, self.ny, self.nx = land.shape
         years = np.asarray(years_bp, "<i4")
@@ -47,6 +48,8 @@ class Writer:
         self._put("years_bp", years)
         self._put("cell", self.cell)
         self._put("land", land.reshape(t, -1)[:, self.cell].astype("u1"))
+        if elevation is not None:
+            self._put("elevation", np.nan_to_num(np.asarray(elevation, "f4")).reshape(-1)[self.cell].clip(-32000, 32000).round().astype("<i2"))
 
     def _put(self, name: str, a: np.ndarray):
         with self.zip.open(f"{name}.npy", "w", force_zip64=True) as f:
@@ -98,6 +101,7 @@ class History:
         with zipfile.ZipFile(self.path) as z:
             self.head = json.loads(self._read(z, "head").tobytes())
             self.years, self.cell = self._read(z, "years_bp"), self._read(z, "cell")
+            self.elevation = self._read(z, "elevation") if "elevation.npy" in z.namelist() else None
         if missing := NEEDS - self.head.keys():
             raise ValueError(f"{self.path.name} lacks {', '.join(sorted(missing))}")
         for x in self.head["layers"]:
@@ -116,11 +120,13 @@ class History:
             raise ValueError(f"{key} has the shape {a.shape}")
         return a
 
-    def means(self, keys: list[str]) -> dict:
-        """The mean of each layer over the land of each frame, in the layer's own unit; null where nothing has a value."""
+    def means(self, keys: list[str], where: np.ndarray | None = None) -> dict:
+        """The mean of each layer over the land of each frame, or over the cells of `where` alone, in the layer's own unit; null where nothing has a value."""
         land, by, out = self.layer("land").astype(bool), {x["key"]: x for x in self.head["layers"]}, {}
         if unknown := [k for k in keys if k not in by]:
             raise ValueError(f"no layer called {unknown[0]}")
+        if where is not None:
+            land &= where
         for k in keys:
             a, x = self.layer(k), by[k]
             if "labels" in x:
@@ -132,7 +138,7 @@ class History:
         return out
 
     def about(self) -> dict:
-        return self.head | {"years_bp": self.years.tolist(), "cells": len(self.cell)}
+        return self.head | {"years_bp": self.years.tolist(), "cells": len(self.cell), "elevation": self.elevation is not None}
 
 
 def histories(root: Path) -> list[dict]:

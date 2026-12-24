@@ -4,10 +4,10 @@ import { RAMPS } from "./ramps";
 import { rgb } from "./util";
 
 export type About = { key: string; label: string; type: "u1" | "u2" | "i2"; group?: string; text?: string; none?: number; labels?: string[]; colours?: string[]; lo: number; step: number; unit: string; max: number; ramp: string; digits?: number };
-export type Head = { nx: number; ny: number; west: number; north: number; cell_m: number; title: string; credit: string; faults: string; layers: About[]; years_bp: number[]; cells: number };
+export type Head = { nx: number; ny: number; west: number; north: number; cell_m: number; title: string; credit: string; faults: string; layers: About[]; years_bp: number[]; cells: number; elevation: boolean };
 export type Entry = { name: string; title: string; frames: number };
 type Raw = Uint8Array | Uint16Array | Int16Array;
-export type Run = { name: string; h: Head; cell: Int32Array; land: Uint8Array; at: Int32Array; shade: Float32Array; data: Map<string, Promise<Raw>>; means: Record<string, (number | null)[]> };
+export type Run = { name: string; h: Head; cell: Int32Array; land: Uint8Array; at: Int32Array; shade: Float32Array; data: Map<string, Promise<Raw>>; means: Record<string, (number | null)[]>; over: string };
 
 const KEPT = 6; // layers of one run held at once; one is up to 55 MB
 const runs = new Map<string, Promise<Run>>();
@@ -18,18 +18,19 @@ const ground = () => (relief ??= bin<{ nx: number; ny: number; x0: number; y1: n
 export function open(name: string): Promise<Run> {
   if (!runs.has(name)) runs.set(name, (async () => {
     const [r, g] = await Promise.all([bin<Head>("/history", { name }), ground()]), h = r!.h, n = h.cells;
-    const bytes = r!.take(4 * n), cell = new Int32Array(bytes.slice().buffer), land = r!.take(n * h.years_bp.length);
+    const bytes = r!.take(4 * n), cell = new Int32Array(bytes.slice().buffer), land = r!.take(n * h.years_bp.length), own = h.elevation ? new Int16Array(r!.take16(n).buffer) : null;
     const at = new Int32Array(h.nx * h.ny).fill(-1), shade = new Float32Array(n);
+    cell.forEach((v, i) => (at[v] = i));
     const z = (x: number, y: number) => {
+      if (own) { const i = x < 0 || y < 0 || x >= h.nx || y >= h.ny ? -1 : at[y * h.nx + x]; return i < 0 ? NaN : own[i]; }
       const c = Math.floor((h.west + (x + 0.5) * h.cell_m - g.x0) / 1000), k = Math.floor((g.y1 - h.north + (y + 0.5) * h.cell_m) / 1000);
       return c < 0 || k < 0 || c >= g.nx || k >= g.ny ? 100 : g.z[k * g.nx + c];
     };
     cell.forEach((v, i) => {
-      at[v] = i;
-      const x = v % h.nx, y = (v / h.nx) | 0, d = z(x + 1, y) - z(x - 1, y) + z(x, y + 1) - z(x, y - 1); // light from the north-west
+      const x = v % h.nx, y = (v / h.nx) | 0, m = z(x, y), or = (k: number) => (Number.isNaN(k) ? m : k), d = or(z(x + 1, y)) - or(z(x - 1, y)) + or(z(x, y + 1)) - or(z(x, y - 1)); // light from the north-west
       shade[i] = 1 - Math.max(-0.16, Math.min(0.26, d / 1100));
     });
-    return { name, h, cell, land, at, shade, data: new Map(), means: {} };
+    return { name, h, cell, land, at, shade, data: new Map(), means: {}, over: "" };
   })());
   runs.get(name)!.catch(() => runs.delete(name));
   return runs.get(name)!;
@@ -52,7 +53,7 @@ export function layer(run: Run, a: About): Promise<Raw> {
 
 export async function means(run: Run, keys: string[]) {
   const want = keys.filter((k) => !run.means[k]);
-  if (want.length) Object.assign(run.means, await ask("/history-means", { name: run.name, keys: want }));
+  if (want.length) { const r = await ask<{ over: string; means: Run["means"] }>("/history-means", { name: run.name, keys: want }); Object.assign(run.means, r.means); run.over = r.over; }
   return keys.map((k) => run.means[k]);
 }
 
