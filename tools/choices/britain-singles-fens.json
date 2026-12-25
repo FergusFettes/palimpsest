@@ -119,6 +119,7 @@
   "held": 2,
   "storms": 1
  },
+ "whole_years": true,
  "inputs": "peat-nation-68f4a91-before/in-sea-open.npz",
  "bare": true,
  "water_steps": 1,
