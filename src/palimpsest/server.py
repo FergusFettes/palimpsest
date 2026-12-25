@@ -129,8 +129,10 @@ class Hub:
             return pack({}, [h.layer(str(q["key"]))]), "bin"
         if path == "/profile":
             from .profiles import profile
+            from .profiles.trees import TREES, tree
 
-            return js(profile(str(q.get("name", "deer")), q.get("settings")))
+            name = str(q.get("name", "deer"))
+            return js((tree if name in TREES else profile)(name, q.get("settings")))
         if path == "/curves":
             from .profiles import _values, world
             from .profiles.curves import curves
