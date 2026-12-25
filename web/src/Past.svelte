@@ -182,7 +182,7 @@
   </div>{/if}
   <div id="pair">
     {#each sides as s, k (k)}
-      {#if got[s.run]}<PastMap {solo} marks={events} reading={!lines} {nums} {ticks} {dock} faults={got[s.run].h.faults} can={(e, n, bp, name) => openBox(s.run, bp, e, n, name)} run={got[s.run]} key={s.key} {list} year={years[i]} {relief} {at} {mark} {pick} hover={(p) => { point = p; if (p) over = k; }} {pinned} pin={(p) => (pinned = p)} {lines} {coast} {rivers} {cut} {cutting} recut={(c) => { cut = c; if (c) cutting = false; }} box={opening ? (e, n, bp) => openBox(s.run, bp, e, n) : null} {pins} first={k && diff ? got[sides[0].run] ?? null : null} change={(r, key) => change(k, r, key)} />{/if}
+      {#if got[s.run]}<PastMap {solo} seek={(bp) => { playing = false; year = bp; }} marks={events} reading={!lines} {nums} {ticks} {dock} faults={got[s.run].h.faults} can={(e, n, bp, name) => openBox(s.run, bp, e, n, name)} run={got[s.run]} key={s.key} {list} year={years[i]} {relief} {at} {mark} {pick} hover={(p) => { point = p; if (p) over = k; }} {pinned} pin={(p) => (pinned = p)} {lines} {coast} {rivers} {cut} {cutting} recut={(c) => { cut = c; if (c) cutting = false; }} box={opening ? (e, n, bp) => openBox(s.run, bp, e, n) : null} {pins} first={k && diff ? got[sides[0].run] ?? null : null} change={(r, key) => change(k, r, key)} />{/if}
     {:else}<p class="p note">{trouble || "Reading the map of Britain…"}</p>{/each}
     {#if trouble && sides.length}<p class="p note">{trouble}</p>{/if}
   </div>

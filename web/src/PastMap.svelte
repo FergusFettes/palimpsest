@@ -2,15 +2,17 @@
   import { untrack, type Snippet } from "svelte";
   import FindPlace, { type Found } from "./FindPlace.svelte";
   import { nav } from "./nav.svelte";
+  import Here from "./Here.svelte";
   import Place from "./Place.svelte";
   import Section from "./Section.svelte";
   import Strip from "./Strip.svelte";
+  import Through from "./Through.svelte";
   import { DIFF, draw, drawLess, floor, layer, less, line as history, means, read, type Entry, type Event, type Run } from "./playback";
   import { RAMPS } from "./ramps";
   import { fmt, sum, toRef, words } from "./util";
 
   type Spot = { e: number; n: number }; type Cut = { a: Spot; b: Spot }; type Lines = { coast: Path2D; rivers: { path: Path2D; wide: number }[] };
-  let { solo = false, marks = false, reading = false, nums = {}, dock, ticks, faults = "", can = null, run: given, key, list, year, relief, at, hover,  mark, pick, change, box: want, first = null, pins = false, lines = null, coast = true, rivers = true, cut = null, cutting = false, recut, pinned = null, pin }: { solo?: boolean /* the only map: it fills the page and the panels lie on it */; marks?: boolean; reading?: boolean; nums?: Record<string, number>; dock?: Snippet; ticks?: Snippet; faults?: string; can?: ((e: number, n: number, bp: number, name: string) => void) | null; pins?: boolean; lines?: Lines | null; coast?: boolean; rivers?: boolean; cut?: Cut | null; cutting?: boolean; recut: (c: Cut | null) => void; pinned?: Spot | null; pin: (p: Spot | null) => void; first?: Run | null; /* take this run's layer of the same name and show how much more it has */ box: ((e: number, n: number, bp: number) => void) | null; run: Run; key: string; list: Entry[]; year: number; relief: boolean; at: { e: number; n: number } | null; hover: (p: { e: number; n: number } | null) => void; mark: Event | null; pick: (e: Event | null) => void; change: (run: string, key?: string) => void } = $props();
+  let { seek, solo = false, marks = false, reading = false, nums = {}, dock, ticks, faults = "", can = null, run: given, key, list, year, relief, at, hover,  mark, pick, change, box: want, first = null, pins = false, lines = null, coast = true, rivers = true, cut = null, cutting = false, recut, pinned = null, pin }: { seek: (bp: number) => void; solo?: boolean /* the only map: it fills the page and the panels lie on it */; marks?: boolean; reading?: boolean; nums?: Record<string, number>; dock?: Snippet; ticks?: Snippet; faults?: string; can?: ((e: number, n: number, bp: number, name: string) => void) | null; pins?: boolean; lines?: Lines | null; coast?: boolean; rivers?: boolean; cut?: Cut | null; cutting?: boolean; recut: (c: Cut | null) => void; pinned?: Spot | null; pin: (p: Spot | null) => void; first?: Run | null; /* take this run's layer of the same name and show how much more it has */ box: ((e: number, n: number, bp: number) => void) | null; run: Run; key: string; list: Entry[]; year: number; relief: boolean; at: { e: number; n: number } | null; hover: (p: { e: number; n: number } | null) => void; mark: Event | null; pick: (e: Event | null) => void; change: (run: string, key?: string) => void } = $props();
 
   const run = $derived(given), view = $derived(nav.view);
   let foot = $state(0), all = $state(false);
@@ -165,21 +167,12 @@
   const swatch = (l: typeof a) => (l.colours ? `linear-gradient(90deg,${(l.colours.length > 9 ? l.colours.slice(1, 7) : l.colours).map((c, i, x) => `${c} ${(100 * i) / x.length}% ${(100 * (i + 1)) / x.length}%`).join(",")})` : `linear-gradient(90deg,${RAMPS[l.ramp]})`);
   const boxes = $derived(nav.spots.filter((q) => q.box && !q.error).map((q) => { const [x0, y0, x1, y1] = q.box!, p = px(x0, y1), z = px(x1, y0); return { ...q, x: p.x, y: p.y, w: z.x - p.x, h: z.y - p.y }; }));
 
-  // the chart under each map
-  const T = $derived(H.years_bp.length), X = (i: number) => (300 * i) / Math.max(1, T - 1);
-  const top = $derived(Math.max(1e-9, ...shown.flat().map((v) => v ?? 0)));
-  const path = $derived(!mix && shown[0] ? shown[0].map((v, i) => (v === null ? "" : `${i && shown[0][i - 1] !== null ? "L" : "M"}${X(i).toFixed(1)} ${(43 - (40 * Math.max(0, v)) / top).toFixed(1)}`)).join("") : "");
-  const bands = $derived.by(() => {
-    if (!mix || !shown.length) return [];
-    const under = Array(T).fill(0), all = Array.from({ length: T }, (_, i) => Math.max(1e-9, sum(shown.map((l) => l[i] ?? 0))));
-    return shown.map((l, k) => {
-      const lo = under.slice();
-      l.forEach((v, i) => (under[i] += (v ?? 0) / all[i]));
-      return { c: colour(shares[k].label), d: "M" + lo.map((v, i) => `${X(i).toFixed(1)} ${(44 * (1 - v)).toFixed(1)}`).join("L") + "L" + under.map((v, i) => `${X(i).toFixed(1)} ${(44 * (1 - v)).toFixed(1)}`).reverse().join("L") + "Z" };
-    });
+  // the chart under each of two maps: every tree's part of the ground
+  const wooded = $derived.by(() => {
+    const T = H.years_bp.length, total = Array.from({ length: T }, (_, i) => sum(shown.map((l) => l[i] ?? 0))), per = sort === "crown_" ? 100 : 1;
+    return shares.map((l, k) => ({ name: l.label, key: l.key, colour: colour(l.label), of: Array.from({ length: T }, (_, i) => (shown[k]?.[i] == null ? null : (shown[k][i]! / per) * Math.min(1, (100 * per) / Math.max(1e-9, total[i])))) }));
   });
   function colour(name: string) { const l = H.layers.find((x) => x.key === "lead"), k = l?.labels?.findIndex((x) => x.toLowerCase() === name.toLowerCase()) ?? -1; return k < 0 ? "#888" : l!.colours![k]; }
-  const near = (v: number) => v.toFixed(a.digits ?? 0);
 </script>
 
 <section class={["half", { solo, cutting: cut }]} aria-label={H.title} style:--foot="{solo && cut ? foot : 0}px">
@@ -255,27 +248,15 @@
     </div>
   {/snippet}
   {#snippet chart()}
-    {#if path || bands.length}
-      <figure>
-        <svg viewBox="0 0 300 46" preserveAspectRatio="none" role="img" aria-label="Mean over {whose} through time">
-          {#each bands as b, k (k)}<path d={b.d} fill={b.c} />{/each}
-          {#if path}<path class="ln" d={path} />{/if}
-          <line x1={X(frame)} x2={X(frame)} y1="0" y2="46" />
-        </svg>
-        <figcaption><small>{bands.length ? `Shares over ${whose}` : `Mean over ${whose}`}</small><small>{path && shown[0][frame] !== null ? `${near(shown[0][frame]!)} ${a.unit}` : ""}</small></figcaption>
-      </figure>
-    {/if}
+    {#if shown.length}<Through years={H.years_bp} {frame} {seek} high={62} kinds={mix ? wooded : []} one={mix ? null : { of: shown[0], label: `${a.label}, ${whose}`, unit: a.unit, digits: a.digits }} />{/if}
   {/snippet}
   {#if solo}
     <div class="p west">
       <FindPlace {found} first={false} />
-      <select aria-label="Run" title="Which run of the country is on show" value={run.name} onchange={(e) => change(e.currentTarget.value)}>{#each list as x (x.name)}<option value={x.name}>{x.title}</option>{/each}</select>
-      <button class="b about" title="Its start, its seed, its settings (i)" onclick={() => nav.about(run.name)}>About this run</button>
+      <div class="which"><select aria-label="Run" title="Which run of the country is on show" value={run.name} onchange={(e) => change(e.currentTarget.value)}>{#each list as x (x.name)}<option value={x.name}>{x.title}</option>{/each}</select><button class="b" title="About this run: its start, its seed, its settings (i)" onclick={() => nav.about(run.name)}>About</button></div>
       <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
       <p class={["faults", { all }]} title={all ? "Click to shorten" : "Click for all of it"} onclick={() => (all = !all)}><b>Known faults.</b> {faults}</p>
-      {#if pinned}<Place {run} cell={spotCell} spot={pinned} {frame} {colour} close={() => pin(null)} within>{#if can && spotCell >= 0 && crowned && !over}<button class="b go" onclick={() => can!(Math.round(pinned!.e - 5), Math.round(pinned!.n - 5), H.years_bp[frame], toRef(Math.floor(pinned!.e / 10), Math.floor(pinned!.n / 10)))}>Open these 10 km as a live world</button>{/if}</Place>
-      {:else}<p class="ask">Click the map for the trees, ground and climate of a place.</p>{/if}
-      <div class="under">{@render chart()}</div>
+      <Here {run} cell={spotCell} spot={pinned} {frame} {over} {key} {colour} {seek} choose={(k) => change(run.name, k)} close={() => pin(null)} open={can && crowned && pinned ? () => can!(Math.round(pinned!.e - 5), Math.round(pinned!.n - 5), H.years_bp[frame], toRef(Math.floor(pinned!.e / 10), Math.floor(pinned!.n / 10))) : null} />
     </div>
     <div class="p legend under">{@render legend()}</div>
     <div class="p east">
