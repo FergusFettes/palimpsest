@@ -19,7 +19,7 @@ class Floor:
     def __init__(self, grid, classes, fields, seed, wet, bramble=False, stands=1):
         """bramble: it grows among them. It is not eaten and takes no light from young trees; its cover alone is told."""
         self.ground, self.seed = BoardGround(grid, classes, fields, stands), seed
-        self.runner = make(recipe.load("forclim-like"), self.ground, seed_rain=0.0, dispersal="two_dt", support_m=max(300.0, 1.5 * grid.cell_m), disturbance="reset", n_bins=10,
+        self.runner = make(recipe.load("forclim-like"), self.ground, seed_rain=0.0, **({"chunk": 1} if self.ground.yearly else {}), dispersal="two_dt", support_m=max(300.0, 1.5 * grid.cell_m), disturbance="reset", n_bins=10,
                            bin_move="mean", wet_rule="limits" if wet else "weald", ground_layer="simple", **({"ground_kinds": "ground5"} if bramble else {}), ground_step="months", ground_fields=("live", "growth", "cover"))
         names = list(self.runner.model.gl_names)
         self.grass, self.heather = ([names.index(k) for k in kinds] for kinds in EATEN)
