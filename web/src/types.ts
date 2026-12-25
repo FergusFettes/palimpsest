@@ -15,6 +15,11 @@ export type Head = {
   stops?: { label: string; colour: string }[]; tools: Tool[]; choices?: { plant?: string[] }; knobs: Knob[]; notes: Note[]; habitats?: Habitat[]; names?: Record<string, string[]>;
   work_max?: number; can_paint?: boolean; can_drift?: boolean; can_light?: boolean; can_blow?: boolean; can_deer?: boolean; gust_years?: Record<string, number> | null; drift?: Drift; usual_drift?: Drift; native?: Record<string, number> | null; painted?: number;
 };
+/** A place a deer thought of: MJ as it expected them, None where the place was dropped. */
+export type Tried = { cell: number; why: string; food: number | null; cold: number | null; walk: number | null; luck: number | null; score: number | null; water: number | null };
+export type Day = { start: number; first: number; second: number; how: string; mother: number; kg: number; fat_share: number; eaten: number; milk: number; upkeep: number; cold: number; walk: number; womb: number; suckling: number; lost: number; body: number; first_choice: Tried[]; second_choice: Tried[] };
+/** One deer's month, or why it cannot be told. */
+export type Told = { none?: string; ended?: { day: number; cause: string }; home?: [number, number]; born?: number; day?: number; days?: (Day | null)[] };
 /** The deer at the end of a packet, and how many each season shows. */
 export type Herd = { all: number; most: number; hinds: number; stags: number; calves: number; births: number; deaths: number; shots: number[][] };
 export type World = Head & { c: number; land: Uint8Array; elev: Uint16Array; rgb: number[][] };

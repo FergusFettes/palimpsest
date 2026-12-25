@@ -41,6 +41,15 @@ def _ends(packet: bytes) -> int:
     return json.loads(head)["times"][-1] // YEAR
 
 
+def _plain(v):
+    """For JSON: numbers short, and None for what is not a number."""
+    if isinstance(v, dict):
+        return {k: _plain(x) for k, x in v.items()}
+    if isinstance(v, list):
+        return [_plain(x) for x in v]
+    return (float(f"{v:.5g}") if v == v else None) if isinstance(v, float) else v
+
+
 def _named(name: str):
     if not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,60}", name):
         raise ValueError("a name is small letters, digits and dashes")
@@ -179,6 +188,11 @@ class Live:
                 self._packet(self._film(), 1000 * (time.perf_counter() - t))
             return self.packets[i]
 
+    def why(self, who: int, month: int) -> dict:
+        """Why a deer went where it did in one month. Without the lock: it reads only what was kept, and a packet may take long."""
+        self.used = time.monotonic()
+        return _plain(self.deer.why(who, month)) if self.deer else {"none": "not kept"}
+
     def act(self, what: str, q: dict) -> dict:
         with self.lock:
             self.used = time.monotonic()
@@ -309,6 +323,9 @@ class Recorded:
         raise ValueError("a recorded run cannot be changed")
 
     save = save_start = act
+
+    def why(self, who, month):
+        return {"none": "recorded"}
 
     def again(self):
         raise ValueError("a recorded run cannot be started again")

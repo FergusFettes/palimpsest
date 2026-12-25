@@ -131,6 +131,11 @@ class Hub:
             from .profiles import profile
 
             return js(profile(str(q.get("name", "deer")), q.get("settings")))
+        if path == "/curves":
+            from .profiles import _values, world
+            from .profiles.curves import curves
+
+            return js(curves(_values(world(q.get("settings"))), q.get("deer") or {}))
         if path == "/find":
             from .models.places import find
 
@@ -172,6 +177,8 @@ class Hub:
         if what == "hurry":
             s.hurry = True  # without the lock, which the packet holds
             return js({"ok": True})
+        if what == "why":
+            return js(s.why(int(q["who"]), int(q["month"])))
         if what == "save":
             return js(s.save(self.root, str(q.get("name", ""))))
         if what == "keep-start":
