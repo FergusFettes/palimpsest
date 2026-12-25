@@ -39,7 +39,7 @@
     <button class="b sm" onclick={() => nav.shut()}>Close <kbd>Esc</kbd></button>
   </header>
   {#if p}
-    <Figure {pic} boxes={p.parts} {go} scale={[`To scale: a hind and a young ${who} on the right`, `Each cell is ${100 / PER} cm`]} label="A whole {who}, from its crown to its roots" />
+    <Figure {pic} boxes={p.parts} {go} scale={[`To scale: a hind and a young ${who} on the right`, `Each cell is ${100 / PER} cm`]} label="A whole {who}, from its crown to its roots" note={`Ours is the ${who} of ${here ? "the world you have open" : "a new world made here"}. The recorded runs of Britain can use other settings.`} />
     <div class="body">
       <nav aria-label="On this page">
         {#each p.parts as s (s.key)}<button aria-current={at === s.key} onclick={() => go(s.key)}>{s.title}</button>{/each}

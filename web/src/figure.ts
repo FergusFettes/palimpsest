@@ -1,6 +1,7 @@
 // Pixel drawings of what the profiles tell of: worked out here, cell by cell, the same every time. PER cells to a metre for trees.
 export const PER = 8;
-export type Picture = { w: number; h: number; px: (string | null)[]; at: Record<string, [number, number]>; ground: number };
+/** part: what each cell belongs to; at: the spots boxes hang on, each on a part. */
+export type Picture = { w: number; h: number; px: (string | null)[]; part: string[]; at: Record<string, [number, number, string]>; ground: number };
 
 /** What tells one kind of tree from another by its shape. Lengths in m. */
 type Tree = {
@@ -20,9 +21,9 @@ export function dice(seed: number) {
 }
 
 export class Sheet {
-  px: (string | null)[]; w: number; h: number;
-  constructor(w: number, h: number) { this.w = w; this.h = h; this.px = new Array(w * h).fill(null); }
-  set(x: number, y: number, c: string) { x = Math.round(x); y = Math.round(y); if (x >= 0 && y >= 0 && x < this.w && y < this.h) this.px[y * this.w + x] = c; }
+  px: (string | null)[]; part: string[]; w: number; h: number; now = "";
+  constructor(w: number, h: number) { this.w = w; this.h = h; this.px = new Array(w * h).fill(null); this.part = new Array(w * h).fill(""); }
+  set(x: number, y: number, c: string) { x = Math.round(x); y = Math.round(y); if (x >= 0 && y >= 0 && x < this.w && y < this.h) { this.px[y * this.w + x] = c; this.part[y * this.w + x] = this.now; } }
   get(x: number, y: number) { return this.px[Math.round(y) * this.w + Math.round(x)] ?? null; }
 }
 
@@ -87,15 +88,19 @@ export function tree(name: string): Picture {
   // ground
   for (let j = g; j < h; j++) for (let i = 0; i < w; i++) {
     const d = (j - g) / PER, wet = d > k.root + 1.2 + 0.06 * Math.sin(i / 9);
+    s.now = wet ? "water" : "ground";
     const c = d < 0.35 ? 0 : d < 1 ? 1 : d < 2 ? 2 : 3;
     s.set(i, j, wet && (i + j) % 2 ? WATER : SOIL[Math.max(0, Math.min(4, c + (roll() < 0.12 ? 1 : 0) - (roll() < 0.08 ? 1 : 0)))]);
   }
+  s.now = "ground";
   for (let i = 0; i < 26; i++) { const a = roll() * w, b = g + (0.7 + roll() * (k.root + 0.6)) * PER; for (const [u, v] of [[0, 0], [1, 0], [2, 0], [0, 1], [1, 1]]) s.set(a + u, b + v, v ? "#8d8372" : "#bfb5a1"); }
   roots(s, x, g, k, roll);
   // far leaves, wood, near leaves
+  s.now = "leaves";
   const spread = (n: number, by: number) => Array.from({ length: n }, () => { const a = roll() * 6.283, r = Math.sqrt(roll()) * by; return [x + Math.cos(a) * r * half, mid + Math.sin(a) * r * up] as [number, number]; });
   const under = (a: number, b: number) => Math.abs(a - x) < half * 0.62 && b > mid + up * 0.28; // where the big limbs show
   for (const [a, b] of spread(230, 0.86)) if (!under(a, b)) tuft(s, a, b, k.clump * PER * 0.75, k.leaf, -1.9, roll);
+  s.now = "wood";
   const tips: [number, number, number][] = [], t = (k.thick / 2) * PER * 1.15;
   for (let y = 0; y < k.bole * PER; y++) {
     const n = t * (1 + 0.9 * Math.exp(-y / 4) + 0.25 * Math.exp((y - k.bole * PER) / 5));
@@ -105,13 +110,15 @@ export function tree(name: string): Picture {
   const near = tips.filter(([, , d]) => d > 1).map(([a, b]) => [a, b] as [number, number]);
   for (let i = 0; i < 40; i++) { const a = -0.42 + (i / 39) * 3.98, r = 0.82 + 0.12 * roll(); near.push([x - Math.cos(a) * half * r, mid - Math.sin(a) * up * r]); }
   near.push(...spread(46, 0.72));
+  s.now = "leaves";
   near.sort((a, b) => a[1] - b[1]);
   for (const [a, b] of near) if (roll() > (under(a, b) ? 0.86 : k.gaps)) tuft(s, a, b, k.clump * PER * (0.5 + 0.35 * roll()), k.leaf, 0.75 * ((mid - b) / up) - 0.1, roll);
   // grass, a young one and what eats it
+  s.now = "ground";
   for (let i = 0; i < w; i++) { s.set(i, g, GRASS[(i * 7) % 3]); if (roll() < 0.5) s.set(i, g - 1, GRASS[i % 2]); }
   const sx = w - 5 * PER;
-  young(s, sx, g - 1, 1.7 * PER, k, roll); hind(s, sx + 6, g - 1);
-  const at: Picture["at"] = { top: [x + half * 0.25, top + 8], leaves: [x - half * 0.72, mid - up * 0.3], seed: [x + half * 0.7, mid + up * 0.05], limb: [x - half * 0.62, mid + up * 0.42], trunk: [x + t * 0.9, g - (k.bole + 0.5) * PER], bark: [x + t * 0.5, g - 2 * PER],
-    young: [sx, g - 1.4 * PER], deer: [sx + 12, g - 7], roots: [x - k.reach * PER * 0.5, g + 7], deep: [x + k.reach * PER * 0.42, g + k.root * PER * 0.75], water: [x - k.reach * PER * 0.95, h - 4], soil: [x + k.reach * PER * 0.95, g + 0.7 * PER] };
-  return { w, h, px: s.px, at, ground: g };
+  s.now = "young"; young(s, sx, g - 1, 1.7 * PER, k, roll); s.now = "deer"; hind(s, sx + 6, g - 1);
+  const at: Picture["at"] = { top: [x + half * 0.1, top + up * 0.22, "leaves"], leaves: [x - half * 0.6, mid - up * 0.05, "leaves"], seed: [x + half * 0.66, mid + up * 0.12, "leaves"], trunk: [x + t * 0.5, g - (k.bole + 0.9) * PER, "wood"], bark: [x, g - 1.3 * PER, "wood"],
+    young: [sx, g - 1.4 * PER, "young"], deer: [sx + 14, g - 7, "deer"], roots: [x + k.reach * PER * 0.42, g + k.root * PER * 0.6, "ground"], water: [x + 6, h - 4, "water"], soil: [x - k.reach * PER * 0.6, g + 1.1 * PER, "ground"] };
+  return { w, h, px: s.px, part: s.part, at, ground: g };
 }

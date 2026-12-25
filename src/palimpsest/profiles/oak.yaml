@@ -37,7 +37,7 @@ parts:
   chart: light
 - key: acorns
   title: Acorns
-  spot: limb
+  spot: seed
   side: left
   real: First at 35 to 40 years in the open. About 13 a m² of wood a year, most of them in a few big years.
   ours: From {first} years in the open, {seed_m2} a m² of crown, every year alike.
@@ -112,7 +112,7 @@ parts:
   chart: death
 - key: drought
   title: Drought
-  spot: deep
+  spot: roots
   side: right
   real: Loses about 40 % of its growth in a hard drought, and drinks again within days of rain.
   ours: Grows less as summers dry. Nothing starts or grows once a quarter of the water it wants is missing.
@@ -134,7 +134,7 @@ parts:
   - {say: "Grows at {wl_tol|%} on ground called fully wet. Which ground is wet is set by its kind."}
   fault: Far too strict on young oaks. In a test 18 of 19 lived through 120 days in 10 cm of water.
   while: wet_days < 60 and wet
-  life: Grown English oaks on the upper Rhine lived through 217 days of flood in one year. The lowest ones stand where water covers the ground about 97 days in an average year (Dister 1983). In a trial 18 of 19 one-year-old English oaks lived through 120 days under 10 cm of water (Frye 1992). Young trees that go wholly under usually die. Sessile oak bears it worse: 9 of 17 lived in the same trial, and foresters keep it to drained ground.
+  life: Grown English oaks on the upper Rhine lived through 217 days of flood in one year. The lowest ones stand where water covers the ground about 97 days in an average year (Dister 1983). In a trial 18 of 19 one-year-old English oaks lived through 120 days under 10 cm of water (Frye 1992). Young trees that go wholly under usually die. Sessile oak bears it worse, as 9 of 17 lived in the same trial, and foresters keep it to drained ground.
   text:
   - {when: wet, say: "Ours counts the summer months with water within 30 cm of the surface, and days of flood. Over {wet_days} days of the first or {flood_lim} of the second, no young oak starts. As the model works by whole months, a single wet month is enough. Past the limit grown trees die too, up to {rates.WET_HAZARD|h} a year when it is far past, a rate counted on alders drowned by beavers."}
   - {say: "In this world each kind of ground has a fixed wetness. On ground called fully wet oak grows at {wl_tol|%}. Floods of {rates.FLOOD_FULL} days a year or more kill {flooded|%} of oaks a year. This is the simpler rule. Real places use one that follows the water month by month."}
@@ -142,7 +142,7 @@ parts:
   numbers: {wl_tol: "how well it stands in water, 0 to 1", flood_lim: "flood it is found under in an average year | days", rates.WET_HAZARD: "deaths when far past the limit | a year"}
 - key: soil
   title: Soil
-  spot: roots
+  spot: soil
   side: left
   real: English oak likes heavy, rich ground, sessile sour and sandy. Both shun thin chalk.
   ours: Any soil will do. Rich, poor, chalk or bog make no difference to it.
