@@ -105,7 +105,7 @@
   "storms": 1
  },
  "inputs": "peat-nation-68f4a91/in-sea-open.npz",
- "run": "bogs-in-parts-68f4a91/sixteenth-warmth.npz",
+ "run": "bogs-in-parts-68f4a91/sixteenth-and-bands-warmth.npz",
  "bare": true,
  "water_steps": 1,
  "every": 4,
