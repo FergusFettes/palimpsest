@@ -144,7 +144,7 @@ def profile(name: str = "deer", settings: dict | None = None) -> dict:
     for p in page["parts"]:
         on = now[p["when"]] if "when" in p else True
         parts.append({"key": p["key"], "title": p["title"], "off": "" if on else p["quiet"], "said": p.get("said", ""), "rules": [rule(x) for x in p["rules"] if "when" not in x or now[x["when"]]]})
-    boxes = [{"key": b["key"], "title": b["title"], "spot": b["spot"], "side": b["side"], "to": b["to"], "real": b["real"], "set": b.get("set", False)} | ({"ours": b["quiet"], "fault": ""} if "when" in b and not now[b["when"]] else {"ours": _fill(b["ours"], values, s), "fault": b.get("fault", "")}) for b in page["boxes"]]
+    boxes = [{"key": b["key"], "title": b["title"], "spot": b["spot"], "side": b["side"], "to": b["to"], "real": b["real"]} | ({"ours": b["quiet"], "fault": ""} if "when" in b and not now[b["when"]] else {"ours": _fill(b["ours"], values, s), "fault": b.get("fault", "")}) for b in page["boxes"]]
     used = {n["name"]: n["kind"] for p in parts if not p["off"] for x in p["rules"] for n in x["numbers"]}
     return {
         "name": page["name"], "latin": page["latin"], "line": page["line"], "switches": page["switches"] if s["body"] == "working" else "", "boxes": boxes, "parts": parts, "never": page["never"], "off": [{"title": k[0].upper() + k[1:], "text": v} for k, v in page["skipped"].items()] + [{"title": x, "text": "Switched off."} for x in page["plain"]], "tests": page["tests"],

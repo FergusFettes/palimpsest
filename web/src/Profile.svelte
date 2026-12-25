@@ -67,7 +67,7 @@
     <label><input type="checkbox" bind:checked={all} /> Show all numbers</label>
     <button class="b sm" onclick={() => nav.shut()}>Close <kbd>Esc</kbd></button>
   </header>
-  {#if p}<Figure {pic} boxes={p.boxes} go={(k) => go(p!.boxes.find((b) => b.key === k)!.to)} scale={["To scale: a stag, a hind and her calf, and a young birch", `Each cell is ${(100 / FINE).toFixed(1)} cm`]} label="A stag, a hind and her calf beside a young birch and a stream" />{/if}
+  {#if p}<Figure {pic} boxes={p.boxes} go={(k) => go(p!.boxes.find((b) => b.key === k)!.to)} scale={["To scale: a stag, a hind and her calf, and a young birch", `Each cell is ${(100 / FINE).toFixed(1)} cm`]} note="Ours was set from many of these facts, so a match proves nothing." label="A stag, a hind and her calf beside a young birch and a stream" />{/if}
   {#if knobs.length}
     <div class="try"><b>Try a deer</b>
       {#each knobs.filter((k) => HELD.includes(k.key)) as k (k.key)}{let v = $derived(deer[k.key] ?? k.value)}

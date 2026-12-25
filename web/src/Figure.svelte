@@ -1,11 +1,11 @@
 <script lang="ts" module>
-  export type Box = { key: string; title: string; spot: string; side: string; real: string; ours: string; fault: string; set?: boolean };
+  export type Box = { key: string; title: string; spot: string; side: string; real: string; ours: string; fault: string };
 </script>
 
 <script lang="ts">
   // One whole animal or tree as a pixel drawing, with a box for each part tied to it by a line.
   import type { Picture } from "./figure";
-  let { pic, boxes, go, scale, label }: { pic: Picture; boxes: Box[]; go: (key: string) => void; scale: [string, string]; label: string } = $props();
+  let { pic, boxes, go, scale, label, note = "" }: { pic: Picture; boxes: Box[]; go: (key: string) => void; scale: [string, string]; label: string; note?: string } = $props();
   let fig: HTMLElement, canvas: HTMLCanvasElement, wide = $state(0), lines = $state<{ key: string; d: string; x: number; y: number }[]>([]), on = $state("");
   const dpr = typeof devicePixelRatio === "number" ? devicePixelRatio : 1;
   const zoom = $derived(Math.max(1, Math.floor((Math.min(wide - (wide > 600 ? 40 : 16), 1460) - (wide > 1000 ? 600 : 0)) / pic.w * dpr)) / dpr), size = $derived(wide && wide <= 600 ? (wide - 16) / pic.w : Math.min(zoom, 3));
@@ -32,13 +32,13 @@
 
 {#snippet box(b: Box)}
   <button class="box" data-box={b.key} onclick={() => go(b.key)} onpointerenter={() => (on = b.key)} onpointerleave={() => (on = "")} onfocus={() => (on = b.key)} onblur={() => (on = "")}>
-    <b>{b.title}</b>{#if b.real}<span><em>Real{b.set ? "*" : ""}</em>{b.real}</span>{/if}<span>{#if b.real}<em>Ours</em>{/if}{b.ours}</span>{#if b.fault}<span class="bad">{b.fault}</span>{/if}
+    <b>{b.title}</b>{#if b.real}<span><em>Real</em>{b.real}</span>{/if}<span>{#if b.real}<em>Ours</em>{/if}{b.ours}</span>{#if b.fault}<span class="bad">{b.fault}</span>{/if}
   </button>
 {/snippet}
 
 <div class="fig" bind:this={fig} bind:clientWidth={wide}>
   <div class="col">{#each order("left") as b (b.key)}{@render box(b)}{/each}</div>
-  <div class="mid" role="img" aria-label={label}><canvas bind:this={canvas} width={pic.w} height={pic.h} style:width="{pic.w * size}px" style:height="{pic.h * size}px"></canvas><div class="scale"><span>{scale[0]}</span><span>{scale[1]}</span></div>{#if boxes.some((b) => b.set)}<p>* Ours was set from some of this, so a match there proves nothing.</p>{/if}</div>
+  <div class="mid" role="img" aria-label={label}><canvas bind:this={canvas} width={pic.w} height={pic.h} style:width="{pic.w * size}px" style:height="{pic.h * size}px"></canvas><div class="scale"><span>{scale[0]}</span><span>{scale[1]}</span></div>{#if note}<p>{note}</p>{/if}</div>
   <div class="col">{#each order("right") as b (b.key)}{@render box(b)}{/each}</div>
   <svg aria-hidden="true">{#each [...lines].sort((a, b) => +(a.key === on) - +(b.key === on)) as l (l.key)}<g class={{ on: l.key === on }}><path d={l.d} /><rect x={l.x - 3.5} y={l.y - 3.5} width="7" height="7" /></g>{/each}</svg>
 </div>
