@@ -46,3 +46,14 @@ def test_only_deer_that_can_be(tmp_path):
         profile("../deer")
     with pytest.raises(ValueError):
         deer_of({"body": "odd"})
+
+
+def test_every_box_of_the_drawing_leads_somewhere():
+    from palimpsest.profiles import profile
+
+    for s in ({}, {"browsing": "scottish"}):
+        p = profile("deer", s)
+        there = {x["key"] for x in p["parts"]} | {r["title"] for x in p["parts"] for r in x["rules"]}
+        for b in p["boxes"]:
+            assert b["to"] in there and b["real"] and b["ours"] and "{" not in b["ours"] + b["fault"], b["key"]
+        assert ("leave trees alone" in next(b["ours"] for b in p["boxes"] if b["key"] == "trees")) == (not s)
