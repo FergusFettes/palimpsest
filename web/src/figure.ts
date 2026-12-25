@@ -14,12 +14,12 @@ const TREES: Record<string, Tree> = {
 };
 const SOIL = ["#4d3a2a", "#6b5139", "#86694a", "#9a7f5e", "#b0977a"], GRASS = ["#5f7d35", "#7c9644", "#476329"], WATER = "#5c8fae";
 
-function dice(seed: number) {
+export function dice(seed: number) {
   let s = seed >>> 0;
   return () => { s = (s + 0x6d2b79f5) >>> 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 }
 
-class Sheet {
+export class Sheet {
   px: (string | null)[]; w: number; h: number;
   constructor(w: number, h: number) { this.w = w; this.h = h; this.px = new Array(w * h).fill(null); }
   set(x: number, y: number, c: string) { x = Math.round(x); y = Math.round(y); if (x >= 0 && y >= 0 && x < this.w && y < this.h) this.px[y * this.w + x] = c; }
