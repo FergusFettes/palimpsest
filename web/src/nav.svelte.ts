@@ -17,6 +17,7 @@ class Nav {
   moving = $state(false);
   who = $state(""); // the animal or tree whose profile lies over all
   run = $state(""); // the run whose page lies over all
+  isle = $state(false); // the island runs lie over all
   said = $state(false); // all that Fergus wrote lies over all
   #inside = false; // it was opened from here, so Back shuts it
   view = $state<View>({ x: 0, y: 0, s: 0 }); // s of 0: fit the country
@@ -96,14 +97,15 @@ class Nav {
   tell(who: string) { this.#inside = true; location.hash = "who=" + who; }
   /** The page of a run. */
   about(run: string) { this.#inside = true; location.hash = "run=" + run; }
+  land() { this.#inside = true; location.hash = "arran"; }
   hear() { this.#inside = true; location.hash = "said"; }
   /** Something lies over the map and the world. */
-  get covered() { return !!this.who || !!this.run || this.said; }
+  get covered() { return !!this.who || !!this.run || this.said || this.isle; }
   shut() {
     if (this.#inside) return history.back();
     history.replaceState(null, "", this.home ? this.address : "#" + app.id);
     this.who = this.run = "";
-    this.said = false;
+    this.said = this.isle = false;
   }
 
   get address() { return localStorage["past"] || "#past="; }
@@ -129,6 +131,7 @@ class Nav {
     this.who = k.startsWith("who=") ? k.slice(4) : "";
     this.run = k.startsWith("run=") ? decodeURIComponent(k.slice(4)) : "";
     this.said = k === "said";
+    this.isle = k === "arran";
     if (this.covered) return;
     this.#inside = false;
     if (k.startsWith("open=")) {
