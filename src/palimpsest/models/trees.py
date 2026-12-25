@@ -30,6 +30,7 @@ NAMES = {"birch": ("Betula pendula and pubescens", "silver downy"), "pine": ("Pi
          "yew": ("Taxus baccata", "english"), "holly": ("Ilex aquifolium", "european"), "rowan": ("Sorbus aucuparia", "mountain ash")}
 HEIGHT = dict(establishment="weald", gdd_scale="forclim", growth_state="height", canopy="weald", light_curve="weald", bin_axis="height", bin_flux="centre")  # weald's rules before 22 December 2026
 MODELS = {"light": dict(n_bins=10, bin_move="mean"), "shared": dict(n_bins=20), "full": dict(n_bins=40), "height": dict(n_bins=20) | HEIGHT}
+CROWNS = {k: dict(crowns=k, leaf_crown=(("hazel", 16.6),)) for k in ("counted", "crowded")}  # weald's counted crowns, hazel's leaf spread over its counted stool crown as weald's hazel bench has it
 PLANTED_PER_HA = 2500.0
 MOST_STEMS_HA = 10_000.0  # young trees have small crowns: without a limit, 80% cover of seedlings is a million stems
 NEEDLES = ("pine", "juniper", "yew")
@@ -43,6 +44,8 @@ STOPS = {"grows": ("Grows here", "#2f7d4f"), "cold": ("Too cold", "#4a7fb5"), "d
          "full": ("Would grow, but trees cover half the cell or more", "#9aa89a"), "seed": ("Would grow, but no seed gets here", "#c9654f"), "room": ("Would grow, and has room and seed", "#cfe0a8")}
 THERE = 0.25  # m² of trunk a hectare from which a species counts as growing in a cell
 GROUND_FIELDS = (*TREE_FIELDS, "gust", "gust_50")
+SHELTER = "bramble_cover"  # by stand, 0 to 1: weald may turn bites away from it
+BY_CELL = ("tas", "pr", "pet")  # by month; every other field with a third axis has the kinds of ground there
 BITES = ("browse_lost", "browsed", "est_scale")  # by species, what browsers take: growth and stems within reach, and the share of seedlings that still come through
 YOUNG = ("young_stems", "young_dbh", "young_height", "recruits")  # by species, and the first three by size: what a browser needs to know of the trees
 
@@ -50,17 +53,24 @@ YOUNG = ("young_stems", "young_dbh", "young_height", "recruits")  # by species, 
 class BoardGround:
     """weald's Ground, fed from the board. The fields hold for every year asked for; a year before the first asks what the last ones were like."""
 
-    def __init__(self, grid, classes, fields):
+    def __init__(self, grid, classes, fields, stands=1):
+        """stands: how many equal ones each kind of ground of a cell is parted into, alike but for chance."""
+        self.stands, self.of = stands, len(classes)
+        classes = tuple(c for c in classes for _ in range(stands))
         self.yearly, self.crowns, self.seed_in = "year_tas" in fields, None, None
         self.grid = WealdGrid(grid.ny, grid.nx, grid.cell_m, land=grid.land, y0=grid.y0, x0=grid.x0, NY=grid.NY, NX=grid.NX)
         self.classes = classes
         self.lay(fields)
 
     def lay(self, fields):
-        self.now = {k: v for k, v in fields.items() if k in GROUND_FIELDS}
+        part = lambda k, v: np.repeat(v, self.stands, 2) if self.stands > 1 and np.ndim(v) > 2 and np.shape(v)[2] == self.of and k not in BY_CELL else v  # noqa: E731
+        self.now = {k: part(k, v) for k, v in fields.items() if k in GROUND_FIELDS}
+        self.now["site_fraction"] = self.now["site_fraction"] / self.stands
+        if SHELTER in fields:
+            self.now[SHELTER] = fields[SHELTER]
         each = (*self.grid.shape, len(self.classes))
         self.now |= {k: np.broadcast_to(fields[k][:, :, None], (*each, fields[k].shape[-1])) for k in BITES if k in fields}
-        self.year, self.usual = ({k[len(head):]: v for k, v in fields.items() if k.startswith(head)} for head in ("year_", "usual_"))
+        self.year, self.usual = ({k[len(head):]: part(k[len(head):], v) for k, v in fields.items() if k.startswith(head)} for head in ("year_", "usual_"))
         if self.usual and not self.usual["moisture"].any():
             self.usual = {}
 
@@ -72,7 +82,12 @@ class BoardGround:
         return {k: np.broadcast_to(v, (len(years), *v.shape)) for k, v in now.items()}
 
     def accept(self, year, fields):
-        self.crowns = fields["crown_cover"]
+        self.crowns = self.whole(fields["crown_cover"])
+
+    def whole(self, x):
+        """The mean of each kind of ground's stands."""
+        x = np.asarray(x)
+        return x if self.stands == 1 else x.reshape(*x.shape[:2], self.of, self.stands, *x.shape[3:]).mean(3)
 
 
 class Trees(Process):
@@ -85,19 +100,21 @@ class Trees(Process):
     drifts = True
     blows = True
 
-    def __init__(self, classes, model="light", exchange_years=5, precision="float64", seed=None, native=None, yearly=(), wet=False, disturbance="reset", storm_adapt=0.0, browsed=False, past=None, lit=False):
+    def __init__(self, classes, model="light", exchange_years=5, precision="float64", seed=None, native=None, yearly=(), wet=False, disturbance="reset", storm_adapt=0.0, browsed=False, past=None, lit=False, stands=1, crowns="", shelter=""):
         """exchange_years: how often others hear of the trees, where every year is alike. Where years differ they hear each year.
         yearly: the fields of each year's own weather and water, if something publishes them.
         native: a function from species names to how native each is in each cell, or None for a world that is nowhere.
         disturbance: "reset" is weald's own stand-in for storms and fire, a stand wiped once in 300 years. Under anything else it is off.
         browsed: something eats the young trees. It is told of them each year, and tells what it took.
         storm_adapt: how far trees are used to the wind of their place, 0 to 1. At 0 a gust fells as many on a hilltop as in a sheltered lowland."""
+        self.stands = stands  # to a kind of ground; crowns, shelter: weald's own words for how wide crowns are and how far bramble turns browsers away, or its defaults
         self.pace = exchange_years * YEAR
         self.exchange = YEAR if yearly or browsed else self.pace
         self.lit = lit  # tells how much light its floor gets, for plants another part grows there
         self.eaten, self.past = browsed, past  # past: years before 1950, for the notes alone
         self.precision = precision
-        self.classes, self.cfg, self.outside = classes, MODELS[model] | {"wet_rule": "limits" if wet else "weald"}, seed or None
+        self.classes, self.kinds, self.outside = tuple(c for c in classes for _ in range(stands)), classes, seed or None
+        self.cfg = MODELS[model] | {"wet_rule": "limits" if wet else "weald"} | (CROWNS[crowns] if crowns else {}) | ({"browse_shelter": shelter} if shelter else {})
         self.native = native
         self.filming, self._film = False, []
         self.disturbance = disturbance
@@ -111,7 +128,7 @@ class Trees(Process):
             self.reads = self.reads | dict.fromkeys(yearly, "last")
             self.writes += ("crown_cover",)
         if browsed:
-            self.reads = self.reads | dict.fromkeys(BITES, "last")
+            self.reads = self.reads | dict.fromkeys((*BITES, *([SHELTER] if shelter else [])), "last")
             self.writes += YOUNG
         if lit:
             self.writes += ("floor_light",)
@@ -121,7 +138,7 @@ class Trees(Process):
         self.recruits = None
         each = (*grid.shape, len(self.species()))
         young = {k: np.zeros(each if k == "recruits" else (*each, self.cfg["n_bins"])) for k in YOUNG} if self.eaten else {}
-        out = young | {k: np.zeros((*grid.shape, len(self.classes)) if k == "crown_cover" else grid.shape) for k in self.writes if k not in YOUNG}
+        out = young | {k: np.zeros((*grid.shape, len(self.kinds)) if k == "crown_cover" else grid.shape) for k in self.writes if k not in YOUNG}
         return out | ({"floor_light": np.ones((*grid.shape, len(self.classes)))} if self.lit else {})  # no tree yet, so all of it
 
     @staticmethod
@@ -129,7 +146,7 @@ class Trees(Process):
         return list(load_taxa(recipe.load("forclim-like").get("taxa", "british15")).names)
 
     def begin(self, fields):
-        self.ground = BoardGround(self.grid, self.classes, fields)
+        self.ground = BoardGround(self.grid, self.kinds, fields, self.stands)
         self.runner = make(recipe.load("forclim-like"), self.ground, dtype=self.precision, observe="stand", seed_rain=0.0, **({"chunk": 1} if self.ground.yearly else {}),
                            dispersal="two_dt", support_m=max(300.0, 1.5 * self.grid.cell_m), disturbance=self.disturbance, **self.wind, **self.cfg)
         self.taxa = list(self.runner.lib.names)
@@ -263,7 +280,7 @@ class Trees(Process):
         with jax.enable_x64(self.precision == "float64"):
             raw, area = self._look(self.trees)
             if self.ground.yearly:
-                self.ground.crowns = np.asarray(self.runner.export(raw, area)["crown_cover"])
+                self.ground.crowns = self.ground.whole(self.runner.export(raw, area)["crown_cover"])
             return self._reduce(raw, area)
 
     def _reduce(self, raw, area):

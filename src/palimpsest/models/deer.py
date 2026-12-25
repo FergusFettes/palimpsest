@@ -105,14 +105,14 @@ class Deer(Process):
     step, exchange = MONTH, YEAR
     reads = {"cover": "last", "tas": "last"}
 
-    def __init__(self, share, wet, base, treeless, recorded=False, browsing="", held=None, twig_mix=0.6, meets=1, body="working", floor="", classes=(), yearly=(), wet_rule=False):
+    def __init__(self, share, wet, base, treeless, recorded=False, browsing="", held=None, twig_mix=0.6, meets=1, body="working", floor="", classes=(), yearly=(), wet_rule=False, stands=1):
         """browsing: which of wights' tables says what they pick among trees, or nothing for deer that leave trees alone. held: the most deer a km2 left each autumn.
         twig_mix: how much better they fare on twigs with grass. meets: years between tellings of what they took, the mean of those years.
         recorded: some part publishes each year's own warmth as `year_tas`. Without it wights deals the warmth of each month."""
         if recorded:
             self.reads = self.reads | {"year_tas": "last"}
         self.floor = None  # weald's ground plants, if they are the grass and heather; else wights' stand-in grows them by crown cover alone
-        self.grows = (classes, wet_rule) if floor else None
+        self.grows = (classes, wet_rule, floor == "bramble", stands) if floor else None
         if floor:
             from .ground import TREE_FIELDS
 
@@ -121,9 +121,9 @@ class Deer(Process):
         self.water = share[..., treeless].sum(-1)
         self.browsing, self.held, self.body = browsing, held, BODIES[body] | {"twig_mix": twig_mix}
         if browsing:
-            from .trees import BITES, YOUNG
+            from .trees import BITES, SHELTER, YOUNG
 
-            self.exchange, self.writes = meets * YEAR, BITES
+            self.exchange, self.writes = meets * YEAR, (*BITES, *([SHELTER] if floor == "bramble" else []))
             self.reads = self.reads | dict.fromkeys(YOUNG, "last")
         self.filming, self._film = False, []
         self.kept, self.ended = {}, {}  # while filmed: by month, what it takes to live it over; by animal, its last day and what it died of
@@ -145,16 +145,19 @@ class Deer(Process):
         self.choice = np.array([table[t] for t in self.eats])
         n = (*grid.shape, len(self.eats))
         self.took = {"browse_lost": np.zeros(n), "browsed": np.zeros(n), "est_scale": np.ones(n)}  # what the trees are told now
+        if self.grows and self.grows[2]:
+            self.thorns = np.zeros((*grid.shape, len(self.grows[0]) * self.grows[3]))  # each stand's bramble cover, the mean of the year's months
         self.under = self.took["est_scale"]  # est_scale over the year before
         self.came, self.let = np.zeros(n), np.zeros(n)  # recruits, and the shares let through, over the years a seedling takes
         self.offer, self.eaten = np.zeros(n), np.zeros(grid.shape)
         self.bitten, self.lived = np.zeros(n), 0  # added up since the trees were last told
         return self.publish()
 
+    thorns = None
     eats = ()  # the trees' species, in their order
 
     def publish(self):
-        return dict(self.took) if self.browsing else {}
+        return (dict(self.took) | ({} if self.thorns is None else {"bramble_cover": self.thorns})) if self.browsing else {}
 
     def _greet(self, fields):
         """The first of January: what young trees there are to eat. Seedlings are not counted by the grower, only those that come through, so their
@@ -179,6 +182,8 @@ class Deer(Process):
         if (t + 1) % self.exchange == 0:
             self.took = browse.effect(self.bitten / self.lived)
             self.bitten, self.lived = np.zeros_like(self.bitten), 0
+            if self.thorns is not None:
+                self.thorns = self.floor.thorns.mean(0)
 
     def begin(self, fields):
         from scipy import ndimage
@@ -195,7 +200,7 @@ class Deer(Process):
         if self.grows:
             from .floor import Floor
 
-            self.floor = self.food.floor = Floor(g, self.grows[0], fields, self.seed, self.grows[1])
+            self.floor = self.food.floor = Floor(g, self.grows[0], fields, self.seed, *self.grows[1:])
             self.floor.settle()
         self._seen(fields)
         self.herd = Herd(self.food.land, self.food.standing(0), self.seed, species=RED_DEER._replace(**self.body))
@@ -346,7 +351,8 @@ class Deer(Process):
         return ({f"herd/{k}": np.array(v) for k, v in herd.items()} | {"crowns": self.crowns, "air": self.air}
                 | ({} if f.age is None else {"age": f.age, "grew": grew, "last": np.array([month, air])})
                 | ({f"floor/{k}": v for k, v in self.floor.keep().items()} if self.floor else {})
-                | ({f"took/{k}": v for k, v in self.took.items()} | {f"loop/{k}": np.array(getattr(self, k)) for k in LOOP} if self.browsing else {}))
+                | ({f"took/{k}": v for k, v in self.took.items()} | {f"loop/{k}": np.array(getattr(self, k)) for k in LOOP} if self.browsing else {})
+                | ({} if self.thorns is None else {"thorns": self.thorns}))
 
     def load(self, state):
         f = self.food
@@ -356,6 +362,7 @@ class Deer(Process):
             for k in LOOP:
                 setattr(self, k, np.array(state[f"loop/{k}"]))
             self.lived = int(self.lived)
+            self.thorns = None if self.thorns is None else np.array(state["thorns"])
             f.browse = self.offer.sum(-1)
         f.lay(self.crowns, self.air)
         self.herd.load({k[5:]: v for k, v in state.items() if k.startswith("herd/")})

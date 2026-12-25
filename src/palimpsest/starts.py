@@ -13,8 +13,10 @@ import numpy as np
 from . import history
 
 FOLDER = "starts"
-FREE = ("disturbance", "storm_adapt")  # of weald's settings, those a world may change after its start: they strike a wood and do not shape its growth
+FREE = ("disturbance", "storm_adapt", "browse_shelter")  # of weald's settings, those a world may change after its start: they strike a wood and do not shape its growth
 SAME = ("world", "square", "box", "size", "model", "precision", "water", "weather", "streams", "ground", "rain", "water_steps", "level_years", "by_square", "past", "climate", "drift")  # settings a world must share with its start
+
+LATER = {"stands": 1, "crowns": ""}  # the same, told only when not the usual, so that older starts still serve
 
 
 def file(name: str):
@@ -28,7 +30,7 @@ def rules(world) -> dict:
     s, trees = world.settings, _part(world, "trees")
     out = {k: s["versions"][k] for k in ("weald", "wold", "ground_store") if k in s["versions"]}
     out |= {f"weald.{f.name}": str(getattr(trees.runner.model.cfg, f.name)) for f in dataclasses.fields(trees.runner.model.cfg) if f.name not in FREE}
-    return json.loads(json.dumps(out | {k: s[k] for k in SAME}))
+    return json.loads(json.dumps(out | {k: s[k] for k in SAME} | {k: s[k] for k, usual in LATER.items() if s[k] != usual}))
 
 
 def _part(world, name):
@@ -61,7 +63,7 @@ def head(name: str) -> dict:
 
 def settings(name: str) -> dict:
     """The settings a world needs to begin from this start; its seed and what strikes it are free."""
-    return {k: v for k, v in head(name)["rules"].items() if k in SAME} | {"grown": name}
+    return {k: v for k, v in head(name)["rules"].items() if k in SAME or k in LATER} | {"grown": name}
 
 
 def begin(world, name: str) -> None:
