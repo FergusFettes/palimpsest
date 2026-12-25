@@ -5,7 +5,7 @@ export type Knob = { part: string; key: string; label: string; min: number; max:
 export type Note = { what: string; status: string; text: string };
 export type Tool = { kind: string; per_ha: number };
 export type Habitat = { name: string; label: string; share: number };
-export type Settings = { opened?: { history?: string; bp?: number }; world: string; name: string; seed: number; precision: string; begins?: number; past?: number | null; versions: Record<string, string> };
+export type Settings = { browsing?: string; opened?: { history?: string; bp?: number }; world: string; name: string; seed: number; precision: string; begins?: number; past?: number | null; versions: Record<string, string> };
 
 /** What a world says about itself when it is opened. */
 export type Head = {

@@ -60,7 +60,7 @@
     catch (e) { trouble = (e as Error).message; }
   }
   async function ground() { today = await nation(); got = Object.fromEntries(Object.entries(got).map(([k, r]) => [k, withToday(r, today!)])); lines = await outlines(); }
-  const put = (to: string) => { if (nav.home) history.replaceState(null, "", to); };
+  const put = (to: string) => { if (nav.home && !nav.who) history.replaceState(null, "", to); };
   async function change(k: number, run: string, key?: string) {
     await need(run);
     const ls = got[run]?.h.layers;
@@ -118,7 +118,7 @@
     ["h c r p e", "Relief, today's coast, rivers, pollen, events"], ["x", "Cross-section: draw a line, or click for 60 km west to east. Its ends can be dragged"], ["v d", "Two maps or one; difference between them"], ["o", "Open a place as a live world"], ["enter", "Go to the place that is ready"], ["f", "Fit the whole map"], ["click", "Keep a place: its trees, ground and climate, with its own history below. Again, or Esc, lets go"], ["?", "This list"]];
   function keys(e: KeyboardEvent) {
     const t = e.target as HTMLInputElement, k = e.key, slide = t.tagName === "INPUT" && t.type === "range";
-    if (t.tagName === "SELECT" || (t.tagName === "INPUT" && !slide && t.type !== "checkbox") || e.metaKey || e.ctrlKey || e.altKey || !years.length || !nav.home || nav.moving || document.querySelector("dialog[open]")) return;
+    if (t.tagName === "SELECT" || (t.tagName === "INPUT" && !slide && t.type !== "checkbox") || e.metaKey || e.ctrlKey || e.altKey || !years.length || !nav.home || nav.moving || nav.who || document.querySelector("dialog[open]")) return;
     const n = +k, act: Record<string, () => void> = {
       ",": () => step(-1), ".": () => step(1), "<": () => step(-10), ">": () => step(10), "-": () => (speed = SPEEDS[Math.max(0, SPEEDS.indexOf(speed) - 1)]), "=": () => (speed = SPEEDS[Math.min(SPEEDS.length - 1, SPEEDS.indexOf(speed) + 1)]),
       j: () => next(1), k: () => next(-1), b: () => { const s = sides[which]; change(which, list[(list.findIndex((x) => x.name === s.run) + 1) % list.length].name, s.key); },
@@ -154,6 +154,7 @@
     <button class="ib" title={sides.length > 1 ? "Back to one map (v)" : "Two maps side by side (v)"} aria-label="Compare" aria-pressed={sides.length > 1} onclick={second}><Icon name="split" /></button>
     <button class="ib" title="Keys (?)" aria-label="Keys" aria-pressed={help} onclick={() => (help = !help)}><Icon name="info" /></button>
     <button class="ib" title="Full screen" aria-label="Full screen" onclick={() => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen())}><Icon name="full" /></button>
+    <button class="ib" title="Red deer: how they work" aria-label="Red deer: how they work" onclick={() => nav.tell("deer")}><Icon name="deer" /></button>
     <button class="ib" title="Worlds and saved runs" aria-label="Worlds and saved runs" onclick={() => (app.worlds = true)}><Icon name="globe" /></button>
   </div>
 {/snippet}
@@ -173,7 +174,7 @@
   </div>
 {/snippet}
 
-<main id="home" class={{ away: !nav.home, moving: nav.moving }} inert={!nav.home || nav.moving}>
+<main id="home" class={{ away: !nav.home, moving: nav.moving }} inert={!nav.home || nav.moving || !!nav.who}>
   {#if !solo}<div id="look">
     {#each views as [name, keys], k (name)}<button class="b sm" aria-pressed={sides.some((s) => keys.includes(s.key))} title={k < 9 ? `Key ${k + 1}` : ""} onclick={() => look(keys)}>{name}</button>{/each}
     <span></span>{@render ticks()}

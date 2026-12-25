@@ -127,6 +127,10 @@ class Hub:
             if path == "/history-means":
                 return js(self.means(q["name"], [str(k) for k in q["keys"]]))
             return pack({}, [h.layer(str(q["key"]))]), "bin"
+        if path == "/profile":
+            from .profiles import profile
+
+            return js(profile(str(q.get("name", "deer")), q.get("settings")))
         if path == "/find":
             from .models.places import find
 

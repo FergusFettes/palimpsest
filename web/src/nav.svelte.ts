@@ -15,6 +15,8 @@ let last = 0;
 class Nav {
   home = $state(true);
   moving = $state(false);
+  who = $state(""); // the animal whose profile lies over all
+  #inside = false; // it was opened from here, so Back shuts it
   view = $state<View>({ x: 0, y: 0, s: 0 }); // s of 0: fit the country
   wish = $state(""); // what the map is asked to show, as its address has it
   spots = $state.raw<Spot[]>([]); // places being opened or open
@@ -89,6 +91,13 @@ class Nav {
     this.moving = false;
   }
 
+  tell(who: string) { this.#inside = true; location.hash = "who=" + who; }
+  shut() {
+    if (this.#inside) return history.back();
+    history.replaceState(null, "", this.home ? this.address : "#" + app.id);
+    this.who = "";
+  }
+
   get address() { return localStorage["past"] || "#past="; }
 
   /** Up again to where the map was left. */
@@ -109,6 +118,9 @@ class Nav {
   /** Follow the address, at first and when the browser's Back or a link changes it. */
   route(first = false) {
     const k = location.hash.slice(1);
+    this.who = k.startsWith("who=") ? k.slice(4) : "";
+    if (this.who) return;
+    this.#inside = false;
     if (k.startsWith("open=")) {
       history.replaceState(null, "", this.address);
       try { this.open(JSON.parse(decodeURIComponent(k.slice(5)))); } catch { app.say("That address could not be read."); }
