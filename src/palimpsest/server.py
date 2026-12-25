@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import json
 import secrets
+import subprocess
+import sys
 import threading
 import traceback
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -21,10 +23,16 @@ MAX_WORLDS = 8
 TYPES = {"bin": "application/octet-stream", "json": "application/json", "html": "text/html; charset=utf-8", "css": "text/css; charset=utf-8", "js": "text/javascript; charset=utf-8", "txt": "text/plain; charset=utf-8"}
 
 
+WIDEST = "landsim-forest"  # the run whose land takes in Ireland, Doggerland and the near continent
+
+
 class Hub:
     def __init__(self, root: Path):
         self.root, self.open, self.lock, self.britain, self.kept = root, {}, threading.Lock(), None, {}
         self.once = threading.Lock()
+        self.gathering = threading.Lock()
+        self.aging = threading.Lock()
+        self.older = None
         root.mkdir(parents=True, exist_ok=True)
         history.ROOT = root
 
@@ -82,6 +90,29 @@ class Hub:
         ok[ok] = land[r[ok], c[ok]] > 12
         return ok if ok.any() else None
 
+    def old_land(self) -> bytes:
+        """What was dry at each date all round Britain, from the one run that covers it, to lay faintly under runs that hold only Britain. A bit a date for each cell."""
+        from .session import pack
+
+        if not any(x["name"] == WIDEST for x in histories(self.root)):
+            return b"null"
+        with self.aging:
+            if self.older is None:
+                h = self.history(WIDEST)["run"]
+                head = {k: v for k, v in h.about().items() if k in ("nx", "ny", "west", "north", "cell_m", "years_bp", "cells")}
+                self.older = pack(head, [h.cell, h.elevation, np.packbits(h.layer("land").T > 0, axis=1)])
+        return self.older
+
+    def said(self, again: bool) -> bytes:
+        """What Fergus wrote to the sessions that build this, kept out of the repository. again: gather it afresh first."""
+        folder = self.root / "said"
+        if again and (folder / "collect.py").exists():
+            with self.gathering:
+                subprocess.run([sys.executable, "-I", str(folder / "collect.py")], check=True, capture_output=True, timeout=120, close_fds=False)  # spawned, not forked: macOS crashes a fork of a process that holds the model
+        if not (folder / "said.json").exists():
+            raise ValueError("nothing is kept here")
+        return (folder / "said.json").read_bytes()
+
     def handle(self, path: str, q: dict) -> tuple[bytes, str]:
         def js(x):
             return json.dumps(x).encode(), "json"
@@ -89,7 +120,9 @@ class Hub:
         if path == "/menu":
             with self.lock:
                 live = [dict(id=k, years=s.world.t // 12, players=len(s.world.accounts), **{a: v for a, v in s.settings.items() if a != "start"}) for k, s in self.open.items() if s.kind == "live"]
-            return js({"worlds": live, "runs": runs(self.root), "starts": starts(self.root), "woods": woods(), "histories": histories(self.root)})
+            return js({"worlds": live, "runs": runs(self.root), "starts": starts(self.root), "woods": woods(), "histories": histories(self.root), "said": (self.root / "said" / "said.json").exists()})
+        if path == "/said":
+            return self.said(bool(q.get("again"))), "json"
         if path == "/britain":
             from .models.ground import overview
             from .session import pack
@@ -103,6 +136,9 @@ class Hub:
             if q.get("name") not in [x["name"] for x in histories(self.root)]:
                 raise ValueError("no such history")
             return js(told(self.history(q["name"])["run"], beside(self.root, q["name"])))
+        if path == "/old-land":
+            land = self.old_land()
+            return land, "json" if land == b"null" else "bin"
         if path in ("/nation", "/nation-layer"):
             from .nation import britain
             from .session import pack
@@ -136,8 +172,11 @@ class Hub:
         if path == "/profile":
             from .profiles import profile
             from .profiles.trees import TREES, tree
+            from .profiles.wolf import wolf
 
             name = str(q.get("name", "deer"))
+            if name == "wolf":
+                return js(wolf())
             return js((tree if name in TREES else profile)(name, q.get("settings")))
         if path == "/curves":
             from .profiles import _values, world

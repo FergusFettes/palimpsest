@@ -207,3 +207,36 @@ def test_pollen_is_served_only_beside_a_run_that_has_it(tmp_path):
     assert json.loads(hub.handle("/history-pollen", {"name": "b"})[0]) is None
     with pytest.raises(ValueError):
         hub.handle("/history-pollen", {"name": "../a"})
+
+
+def test_what_was_said_is_read_from_the_runs_folder_and_gathered_again_when_asked(tmp_path):
+    """Expect a refusal where nothing is kept, the file as it stands, and a new one from collect.py beside it."""
+    from palimpsest.server import Hub
+
+    hub = Hub(tmp_path)
+    assert json.loads(hub.handle("/menu", {})[0])["said"] is False
+    with pytest.raises(ValueError):
+        hub.handle("/said", {})
+    (tmp_path / "said").mkdir()
+    (tmp_path / "said" / "said.json").write_text("[1]")
+    (tmp_path / "said" / "collect.py").write_text("from pathlib import Path\n(Path(__file__).parent / 'said.json').write_text('[1, 2]')\n")
+    assert json.loads(hub.handle("/said", {})[0]) == [1] and json.loads(hub.handle("/menu", {})[0])["said"] is True
+    assert json.loads(hub.handle("/said", {"again": True})[0]) == [1, 2]
+
+
+def test_the_old_land_is_a_bit_for_each_cell_and_date(tmp_path):
+    """Expect null where the widest run is not kept, else its cells, heights and dates of land."""
+    from palimpsest.history import FOLDER, Writer
+    from palimpsest.server import WIDEST, Hub
+
+    assert Hub(tmp_path).handle("/old-land", {}) == (b"null", "json")
+    land = np.array([[[1, 1], [0, 1]], [[1, 0], [0, 1]]], bool)
+    with Writer(tmp_path / FOLDER / f"{WIDEST}.npz", years_bp=[200, 100], land=land, west=0, north=2000, cell_m=1000, title="a", credit="", faults="", elevation=np.array([[5, -3], [0, 9]])) as w:
+        w.layer(np.ones(land.shape, "u1"), key="crown_oak", label="Oak", lo=0, step=1, unit="m2", max=10, ramp="green")
+    body, kind = Hub(tmp_path).handle("/old-land", {})
+    raw = zlib.decompress(body)
+    n = int.from_bytes(raw[:4], "little")
+    assert kind == "bin" and json.loads(raw[4 : 4 + n])["cells"] == 3
+    rest = raw[4 + n :]
+    assert np.frombuffer(rest[:12], "<i4").tolist() == [0, 1, 3] and np.frombuffer(rest[12:18], "<i2").tolist() == [5, -3, 9]
+    assert list(rest[18:]) == [0b11000000, 0b10000000, 0b11000000]

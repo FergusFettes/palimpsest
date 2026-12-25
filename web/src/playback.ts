@@ -52,23 +52,27 @@ export async function heights() {
 
 const ground = () => (relief ??= bin<{ nx: number; ny: number; x0: number; y1: number }>("/britain").then((r) => ({ ...r!.h, z: r!.take16(r!.h.nx * r!.h.ny), land: r!.take(r!.h.nx * r!.h.ny) })));
 
+/** How light each cell is, with the sun in the north-west. */
+function lit(cell: Int32Array, nx: number, z: (x: number, y: number) => number) {
+  return Float32Array.from(cell, (v) => {
+    const x = v % nx, y = (v / nx) | 0, m = z(x, y), or = (k: number) => (Number.isNaN(k) ? m : k), d = or(z(x + 1, y)) - or(z(x - 1, y)) + or(z(x, y + 1)) - or(z(x, y - 1));
+    return 1 - Math.max(-0.16, Math.min(0.26, d / 1100));
+  });
+}
+
 export function open(name: string): Promise<Run> {
   if (!runs.has(name)) runs.set(name, (async () => {
     const [r, g, pollen] = await Promise.all([bin<Head>("/history", { name }), ground(), ask<Pollen | null>("/history-pollen", { name }).catch(() => null)]), h = r!.h, n = h.cells;
     for (const a of h.layers) { a.ramp = LAYERS[a.key] ?? a.ramp; a.colours = a.labels?.map((l, i) => KINDS[l] ?? a.colours![i]); }
     const bytes = r!.take(4 * n), cell = new Int32Array(bytes.slice().buffer), land = r!.take(n * h.years_bp.length), own = h.elevation ? new Int16Array(r!.take16(n).buffer) : null;
-    const at = new Int32Array(h.nx * h.ny).fill(-1), shade = new Float32Array(n);
+    const at = new Int32Array(h.nx * h.ny).fill(-1);
     cell.forEach((v, i) => (at[v] = i));
     const z = (x: number, y: number) => {
       if (own) { const i = x < 0 || y < 0 || x >= h.nx || y >= h.ny ? -1 : at[y * h.nx + x]; return i < 0 ? NaN : own[i]; }
       const c = Math.floor((h.west + (x + 0.5) * h.cell_m - g.x0) / 1000), k = Math.floor((g.y1 - h.north + (y + 0.5) * h.cell_m) / 1000);
       return c < 0 || k < 0 || c >= g.nx || k >= g.ny ? 100 : g.z[k * g.nx + c];
     };
-    cell.forEach((v, i) => {
-      const x = v % h.nx, y = (v / h.nx) | 0, m = z(x, y), or = (k: number) => (Number.isNaN(k) ? m : k), d = or(z(x + 1, y)) - or(z(x - 1, y)) + or(z(x, y + 1)) - or(z(x, y - 1)); // light from the north-west
-      shade[i] = 1 - Math.max(-0.16, Math.min(0.26, d / 1100));
-    });
-    return { name, h, cell, land, at, shade, data: new Map(), means: {}, over: "", pollen };
+    return { name, h, cell, land, at, shade: lit(cell, h.nx, z), data: new Map(), means: {}, over: "", pollen };
   })());
   runs.get(name)!.catch(() => runs.delete(name));
   return runs.get(name)!;
@@ -94,6 +98,42 @@ export function layer(run: Run, a: About): Promise<Raw> {
   got.catch(() => run.data.delete(a.key));
   if (run.data.size > KEPT) run.data.delete(run.data.keys().next().value!);
   return got;
+}
+
+type Old = { h: Pick<Head, "nx" | "ny" | "west" | "north" | "cell_m" | "years_bp" | "cells">; cell: Int32Array; at: Int32Array; shade: Float32Array; bits: Uint8Array; wide: number; canvas: HTMLCanvasElement; drawn: string };
+let old: Promise<Old | null> | null = null;
+/** Land at every date all round Britain, Doggerland and Ireland with it, from the one run that holds it. Null where that run is not kept. */
+export const oldLand = () => (old ??= bin<Old["h"]>("/old-land").then((r) => {
+  if (!r) return null;
+  const { h } = r, n = h.cells, wide = Math.ceil(h.years_bp.length / 8), cell = new Int32Array(r.take(4 * n).slice().buffer), z = new Int16Array(r.take16(n).buffer), bits = r.take(n * wide);
+  const canvas = Object.assign(document.createElement("canvas"), { width: h.nx, height: h.ny }), at = new Int32Array(h.nx * h.ny).fill(-1);
+  cell.forEach((v, i) => (at[v] = i));
+  const shade = lit(cell, h.nx, (x, y) => { const i = x < 0 || y < 0 || x >= h.nx || y >= h.ny ? -1 : at[y * h.nx + x]; return i < 0 ? NaN : z[i]; });
+  return { h, cell, at, shade, bits, wide, canvas, drawn: "" };
+}).catch((e) => { old = null; throw e; }));
+const when = (o: Old, year: number) => { const k = o.h.years_bp.findIndex((y) => y <= year); return k < 0 ? o.h.years_bp.length - 1 : k; };
+const FAINT = [214, 212, 196];
+/** That land as it stood in a year, drawn anew only when the picture changes. */
+export function oldPicture(o: Old, year: number, relief: boolean) {
+  const f = when(o, year), id = f + "/" + relief;
+  if (o.drawn !== id) {
+    const g = o.canvas.getContext("2d")!, img = g.createImageData(o.h.nx, o.h.ny), px = img.data, by = f >> 3, bit = 128 >> (f & 7);
+    for (let i = 0; i < o.h.cells; i++) {
+      if (!(o.bits[i * o.wide + by] & bit)) continue;
+      const p = 4 * o.cell[i], s = relief ? o.shade[i] : 1;
+      px[p] = FAINT[0] * s; px[p + 1] = FAINT[1] * s; px[p + 2] = FAINT[2] * s;
+      const x = o.cell[i] % o.h.nx, y = (o.cell[i] / o.h.nx) | 0;
+      px[p + 3] = 175 * Math.min(1, (1 + Math.min(x, y, o.h.nx - 1 - x, o.h.ny - 1 - y)) / 70); // it thins out where the data stop
+    }
+    g.putImageData(img, 0, 0);
+    o.drawn = id;
+  }
+  return o.canvas;
+}
+/** Whether it was land there in that year. */
+export function oldAt(o: Old, year: number, e: number, n: number) {
+  const x = Math.floor((e * 1000 - o.h.west) / o.h.cell_m), y = Math.floor((o.h.north - n * 1000) / o.h.cell_m), i = x < 0 || y < 0 || x >= o.h.nx || y >= o.h.ny ? -1 : o.at[y * o.h.nx + x], f = when(o, year);
+  return i >= 0 && !!(o.bits[i * o.wide + (f >> 3)] & (128 >> (f & 7)));
 }
 
 /** Some layers through all time at a few cells, given by their place in the run's list: for each key the numbers, frame after frame. */

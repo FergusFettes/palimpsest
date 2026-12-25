@@ -11,7 +11,7 @@
   type Side = { run: string; key: string };
   let events = $state(false); // rings where something first happened
   let list: Entry[] = $state([]), sides: Side[] = $state([]), got: Record<string, Run> = $state.raw({});
-  let year = $state(11700), playing = $state(false), speed = $state(8), trouble = $state(""), relief = $state(true), coast = $state(true), rivers = $state(true);
+  let year = $state(11700), playing = $state(false), speed = $state(8), trouble = $state(""), said = $state(false), relief = $state(true), coast = $state(true), rivers = $state(true);
   let mark: Event | null = $state.raw(null);
   type Spot = { e: number; n: number };
   let point: Spot | null = $state(null), pinned: Spot | null = $state(null), over = $state(0); // under the pointer; clicked and kept; the map the pointer is on
@@ -89,7 +89,7 @@
       if (!stop) requestAnimationFrame(tick);
     };
     requestAnimationFrame(tick);
-    ask<{ histories: Entry[]; worlds: { id: string }[] }>("/menu").then((m) => { nav.known(m.worlds); list = m.histories; if (!list.length) trouble = "No national run is kept here yet."; }).catch((e: Error) => (trouble = e.message));
+    ask<{ histories: Entry[]; worlds: { id: string }[]; said: boolean }>("/menu").then((m) => { said = m.said; nav.known(m.worlds); list = m.histories; if (!list.length) trouble = "No national run is kept here yet."; }).catch((e: Error) => (trouble = e.message));
     return () => (stop = true);
   });
 
@@ -155,7 +155,9 @@
     <button class="ib" title="Keys (?)" aria-label="Keys" aria-pressed={help} onclick={() => (help = !help)}><Icon name="info" /></button>
     <button class="ib" title="Full screen" aria-label="Full screen" onclick={() => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen())}><Icon name="full" /></button>
     <button class="ib" title="Red deer: how they work" aria-label="Red deer: how they work" onclick={() => nav.tell("deer")}><Icon name="deer" /></button>
+    <button class="ib" title="Wolves: how they work so far" aria-label="Wolves: how they work so far" onclick={() => nav.tell("wolf")}><Icon name="wolf" /></button>
     <button class="ib" title="Trees: how they work" aria-label="Trees: how they work" onclick={() => nav.tell("oak")}><Icon name="tree" /></button>
+    {#if said}<button class="ib" title="Everything Fergus said to the swarm" aria-label="Everything Fergus said to the swarm" onclick={() => nav.hear()}><Icon name="said" /></button>{/if}
     <button class="ib" title="Worlds and saved runs" aria-label="Worlds and saved runs" onclick={() => (app.worlds = true)}><Icon name="globe" /></button>
   </div>
 {/snippet}
@@ -182,7 +184,7 @@
   </div>{/if}
   <div id="pair">
     {#each sides as s, k (k)}
-      {#if got[s.run]}<PastMap {solo} marks={events} reading={!lines} {nums} {ticks} {dock} faults={got[s.run].h.faults} can={(e, n, bp, name) => openBox(s.run, bp, e, n, name)} run={got[s.run]} key={s.key} {list} year={years[i]} {relief} {at} {mark} {pick} hover={(p) => { point = p; if (p) over = k; }} {pinned} pin={(p) => (pinned = p)} {lines} {coast} {rivers} {cut} {cutting} recut={(c) => { cut = c; if (c) cutting = false; }} box={opening ? (e, n, bp) => openBox(s.run, bp, e, n) : null} {pins} first={k && diff ? got[sides[0].run] ?? null : null} change={(r, key) => change(k, r, key)} />{/if}
+      {#if got[s.run]}<PastMap {solo} seek={(bp) => { playing = false; year = bp; }} marks={events} reading={!lines} {nums} {ticks} {dock} faults={got[s.run].h.faults} can={(e, n, bp, name) => openBox(s.run, bp, e, n, name)} run={got[s.run]} key={s.key} {list} year={years[i]} {relief} {at} {mark} {pick} hover={(p) => { point = p; if (p) over = k; }} {pinned} pin={(p) => (pinned = p)} {lines} {coast} {rivers} {cut} {cutting} recut={(c) => { cut = c; if (c) cutting = false; }} box={opening ? (e, n, bp) => openBox(s.run, bp, e, n) : null} {pins} first={k && diff ? got[sides[0].run] ?? null : null} change={(r, key) => change(k, r, key)} />{/if}
     {:else}<p class="p note">{trouble || "Reading the map of Britain…"}</p>{/each}
     {#if trouble && sides.length}<p class="p note">{trouble}</p>{/if}
   </div>
