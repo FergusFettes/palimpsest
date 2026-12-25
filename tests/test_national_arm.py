@@ -82,3 +82,12 @@ def test_the_drought_end_goes_beside_a_change_of_the_model_not_in_its_place(tmp_
     m = json.loads(out.stdout)
     assert m["model"]["drought_end"] == "hard" and m["model"]["k"] == 1 and m["run"] == BOGS["usual"]
     assert say("--drought=", "--bogs=usual").returncode and say("--drought=hard", "--bogs=").returncode
+
+
+def test_the_bogs_follow_the_ground_the_inputs_lie_on():
+    from national_arm import with_bogs
+
+    assert with_bogs({"inputs": "peat-nation-68f4a91/in-sea-open.npz"}, {}, "working")["run"] == "bogs-in-parts-68f4a91/sixteenth-warmth.npz"
+    assert with_bogs({"inputs": "peat-nation-68f4a91-before/in-sea-open.npz"}, {}, "usual")["run"] == "peat-nation-68f4a91-before/nation-washes-3.0-lakes.npz"
+    with pytest.raises(SystemExit):
+        with_bogs({"inputs": "peat-nation-68f4a91-before/in-sea-open.npz", "run": "bogs-in-parts-68f4a91/sixteenth-warmth.npz"}, {}, "working")

@@ -31,14 +31,22 @@ def one_year_deaths(arm: dict) -> bool:
 BOGS = {"usual": "peat-nation-68f4a91/nation-washes-3.0-lakes.npz", "working": "bogs-in-parts-68f4a91/sixteenth-warmth.npz"}  # the two bounds of peat in wet ground: usual the wet one, working the dry
 
 
+def bog_file(choices: dict, change: dict, word: str) -> str:
+    """The set grown on the same ground as the inputs: peat-nation-68f4a91-before is the ground before peat and silt (wold 706a457 or later), and wold refuses a mixed pair."""
+    folder, name = BOGS[word].split("/")
+    before = str((choices | change).get("inputs", "")).split("/")[0].endswith("-before")
+    return f"{folder}{'-before' if before else ''}/{name}"
+
+
 def with_bogs(choices: dict, change: dict, word: str) -> dict:
     """The change with the bog file the word names. Refused: a choices file or a change that names another, and none named at all."""
     if word not in BOGS:
         raise SystemExit("name the bogs: BOGS=usual (the wet bound) or BOGS=working (the dry bound); show both")
+    file = bog_file(choices, change, word)
     for where, d in (("the choices file", choices), ("EXTRA", change)):
-        if d.get("run", BOGS[word]) != BOGS[word]:
-            raise SystemExit(f"BOGS={word} is {BOGS[word]}, but {where} names {d['run']}")
-    return change | {"run": BOGS[word]}
+        if d.get("run", file) != file:
+            raise SystemExit(f"BOGS={word} is {file}, but {where} names {d['run']}")
+    return change | {"run": file}
 
 
 def named_end(new: dict) -> None:
