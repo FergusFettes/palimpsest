@@ -19,6 +19,8 @@ def arm(driver: str, choices: dict, own: dict, change: dict | None = None) -> di
         raise SystemExit(f"{odd} are choices, not this run's own: put them in the choices file or in the change")
     if odd := sorted(set(choices) & OWN):
         raise SystemExit(f"the choices file sets {odd}, which each run says for itself")
+    if isinstance(change.get("model"), dict):  # the model block is changed key by key, not thrown away
+        change = change | {"model": choices.get("model", {}) | change["model"]}
     out = choices | change | own
     if odd := sorted(set(out) - keys_read(driver)):
         raise SystemExit(f"the driver does not read {odd}")
