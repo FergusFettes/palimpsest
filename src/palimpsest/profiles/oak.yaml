@@ -32,7 +32,7 @@ parts:
     light at a height = exp(−0.25 × leaf above it ÷ ground)
     leaf of a tree (both sides) = fol_c2 × fol94_a1 × trunk^fol94_a2
     young ones start where light on the ground ≥ 0.1 × kly94 − 0.4
-  faults: The bar puts oak with pine and birch, the sun trees. Counts and other scales both put it well below them. A saplings' slope would fit better than a bar.
+  faults: The bar puts oak with pine and birch, the sun trees. Counts and other scales both put it well below them. A gentle rise with light would fit saplings better than a bar.
   numbers: {kly94: "young ones' need for light, 1 to 9", kla94: "grown trees' need for light, 1 to 9", shade_tol: "how much shade it bears, 0 to 1; shapes how tall it grows for its trunk", fol94_a1: "leaf on a trunk of 1 cm | kg", fol94_a2: "how leaf rises with the trunk", fol_c2: "leaf surface in a kg | m²"}
   chart: light
 - key: acorns

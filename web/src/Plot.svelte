@@ -24,7 +24,7 @@
   <svg viewBox="0 0 {W} {H}" role="img" aria-label={c.title} onpointermove={over} onpointerleave={() => (at = null)}>
     {#each ups as v (v)}<line x1={L} x2={W - R} y1={py(v)} y2={py(v)} stroke="var(--rule)" /><text x={L - 5} y={py(v) + 4} text-anchor="end">{+v.toPrecision(3)}</text>{/each}
     {#each along as v (v)}<text x={px(v)} y={H - B + 14} text-anchor="middle">{fmt(v)}</text>{/each}<text x={W - R} y={H - 3} text-anchor="end">{c.xs}</text><text x={L} y={H - 3}>{c.ys} up</text>
-    {#each c.lines as l, i (l.name)}<polyline points={c.x.map((v, j) => `${px(v).toFixed(1)},${py(l.y[j]).toFixed(1)}`).join(" ")} fill="none" stroke={LINES[i]} stroke-width={i ? 1.6 : 2.6} stroke-linejoin="round" />{/each}
+    {#each c.lines as l, i (l.name)}<polyline points={c.x.map((v, j) => `${px(v).toFixed(1)},${py(l.y[j]).toFixed(1)}`).join(" ")} fill="none" stroke={LINES[i]} stroke-width={i ? 1.6 : 3} stroke-dasharray={i ? "5 4" : null} stroke-linejoin="round" />{/each}
     {#each c.points as p, i (p.name)}{#each p.at as [x, y], j (j)}<circle cx={px(x)} cy={py(y)} r="4.5" fill={DOTS[i]} stroke="var(--sheet)" stroke-width="2"><title>{p.name}: {x} {c.xs}, {y} {c.ys}</title></circle>{/each}{/each}
     {#if at !== null}<line x1={px(c.x[at])} x2={px(c.x[at])} y1={T} y2={H - B} stroke="var(--ink)" />{/if}
   </svg>
