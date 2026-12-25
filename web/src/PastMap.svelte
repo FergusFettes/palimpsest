@@ -4,6 +4,7 @@
   import { nav } from "./nav.svelte";
   import Place from "./Place.svelte";
   import Section from "./Section.svelte";
+  import Strip from "./Strip.svelte";
   import { DIFF, draw, drawLess, floor, layer, less, line as history, means, read, type Entry, type Event, type Run } from "./playback";
   import { RAMPS } from "./ramps";
   import { fmt, sum, toRef, words } from "./util";
@@ -20,6 +21,7 @@
   const now = $derived(over ? [] : H.events.filter((e) => e.bp >= H.years_bp[frame] && (frame === 0 || e.bp < H.years_bp[frame - 1])));
   const before = $derived(H.events.findLast((e) => e.bp >= (H.years_bp[frame - 1] ?? Infinity))), after = $derived(H.events.find((e) => e.bp < H.years_bp[frame]));
   const px = (e: number, n: number) => ({ x: w / 2 + (e / 1000 - view.x) * view.s, y: h / 2 + (view.y - n / 1000) * view.s });
+  const thin = $derived(H.ny > 8 * H.nx && H.nx * km <= 60); // a strip, too narrow to read on the map
   const ready = $derived(data && of === run.name + "/" + key);
   const groups = $derived([...new Set(H.layers.map((l) => l.group ?? ""))]);
   const sort = $derived(H.layers.some((l) => l.key.startsWith("share_")) ? "share_" : "crown_"), shares = $derived(H.layers.filter((l) => l.key.startsWith(sort)));
@@ -84,12 +86,12 @@
       if (id === `${run.name}/${key}/${spotCell}`) own = use.map((l) => Array.from(r.got[l.key], (v, i) => (!r.land[i] || v === l.none ? null : l.lo + l.step * v)));
     }).catch((e: Error) => (failed = e.message));
   });
-  const shown = $derived(own ?? line), whose = $derived(own ? "this place" : run.over);
+  const shown = $derived(own ?? line), whose = $derived(own ? "this place" : !line.length ? "" : thin ? "the strip" : run.over); // run.over comes with the line
 
   let pic: HTMLCanvasElement | null = null, img: ImageData | null = null;
   $effect(() => {
     if (!w || !h) return;
-    const low = solo ? 100 : 0, z = Math.min(w / 640, (h - low) / 1240) * 0.97, whole = { x: 368, y: 612 - low / 2 / z, s: z }; // Great Britain, clear of the panel below
+    const low = solo ? 100 : 0, z = Math.min(w / 640, (h - low) / 1240) * 0.97, aside = thin ? (solo ? 118 : 162) : 0, whole = { x: 368 + aside / z, y: 612 - low / 2 / z, s: z }; // Great Britain, clear of the panels
     nav.whole = whole;
     if (!view.s) nav.view = whole;
     if (!pic || pic.width !== H.nx || pic.height !== H.ny) { pic = document.createElement("canvas"); pic.width = H.nx; pic.height = H.ny; img = new ImageData(H.nx, H.ny); }
@@ -236,6 +238,7 @@
     {/each}
     {#if corner}{const q = $derived(px(corner.e * 1000, (corner.n + 10) * 1000))}<i class="box" style:left="{q.x}px" style:top="{q.y}px" style:width="{10 * view.s}px" style:height="{10 * view.s}px"></i>{/if}
     {#if at}<i class={["cross", { on: pinned }]} style:left="{w / 2 + (at.e - view.x) * view.s}px" style:top="{h / 2 + (view.y - at.n) * view.s}px"></i>{/if}
+    {#if thin && ready && !over}<Strip {run} {a} data={data!} {frame} {relief} {at} {hover} {pin} {colour} {solo} {more} {most} />{/if}
     {#if pinned && !solo}<Place {run} cell={spotCell} spot={pinned} {frame} {colour} close={() => pin(null)} />{/if}
     {#if failed}<p class="p note">{failed}</p>{:else if !ready}<p class="p note">Reading {a.label.toLowerCase()}</p>{:else if first && !same}<p class="p note">{first.h.title} has no such layer to take away</p>{:else if over}<p class="p note ended">{over}{words(over.includes("ends") ? H.years_bp.at(-1)! : H.years_bp[0])}</p>{/if}
   </div>

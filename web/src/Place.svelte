@@ -61,7 +61,8 @@
     {#if trees}
       <h4>Trees{trees.cover !== null ? `, ${fmt(trees.cover)}% cover` : ""}</h4>
       {#each trees.mix as t (t.n)}<div class="mix"><span>{t.n}</span><i><u style:width="{100 * t.v}%" style:background={colour(t.n)}></u></i><span>{fmt(100 * t.v)}%</span></div>{:else}<p>No trees.</p>{/each}
-      {#if trees.bad}<p class="bad">Do not trust these trees: this was bog, where the run wrongly grows almost only alder.</p>{/if}
+      {#if trees.bad && now?.water && now.water.v >= 50}<p class="bad">Do not trust these trees: this is a lake, and the run's older map had land here.</p>
+      {:else if trees.bad}<p class="bad">Do not trust these trees: this was bog, where the run wrongly grows almost only alder.</p>{/if}
     {/if}
     {#if rest.length}<dl>{#each rest as l (l.key)}<dt>{l.label}</dt><dd>{tell(l)}</dd>{/each}</dl>{/if}
   {/if}
