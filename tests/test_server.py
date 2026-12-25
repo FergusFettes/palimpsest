@@ -207,3 +207,18 @@ def test_pollen_is_served_only_beside_a_run_that_has_it(tmp_path):
     assert json.loads(hub.handle("/history-pollen", {"name": "b"})[0]) is None
     with pytest.raises(ValueError):
         hub.handle("/history-pollen", {"name": "../a"})
+
+
+def test_what_was_said_is_read_from_the_runs_folder_and_gathered_again_when_asked(tmp_path):
+    """Expect a refusal where nothing is kept, the file as it stands, and a new one from collect.py beside it."""
+    from palimpsest.server import Hub
+
+    hub = Hub(tmp_path)
+    assert json.loads(hub.handle("/menu", {})[0])["said"] is False
+    with pytest.raises(ValueError):
+        hub.handle("/said", {})
+    (tmp_path / "said").mkdir()
+    (tmp_path / "said" / "said.json").write_text("[1]")
+    (tmp_path / "said" / "collect.py").write_text("from pathlib import Path\n(Path(__file__).parent / 'said.json').write_text('[1, 2]')\n")
+    assert json.loads(hub.handle("/said", {})[0]) == [1] and json.loads(hub.handle("/menu", {})[0])["said"] is True
+    assert json.loads(hub.handle("/said", {"again": True})[0]) == [1, 2]
