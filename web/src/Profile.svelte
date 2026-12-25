@@ -11,8 +11,8 @@
   type Num = From & { value: Value; what: string; unit: string; rows: string[] | null; range: string };
   type Rule = { title: string; text: string; math: string; note: string; fault: string; numbers: Num[]; inner: { value: number; what: string }[]; from: From[] };
   type Told = {
-    name: string; latin: string; line: string; parts: { key: string; title: string; off: string; rules: Rule[] }[]; never: string[]; off: { title: string; text: string }[];
-    tests: { when: string; text: string; rows: [string, string, string][] }; kinds: Record<string, number>; settings: { body: string; browsing: string; held: number | null; floor: string };
+    name: string; latin: string; line: string; switches: string; parts: { key: string; title: string; off: string; said: string; rules: Rule[] }[]; never: string[]; off: { title: string; text: string }[];
+    tests: { when: string; text: string; rows: [string, string, string][]; after: string }; kinds: Record<string, number>; settings: { body: string; browsing: string; held: number | null; floor: string };
     sources: Record<string, { authors: string; year: string; title: string; link: string }>;
   };
   let { who }: { who: string } = $props();
@@ -57,7 +57,7 @@
         <button aria-current={at === "tests"} onclick={() => go("tests")}>Against real deer</button>
       </nav>
       <div class="told">
-        <p class="lead">{p.line}</p>
+        <p class="lead">{p.line}</p>{#if p.switches}<p class="sub">{p.switches}</p>{/if}
         <figure>
           <div class="mix">{#each Object.entries(p.kinds) as [k, n] (k)}{#if n}<i style:flex={n} style:background={KINDS[k][0]} title="{n} {k}"></i>{/if}{/each}</div>
           <figcaption><b>{count} numbers.</b>{#each Object.entries(p.kinds) as [k, n] (k)}{#if n}<span title={cap(KINDS[k][1])}><i style:background={KINDS[k][0]}></i>{n} {k}</span>{/if}{/each}</figcaption>
@@ -65,7 +65,7 @@
         {#each p.parts as s (s.key)}
           <section id="p-{s.key}" class={{ quiet: s.off }}>
             <h2>{s.title}</h2>
-            {#if s.off}<p class="flag">{s.off}</p>{/if}
+            {#if s.off}<p class="flag">{s.off}</p>{/if}{#if s.said}<p class="sub">{s.said}</p>{/if}
             {#each s.rules as r (r.title)}
               <article>
                 <div class="say"><h3>{r.title}</h3><p>{r.text}</p>{#if r.note}<p>{r.note}</p>{/if}{#if r.fault}<p class="flag"><b>Known fault.</b> {r.fault}</p>{/if}</div>
@@ -108,6 +108,7 @@
           <h2>Against real deer</h2>
           <p>{p.tests.text} As of {p.tests.when}.</p>
           <table class="tests"><tbody>{#each p.tests.rows as [what, came, mark] (what)}<tr><td><b>{what}</b></td><td>{came}</td><td class={mark}>{MARK[mark]}</td></tr>{/each}</tbody></table>
+          <p>{p.tests.after}</p>
         </section>
       </div>
     </div>

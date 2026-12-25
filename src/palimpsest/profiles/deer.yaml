@@ -3,12 +3,13 @@
 name: Red deer
 latin: Cervus elaphus
 line: Every deer here is one animal, followed a day at a time from birth to death. Nothing steers the herd as a whole; what you see on the map is what these rules add up to.
+switches: These deer have three of wights' switches on. A hind conceives by her weight and how crowded it is, each deer has its own size for life, and a larger hind pays more to carry a calf. wights' plain deer have them off.
 parts:
 - key: itself
   title: What it is
   rules:
   - title: One animal, for life
-    text: Each deer has its own sex, age, mother, muscle, fat, home and, for a hind, calf and pregnancy. Never short of food, a hind would carry {adult_lean_f} kg without her fat and a stag {adult_lean_m}. Some are born to grow larger or to burn more than others. That is drawn once, for life, and not inherited.
+    text: Each deer has its own sex, age, mother, muscle, fat, home and, for a hind, calf and pregnancy. Never short of food, a hind is taken to carry {adult_lean_f} kg without her fat and a stag {adult_lean_m}. Some are born to grow larger or to burn more than others. That is drawn once, for life, and not inherited.
     math: |
       full lean weight = that of its sex × exp(build × z₁)
       upkeep = usual upkeep × exp(vary × z₂)
@@ -69,7 +70,7 @@ parts:
       home += drift × (today's place − home)
     numbers: {drift: "share of the way home moves each day"}
   - title: Trips
-    text: Now and then a deer goes off somewhere for a few days, whatever the food, {trips_f} times a year for hinds and {trips_m} for stags. Half the trips go less than about {trip_m|middle} km, a few very far, none past {trip_most|km} km. The numbers come from collared deer in Norway.
+    text: Now and then a deer goes off somewhere for a few days. In the model it does so whatever the food, {trips_f} times a year for hinds and {trips_m} for stags. Half the trips go less than about {trip_m|middle} km, a few very far, none past {trip_most|km} km. The numbers come from collared deer in Norway.
     math: |
       a trip starts each day with chance trips / 365, in any direction
       distance = min(trip_m × u^(−1 / trip_fall), trip_most)
@@ -89,7 +90,7 @@ parts:
   rules:
   - title: What grows, stood in for
     when: stand-in
-    text: The deer eat a simple stand-in for the ground plants. Open grassland grows {supply.grassland} kg a hectare in a year, heath {supply.heath[0]} of grass and {supply.heath[1]} of heather, wet ground {supply.wet[0]} and {supply.wet[1]}. Under trees it is {supply.wood[0]} of grass, so more crowns mean less food. Grass grazed short catches less light and grows less, but stays young and digests better. Good and bad years differ by about {supply.vary_growth|%}.
+    text: The deer eat a simple stand-in for the ground plants. Open grassland grows {supply.grassland} kg a hectare in a year, heath {supply.heath[0]} of grass and {supply.heath[1]} of heather, wet ground {supply.wet[0]} and {supply.wet[1]}. Under trees it is {supply.wood[0]} of grass, so more crowns mean less food. Grass grazed short catches less light and grows less, but stays young and digests better. In two years of three, growth lies within about {supply.vary_growth|%} of the usual.
     math: |
       growth = year's growth × month's share × this year's luck × light caught / light caught by ungrazed grass
       light caught = 1 − exp(−0.6 × layers of leaf)
@@ -207,15 +208,15 @@ parts:
     rules: [leaving home]
     numbers: {leave_day: "age at leaving, and up to 60 more | days", leave_m: "mean distance | m"}
   - title: Hunger
-    text: This is what kills most deer in a full herd. Each day a deer's condition is its fat, less a penalty if it has burned muscle past {spare_lean|%} of its best. With fat left the risk is almost nothing. Below zero it is {hunger|%} a day. A deer down to {least_lean|%} of its best muscle dies at once.
+    text: This is what kills most deer in a full herd. How strongly it does was set from the deer of Rum. Each day a deer's condition is its fat, less a penalty if it has burned muscle past {spare_lean|%} of its best. With fat left the risk is almost nothing. Below zero it is {hunger|%} a day. A deer down to {least_lean|%} of its best muscle dies at once.
     math: |
       condition = fat share − lost_lean × max(0, spare_lean − muscle / best ever muscle)
       chance a day = hunger / (1 + exp((condition − hunger_at) / hunger_w))
     rules: [death]
-    fault: Herds hold too well as they fill up and then crash. One bad year can take nine in ten, which no real herd we know of does.
+    fault: Herds hold too well as they fill up, and then crash. In one trial a bad grass year took two thirds of the herd, and in some of our worlds nearly all of it. Rum's herd, up to 1985, never crashed.
     numbers: {hunger: "highest chance of death | a day", hunger_at: "condition at half that", hunger_w: "how sharp the edge is", spare_lean: "muscle it can fall to unharmed", lost_lean: "weight of lost muscle against fat", least_lean: "muscle under which none lives"}
   - title: Other deaths
-    text: Newborn calves die at {newborn|%} a day for their first 30 days, about {newborn|month} in all, whatever their state. Calves in their first winter lose {frail|%} a day from December to April, about {frail|winter} in all. Accidents take about {accident_f|year} of hinds and {accident_m|year} of stags a year. There are no wolves, no disease and no parasites.
+    text: Newborn calves die at {newborn|%} a day for their first 30 days, about {newborn|month} in all, whatever their state. Calves in their first winter lose {frail|%} a day from December to April, about {frail|winter} in all. Both are set from Rum's calves of 1971 to 1976. Accidents take about {accident_f|year} of hinds and {accident_m|year} of stags a year. There are no wolves, no disease and no parasites.
     math: |
       chance a day = hunger + accident + newborn or first winter
     numbers: {newborn: "newborn calves, for 30 days | a day", frail: "calves, December to April | a day", accident_f: "hinds | a day", accident_m: "stags | a day"}
@@ -227,6 +228,7 @@ parts:
   title: What it does to trees
   when: browsing
   quiet: The deer in this world leave young trees alone. These rules only run in a world started with browsing on.
+  said: How these bites and the wood after them compare with real woods has not been tested yet.
   rules:
   - title: What is in reach
     text: A deer bites up to {browse.REACH} m. In January the leaves and new twigs under that height are added up, tree by tree and size by size, with the seedlings. A mouth can get at {browse.BITE|%} of it. That is the year's browse on offer.
@@ -236,13 +238,13 @@ parts:
     rules: [food on small trees]
     numbers: {browse.REACH: "how high it bites | m", browse.CROWN: "share of a small tree's height with leaves", browse.DRY: "dry share of a leaf", browse.LEAF: "leaf on a 1 cm stem, fresh | kg", browse.LEAF_SIZE: "power of the diameter", browse.TWIG: "new wood for each kg of leaf | kg", browse.BITE: "share a mouth can get at", browse.SEEDLING_LEAF: "on a seedling, dry | kg"}
   - title: Which trees are bitten
-    text: How much browse is eaten comes from the herd, day by day. In December it is shared out among the trees by what stood there and by taste. There are two tables of taste, from two studies that disagree. One is from Scottish birchwoods, one from a German beech wood.
+    text: How much browse is eaten comes from the herd, day by day. In December it is shared out among the trees by what stood there and by taste. There are two tables of taste, from two studies that disagree. One is from Scottish birchwoods, one from a German beech wood where most of the deer are roe. In the Scottish one only birch, rowan, aspen, willow and oak were counted; the rest are guesses.
     math: |
       share bitten of a tree = 1 − exp(−taste × pressure), pressure set so that it adds up to what was eaten
     rules: [who is bitten]
     numbers: {browse.SCOTTISH: "taste, birch 1: Scottish birchwoods", browse.HAINICH: "taste, birch 1: Hainich, Germany"}
   - title: What a bite does
-    text: Bitten trees lose that share of the year's growth, and {browse.KILL|%} of those bitten bare die. A bitten seedling takes longer to grow out of reach, and every extra year is another year it may die. That is what stops a wood growing back.
+    text: Bitten trees lose that share of the year's growth, and {browse.KILL|%} of those bitten bare die. A bitten seedling takes longer to grow out of reach, and every extra year is another year it may die. In the model, that is what can stop a wood growing back.
     math: |
       growth lost = share bitten;  killed = KILL × share bitten
       years to 1.3 m = SEEDLING_YEARS / (1 − share)
@@ -286,14 +288,16 @@ elsewhere: ["what pulls homes, 1 km", "crowding and wear, 1 km", "water on the w
 unused: {breed: which of the two ways of conceiving holds, keep_least: a floor under upkeep, gut_size: gut by another power of weight, sward: live and dead grass in one mouthful, sward_june: the same in June, heath_days: winter days on heath, heath_mix: heather mixed into every day, early: heather before grass runs short, open: deer may leave the map, leave_fat: how thin a deer must be to do so, frail_at: calves' winter deaths by crowding, party: young crossing water only with their mother, snow_slow: snow, snow_dig: snow, snow_soft: snow, shrub_tall: snow, far: leaving for good, far_f: leaving for good, far_m: leaving for good, far_fall: leaving for good, far_full: leaving for good, far_near: leaving for good, far_empty: leaving for good, far_crowded: leaving for good, far_hinds: leaving for good, far_dies: leaving for good}
 tests:
   when: 24 December 2026
-  text: How herds on wights' own test ground did against real ones. None of these ran on your map.
+  text: All these herds lived on wights' own made-up test ground, none on your map. wights keeps 16 checks; 7 pass and 9 fail. Some of the real numbers also helped to set the model, and those rows say so.
   rows:
-  - [Weight by season, "Hinds and calves within about 10 %, stags 26 % too heavy", miss]
-  - [How fast a small herd grows, "18 % a year; seven real herds grew 19 to 38 %", near]
-  - [Grown hinds alive after the worst winter, "80 %; Rum's worst was 92 %", miss]
-  - [Calves that live a year, "67 %; Rum had 62 %. Right on average, blind to bad years", hit]
-  - [Hinds with a calf breed less as numbers grow, "Too weakly, about two thirds of Rum's", miss]
-  - [Swims over water 200 m wide, "93 % of what tracked Norwegian deer did", hit]
-  - [Swims over 500 m and more, "1.7 to 1.8 times too many", miss]
-  - [Twigs in the diet, "Autumn 33 % for 69 % measured in Białowieża, winter 54 % for 69 %", miss]
-  - [Every joule and milligram accounted for, "None missing", hit]
+  - [Weight by season, "Hinds and calves within about 10 %, stags 26 % too heavy. Growth was set from the same study, so this is no fresh test", miss]
+  - [How fast a small herd grows, "Hinds grow by 19 % a year; seven real herds by 21 to 46 %, Rum by about 15 %", near]
+  - [Hinds over ten years, "Rum's rose 2.25 times, ours 1.1 times", miss]
+  - [Grown hinds alive after the worst winter, "80 %, the middle of 18 versions of our deer; Rum's worst was 92 %. Rum helped to set how hunger kills", miss]
+  - [Hinds outlive calves in that winter, "In 11 of 18 versions; 15 were asked for", miss]
+  - [Calves that live a year, "67 %; Rum had 62 %. In the worst year ours keep 63 %, Rum's 46 %. Partly set from the same island, so no fresh test", near]
+  - [Hinds with a calf breed less as numbers grow, "Too weakly, about two thirds of Rum's. Hinds without a calf feel it far too much, about four times Rum's", miss]
+  - [Swims over water 200 m wide, "93 % of what other tracked deer of the same Norwegian study did; it could be 72 to 121 %", hit]
+  - [Swims over wider water, "1.7 times too many at 500 m, 1.8 at 1 km", miss]
+  - [Twigs in the diet, "Autumn 33 % for 69 % measured in Białowieża, winter 54 % for 69 %. How much grew on that forest floor was guessed", miss]
+  after: The checks on the sums pass. No joule and no milligram of food goes missing, and the same seed gives the same herd. How our deer die was set from Rum, so Rum up to 1985 can no longer test it. Rum from 1986 on is kept shut for that.
