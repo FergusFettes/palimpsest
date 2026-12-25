@@ -1,5 +1,5 @@
 <script lang="ts">
-  // One kind of tree: a drawing with a box for each part, then real ones and ours side by side, with every number ours runs on.
+  // One kind of tree, or the wolf: a drawing with a box for each part, then real ones and ours side by side, with every number ours runs on.
   import { app } from "./app.svelte";
   import Figure from "./Figure.svelte";
   import type { Box } from "./Figure.svelte";
@@ -11,18 +11,20 @@
   import { ask } from "./server";
   import { cap } from "./util";
   import Who from "./Who.svelte";
+  import { pack } from "./wolf";
 
   type Num = { name: string; value: number; what: string; unit: string; kind: string; who: string; note: string };
   type Part = Box & { life: string; text: string; note: string; math: string; faults: string; numbers: Num[]; charts: Plotted[] };
-  type Told = { name: string; latin: string; many: string; line: string; old: boolean; parts: Part[]; never: string[]; off: { title: string; text: string }[]; tests: { text: string; rows: [string, string, string, string, string, string][]; after: string }; kinds: Record<string, number> };
+  type Told = { name: string; latin: string; many: string; line: string; old: boolean; parts: Part[]; never: string[]; off: { title: string; text: string }[]; tests: { title?: string; heads?: string[]; text: string; rows: string[][]; after: string }; kinds: Record<string, number>; icon?: string; where?: string; flag?: string; label?: string; scale?: [string, string]; note?: string };
   let { who }: { who: string } = $props();
   const KINDS: Record<string, [string, string, string]> = {
     counted: ["#1f5a4c", "Counted", "someone measured it, in the field or in a trial"], model: ["#7a93a0", "Another model's", "taken over from another forest model"],
     worked: ["#5c9a6d", "Worked out", "from counts, stretched past what was counted"], judged: ["#c98a2b", "Judged", "an expert's opinion or a class on a scale"], guessed: ["#b0134f", "Guessed", "no source at all"],
+    published: ["#2d6f97", "Published", "as the source has it"], adapted: ["#7a93a0", "Adapted", "changed from a source, most often from elk in America"], assumed: ["#b0134f", "Assumed", "nobody has measured it, or no source was noted"],
   };
-  const MARK: Record<string, string> = { hit: "Close", near: "Within twofold", miss: "Far off" };
+  const MARK: Record<string, string> = { hit: "Close", near: "Within twofold", miss: "Far off" }, HEADS = ["What", "Ours", "Real", "From"];
   let p = $state.raw<Told | null>(null), trouble = $state(""), all = $state(false), at = $state(""), page: HTMLElement;
-  const here = $derived(!nav.home && app.W ? app.W.settings : null), pic = $derived(tree(who)), count = $derived(p ? Object.values(p.kinds).reduce((a, b) => a + b, 0) : 0);
+  const here = $derived(!nav.home && app.W ? app.W.settings : null), pic = $derived(who === "wolf" ? pack() : tree(who)), count = $derived(p ? Object.values(p.kinds).reduce((a, b) => a + b, 0) : 0);
   $effect(() => { ask<Told>("/profile", { name: who, settings: here ?? {} }).then((r) => (p = r)).catch((e) => (trouble = e.message)); });
   $effect(() => { page.focus({ preventScroll: true }); });
   const num = (v: number) => (+v.toPrecision(4)).toLocaleString("en-GB", { maximumFractionDigits: 6 });
@@ -33,21 +35,22 @@
 <svelte:window onkeydown={(e) => { if (e.key === "Escape" && !document.querySelector("dialog[open]")) nav.shut(); }} />
 <main id="beast" bind:this={page} tabindex="-1" onscroll={seen} aria-label="How {who} works">
   <header>
-    <Icon name="tree" /><h1>{p?.name ?? cap(who)}</h1><em>{p?.latin ?? ""}</em><Who {who} />
-    <span>{here ? `As in ${here.name || "this world"}` : "As a new world has it"}</span>
+    <Icon name={who === "wolf" ? "wolf" : "tree"} /><h1>{p?.name ?? cap(who)}</h1><em>{p?.latin ?? ""}</em><Who {who} />
+    <span>{p?.where ? p.where : here ? `As in ${here.name || "this world"}` : "As a new world has it"}</span>
     <label><input type="checkbox" bind:checked={all} /> Show all numbers</label>
     <button class="b sm" onclick={() => nav.shut()}>Close <kbd>Esc</kbd></button>
   </header>
   {#if p}
-    <Figure {pic} boxes={p.parts} {go} scale={[`To scale: a hind and a young ${who} on the right`, `Each cell is ${100 / PER} cm`]} label="A whole {who}, from its crown to its roots" note={`Ours is the ${who} of ${here ? "the world you have open" : "a new world made here"}. The recorded runs of Britain can use other settings.`} />
+    <Figure {pic} boxes={p.parts} {go} scale={p.scale ?? [`To scale: a hind and a young ${who} on the right`, `Each cell is ${100 / PER} cm`]} label={p.label ?? `A whole ${who}, from its crown to its roots`} note={p.note ?? `Ours is the ${who} of ${here ? "the world you have open" : "a new world made here"}. The recorded runs of Britain can use other settings.`} />
     <div class="body">
       <nav aria-label="On this page">
         {#each p.parts as s (s.key)}<button aria-current={at === s.key} onclick={() => go(s.key)}>{s.title}</button>{/each}
         <button aria-current={at === "never"} onclick={() => go("never")}>What it never does</button>
-        <button aria-current={at === "tests"} onclick={() => go("tests")}>Against real {p.many}</button>
+        <button aria-current={at === "tests"} onclick={() => go("tests")}>{p.tests.title ?? `Against real ${p.many}`}</button>
       </nav>
       <div class="told">
         <p class="lead">{p.line}</p>
+        {#if p.flag}<p class="flag">{p.flag}</p>{/if}
         {#if p.old}<p class="flag">This world runs weald's older growth rules. Its heights and shade follow other sums than those told here.</p>{/if}
         <figure>
           <div class="mix">{#each Object.entries(p.kinds) as [k, n] (k)}{#if n}<i style:flex={n} style:background={KINDS[k][0]} title="{n} {KINDS[k][1].toLowerCase()}"></i>{/if}{/each}</div>
@@ -74,13 +77,14 @@
           <h2>What it never does</h2>
           <p>Real {p.many} do these. Ours does not.</p>
           <ul>{#each p.never as t (t)}<li>{t}</li>{/each}</ul>
-          <h3>Written, but not used here</h3>
-          <dl>{#each p.off as o (o.title)}<dt>{o.title}</dt><dd>{o.text}</dd>{/each}</dl>
+          {#if p.off.length}<h3>Written, but not used here</h3>
+          <dl>{#each p.off as o (o.title)}<dt>{o.title}</dt><dd>{o.text}</dd>{/each}</dl>{/if}
         </section>
         <section id="p-tests">
-          <h2>Against real {p.many}</h2>
+          <h2>{p.tests.title ?? `Against real ${p.many}`}</h2>
           <p>{p.tests.text}</p>
-          <table class="tests"><thead><tr><th>What</th><th>Ours</th><th>Real</th><th>From</th><th></th></tr></thead><tbody>{#each p.tests.rows as [what, ours, real, unit, from, mark] (what)}<tr><td><b>{what}</b></td><td>{ours} {unit}</td><td>{real} {unit}</td><td>{from}</td><td class={mark}>{MARK[mark]}</td></tr>{/each}</tbody></table>
+          <table class="tests"><thead><tr>{#each p.tests.heads ?? HEADS as t (t)}<th>{t}</th>{/each}<th></th></tr></thead><tbody>{#if p.tests.heads}{#each p.tests.rows as [what, told, came, mark] (what)}<tr><td><b>{what}</b></td><td>{told}</td><td>{came}</td><td class={mark}>{mark === "miss" ? "Missed" : ""}</td></tr>{/each}
+            {:else}{#each p.tests.rows as [what, ours, real, unit, from, mark] (what)}<tr><td><b>{what}</b></td><td>{ours} {unit}</td><td>{real} {unit}</td><td>{from}</td><td class={mark}>{MARK[mark]}</td></tr>{/each}{/if}</tbody></table>
           <p>{p.tests.after}</p>
         </section>
       </div>
