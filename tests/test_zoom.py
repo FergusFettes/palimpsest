@@ -133,3 +133,27 @@ def test_a_box_opens_as_a_world(made, tmp_path):
 def test_a_box_that_cannot_be_opened_says_so(made, wrong):
     with pytest.raises(ValueError):
         build(made | wrong)
+
+
+def test_a_box_is_read_from_squares_it_does_not_follow(tmp_path):
+    """Expect a 10 km box on 4 km squares to come in cells of 1 km, each as the square its middle falls in."""
+    oak = np.arange(30, dtype="u1").reshape(1, 5, 6)
+    with Writer(tmp_path / "h.npz", years_bp=[100], land=np.ones((1, 5, 6), bool), west=0, north=20_000, cell_m=4000.0, title="t", credit="c", faults="f") as w:
+        w.layer(oak, key="crown_oak", label="Oak", lo=0, step=100.0, unit="m²/ha", max=25500, ramp="green")
+    h, box = History(tmp_path / "h.npz"), (10_000, 10_000, 20_000, 20_000)
+    fine = oak[0].repeat(4, 0).repeat(4, 1) * 100.0
+    assert zoom.step(h, box) == 1000 and zoom.step(h, (8000, 8000, 20_000, 20_000)) == 4000
+    assert np.array_equal(zoom.crowns(h, 100, box, TAXA)[..., 1], fine[:10, 10:20])
+    wide = zoom.crowns(h, 100, box, TAXA, rim=3)[..., 1]
+    assert np.array_equal(wide[3:, :], fine[:13, 7:23]) and not wide[:3].any()
+
+
+def test_a_world_opens_from_coarse_squares(tmp_path, monkeypatch):
+    oak = np.full((1, 8, 8), 40, "u1")
+    with Writer(tmp_path / FOLDER / "coarse.npz", years_bp=[6000], land=np.ones((1, 8, 8), bool), west=468_000, north=440_000, cell_m=4000.0, title="Made up", credit="", faults="f") as w:
+        w.layer(oak, key="crown_oak", label="Oak", lo=0, step=100.0, unit="m²/ha", max=25500, ramp="green")
+        w.head["void"] = {"crown": "oak", "from": 0.9, "text": "made up."}
+    monkeypatch.setattr(history, "ROOT", tmp_path)
+    monkeypatch.setattr(zoom, "SETTLE", 5)
+    t = next(p for p in build(dict(world="place", box=[480_000, 418_000, 490_000, 428_000], size=1000, precision="float32", deer=-1, opened={"history": "coarse", "bp": 6000})).parts if p.name == "trees")
+    assert t.crown_m2()[..., t.taxa.index("oak")].mean() / 100 == pytest.approx(4000, rel=0.05) and t.void.all() and t.arriving[0, 0, t.taxa.index("oak")] > 0
