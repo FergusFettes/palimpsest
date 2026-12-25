@@ -131,6 +131,11 @@ class Hub:
             from .profiles import profile
 
             return js(profile(str(q.get("name", "deer")), q.get("settings")))
+        if path == "/curves":
+            from .profiles import _values, world
+            from .profiles.curves import curves
+
+            return js(curves(_values(world(q.get("settings"))), q.get("deer") or {}))
         if path == "/find":
             from .models.places import find
 
