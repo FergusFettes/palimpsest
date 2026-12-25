@@ -1,7 +1,7 @@
 """Does a bitten wood get away when the deer go? 256 stands of 30 m of mixed wood, grown 300 years unbitten, a quarter then cleared; 40 years under herds by plan.
 The trees and the yearly passing of offer and bite are our worlds' own (Trees, Deer._greet and _part); only the herd is a number, eating by wights' rule for held herds.
-let_go.py SEED [YEARS]    a line of json for each herd and year. HERD=10 (deer a km2)
-The herds' rule was fitted on 2, 5 and 10 deer a km2; a run above 10 is past it and its first line says so."""
+let_go.py SEED [YEARS]    a line of json for each herd and year. HERD=10 (deer a km2) RULE=low|middle|high GRASS=0.3 (open grass round about; the rule knows nothing under 0.2)
+The herds' rule was fitted on herds that stood at 1 to 10 deer a km2; a run above 10 is past it and its first line says so."""
 
 import json
 import os
@@ -10,6 +10,7 @@ import sys
 import numpy as np
 from weald.ground.synthetic import DEFAULT_CLASSES, SyntheticGround
 from wights import browse
+from wights.standin import Supply
 
 from palimpsest.models.deer import Deer
 from palimpsest.models.ground import TREE_FIELDS
@@ -17,6 +18,8 @@ from palimpsest.models.trees import YOUNG, Trees
 from palimpsest.parts import YEAR, Grid
 
 SIDE, GROWN, MANY, FITTED = 16, 300, float(os.environ.get("HERD", 10)), 10  # FITTED: the most deer a km2 wights' held rule was fitted on
+RULE, GRASS = os.environ.get("RULE", "middle"), float(os.environ.get("GRASS", 0.3))
+WOOD = Supply().wood[0]  # kg of grass a ha a year under trees, wights' stand-in
 HERDS = {"none": lambda y: 0, "steady": lambda y: MANY, "let go": lambda y: MANY if y < 20 else 0,
          "crash": lambda y: MANY * min(1, 0.2 * 1.2 ** (y % 10)) if y >= 10 else MANY, "crash's mean": lambda y: MANY * (1 if y < 10 else np.mean([min(1, 0.2 * 1.2**k) for k in range(10)]))}
 
@@ -41,7 +44,7 @@ def main(seed, years=40):
     old.run(0, GROWN * YEAR, ground | held)
     cut = np.random.default_rng([seed, 1]).permutation(SIDE**2).reshape(SIDE, SIDE) < SIDE**2 // 4
     own = getattr(old.runner.model.cfg, "browse", "this weald has none")
-    print(json.dumps(dict(seed=seed, deer_km2=MANY, rule="past its fit, which stops at 10 deer a km2" if MANY > FITTED else "within its fit, 2 to 10 deer a km2", species=old.taxa, weald_own_browsing=own, ba=round(float(old.seen["ba"].sum(-1).mean()), 1))), flush=True)
+    print(json.dumps(dict(seed=seed, deer_km2=MANY, browsing=RULE, grass_round=GRASS, wood_grass=WOOD, rule="past its fit, which stops at 10 deer a km2" if MANY > FITTED else "within its fit, 1 to 10 deer a km2", species=old.taxa, weald_own_browsing=own, ba=round(float(old.seen["ba"].sum(-1).mean()), 1))), flush=True)
     for name, herd in HERDS.items():
         t, d = Trees(DEFAULT_CLASSES, browsed=True), Herd(old.taxa)
         told = d.start(grid, seed)
@@ -55,7 +58,7 @@ def main(seed, years=40):
             d.crowns = seen["cover"]
             d._greet({k: seen[k] for k in YOUNG})
             offer = d.offer.sum(-1)
-            d.eaten = np.asarray(browse.taken(np.full(grid.shape, float(herd(y))), offer, d.crowns, 0.1, 0.1))
+            d.eaten = np.asarray(browse.taken(np.full(grid.shape, float(herd(y))), offer, d.crowns, WOOD, GRASS, GRASS, browse.HELD[RULE]))
             seedlings = browse.SEEDLING_YEARS * d.came / np.maximum(d.let, 1e-12)
             when = (GROWN + y) * YEAR
             t.run(when, when + YEAR, ground | told)
