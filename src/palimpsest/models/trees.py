@@ -530,6 +530,7 @@ class Trees(Process):
 
     def notes(self):
         return self._opened_note() + [dict(what="Trees", status="prior", text=f"weald, {self.cfg['n_bins']} {'height' if self.runner.model.fixed_h else 'diameter'} classes. {self._seed_note()}"
+                     " Elm's and lime's seed falls some 25 m from the tree, a guess lent by ash; histories filed before 25 December 2026 had 64 m."
                      + (" Run in 32-bit numbers, for trying things." if self.precision == "float32" else "")),
                 dict(what="Work costs", status="invented", text="Game rules. They describe nobody.")]
 
