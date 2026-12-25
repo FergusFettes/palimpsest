@@ -12,16 +12,16 @@ import yaml
 
 HERE = Path(__file__).parent
 TREES = ("oak",)
-MARKS = ("counted", "model", "judged", "guessed")
+MARKS = ("counted", "worked", "model", "judged", "guessed")
 # weald's sources: what readers may call them, and what kind of knowledge they are. The first found in a note decides.
 SOURCES = {
     "Rudow": ("A. Rudow, in Huber 2019", "judged"), "Tab. 3.11": ("Bugmann 1994", "judged"), "Table I, the 120 d": ("Frye 1992", "counted"),
     "niinemets2006tolerance": ("Niinemets and Valladares 2006", "judged"), "evans1988regeneration": ("Evans 1988", "judged"), "hill2004plantatt": ("Hill 2004", "judged"), "pyatt2001esc": ("Pyatt 2001", "judged"),
     "lpjguess2026europeins": ("LPJ-GUESS", "model"), "treemig2022template": ("TreeMig", "model"), "bugmann1994ecology": ("Bugmann 1994", "model"), "huber2019projections": ("Huber 2019", "model"),
     "fcbk034": ("Forestry Commission yield tables", "counted"), "frye1992growth": ("Frye 1992", "counted"), "dister1983": ("Dister 1983", "counted"), "pons2007jays": ("Pons 2007", "counted"),
-    "dekker2009": ("Dekker 2009", "counted"), "marano2026": ("Marano 2026", "counted"), "hulsmann2018": ("Hülsmann 2018", "counted"), "boczon2009": ("Boczoń 2009", "counted"), "bugmann1996forclim": ("Bugmann 1996", "model"),
+    "dekker2009": ("Dekker 2009", "worked"), "marano2026": ("Marano 2026", "model"), "hulsmann2018": ("Hülsmann 2018", "counted"), "boczon2009": ("Boczoń 2009", "counted"), "bugmann1996forclim": ("Bugmann 1996", "model"),
 }  # fmt: skip
-NOTES = {"disp_m": "jays, but for other oaks in Spain", "rates.STRESS_P_SAPLING": "on birch and Douglas fir", "rates.STRESS_P_MEASURED": "on beech", "rates.WET_HAZARD": "on alder drowned by beavers", "fol94_a1": "one line for beech and oak"}
+NOTES = {"disp_m": "jays, but for other oaks in Spain", "rates.STRESS_P_SAPLING": "on birch and Douglas fir, read past the end of the curve", "rates.STRESS_P_MEASURED": "ForClim's figure, brought down by counts of beech", "rates.WET_HAZARD": "on alder drowned by beavers", "fol94_a1": "one line for beech and oak"}
 
 
 def _short(v) -> str:
@@ -134,7 +134,7 @@ POINTS = {  # what was measured of real ones, laid over a chart
     "oak": {
         "trunk": {"good open site, White 1998": [(20, 16), (40, 32), (80, 64)], "freed at 21, Kerr 1996": [(21, 9), (34, 20), (41, 26.5), (44, 30), (58, 41)]},
         "height": {"freed at 21, Kerr 1996": [(21, 6.4), (34, 11.6), (41, 14.3), (58, 18.9)]},
-        "light": {"downy oak saplings, Kunstler 2005": [(5, 35), (10, 53), (20, 72), (50, 91)]},
+        "light": {"another oak (downy), Kunstler 2005": [(5, 35), (10, 53), (20, 72), (50, 91)]},
         "death": {"closed Russian wood": [(15, 6.4), (30, 1.9), (70, 2.3), (90, 2.2), (110, 1.4)]},
     }
 }

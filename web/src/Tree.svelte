@@ -18,7 +18,7 @@
   let { who }: { who: string } = $props();
   const KINDS: Record<string, [string, string, string]> = {
     counted: ["#1f5a4c", "Counted", "someone measured it, in the field or in a trial"], model: ["#7a93a0", "Another model's", "taken over from another forest model"],
-    judged: ["#c98a2b", "Judged", "an expert's opinion or a class on a scale"], guessed: ["#b0134f", "Guessed", "no source at all"],
+    worked: ["#5c9a6d", "Worked out", "from counts, stretched past what was counted"], judged: ["#c98a2b", "Judged", "an expert's opinion or a class on a scale"], guessed: ["#b0134f", "Guessed", "no source at all"],
   };
   const MARK: Record<string, string> = { hit: "Close", near: "Within twofold", miss: "Far off" };
   let p = $state.raw<Told | null>(null), trouble = $state(""), all = $state(false), at = $state(""), page: HTMLElement;

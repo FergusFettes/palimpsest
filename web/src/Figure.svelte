@@ -8,7 +8,7 @@
   let { pic, boxes, go, scale, label }: { pic: Picture; boxes: Box[]; go: (key: string) => void; scale: [string, string]; label: string } = $props();
   let fig: HTMLElement, canvas: HTMLCanvasElement, wide = $state(0), lines = $state<{ key: string; d: string; x: number; y: number }[]>([]), on = $state("");
   const dpr = typeof devicePixelRatio === "number" ? devicePixelRatio : 1;
-  const zoom = $derived(Math.max(1, Math.floor((Math.min(wide - 40, 1460) - (wide > 1000 ? 600 : 0)) / pic.w * dpr)) / dpr), size = $derived(Math.min(zoom, 3));
+  const zoom = $derived(Math.max(1, Math.floor((Math.min(wide - (wide > 600 ? 40 : 16), 1460) - (wide > 1000 ? 600 : 0)) / pic.w * dpr)) / dpr), size = $derived(Math.min(zoom, 3));
   const order = (side: string) => boxes.filter((b) => b.side === side).sort((a, b) => pic.at[a.spot][1] - pic.at[b.spot][1]);
   $effect(() => {
     const g = canvas.getContext("2d")!, im = g.createImageData(pic.w, pic.h);
