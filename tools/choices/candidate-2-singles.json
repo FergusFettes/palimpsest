@@ -98,7 +98,12 @@
    ]
   ],
   "climate": "yearly",
-  "growth_mean": 10
+  "growth_mean": 10,
+  "drought_form": "line",
+  "drought_end": "kind",
+  "drought_keep": [
+   "alder"
+  ]
  },
  "air": "hadcm3_fine",
  "edges": "/work/weald/bench_box/edges/edges_shore.json",
