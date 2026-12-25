@@ -39,11 +39,10 @@ def test_a_run_reads_frost_on_twenty_years_unless_it_names_its_climate():
     assert kept == {"climate": "average", "slots": 8}
 
 
-def test_single_trees_die_by_ten_years_growth_and_classes_are_flagged():
+def test_deaths_by_slow_growth_are_read_on_ten_years():
     model = {"mortality": ["background_max_age", "growth_table"]}
-    single = by_the_year({"rep": "individuals", "model": model})
-    assert single["model"]["growth_mean"] == 10 and not one_year_deaths(single)
-    classes = by_the_year({"model": model})
-    assert "growth_mean" not in classes["model"] and one_year_deaths(classes)
-    assert not one_year_deaths(by_the_year({"seed": 1}))
-    assert one_year_deaths(by_the_year({"rep": "individuals", "model": model | {"growth_mean": 0}}))
+    for form in ({"rep": "individuals"}, {}):
+        new = by_the_year(form | {"model": model})
+        assert new["model"]["growth_mean"] == 10 and not one_year_deaths(new)
+        assert one_year_deaths(by_the_year(form | {"model": model | {"growth_mean": 0}}))
+    assert "growth_mean" not in by_the_year({"seed": 1})["model"]

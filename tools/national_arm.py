@@ -15,9 +15,9 @@ def keys_read(driver: str) -> set[str]:
 
 def by_the_year(arm: dict) -> dict:
     """The driver deals a new weather every year, so what was counted over years is read over years, unless the run names it itself: frost and lime's seed on
-    20-year means, and a single tree's death by slow growth on its mean of ten (weald 4621a14 or later). Classes can not carry that mean: `one_year_deaths`."""
+    20-year means, and death by slow growth on a mean of ten (weald aaea57d or later; single trees from 4621a14)."""
     model = {"climate": "yearly"} | arm.get("model", {})
-    if arm.get("rep") == "individuals" and "growth_table" in model.get("mortality", ()):
+    if "growth_table" in model.get("mortality", ()):
         model = {"growth_mean": 10} | model
     return arm | {"model": model}
 
