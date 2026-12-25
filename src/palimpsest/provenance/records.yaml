@@ -150,7 +150,8 @@ tables:
   models.zoom.LEAST: {what: 'share of full growth under which a species is given no ground', status: prior, cite: [], read: none}
   models.zoom.MOST: {what: 'most a species'' stems are scaled up at once', status: prior, cite: [], read: none}
   models.zoom.RIM: {what: coarse cells around a box that send seed, status: prior, cite: [], read: none}
+  models.zoom.ANY: {what: 'm; cells a box is read in where it does not follow the squares of its history', status: prior, cite: [], read: none}
 constants: {default_read: {}}
 implied: {}
 plumbing: [models.fire.Fire.__init__, models.fire.Fire.start, models.fire.Fire._clear, models.fire.Fire.begin, models.fire.Fire.light, models.fire.Fire.publish, models.fire.Fire.turn, models.fire.Fire.state,
-           models.fire.Fire.load, models.fire.Fire.notes, models.fire.Fire.look, models.fire.Fire.pixels, models.fire.Fire.film, models.zoom.crowns, models.zoom.seed_around, models.zoom.void]
+           models.fire.Fire.load, models.fire.Fire.notes, models.fire.Fire.look, models.fire.Fire.pixels, models.fire.Fire.film, models.zoom.step, models.zoom.crowns, models.zoom.seed_around, models.zoom.void]
