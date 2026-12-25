@@ -10,7 +10,7 @@ label: "Two wolves with their pups, and a red deer hind beyond them"
 scale: ["To scale: two wolves, two pups of some two months and a hind", "Each cell is 1 cm"]
 note: "None of these walk about in a world yet."
 # wights' own numbers, copied from its code at this commit; tests/test_wolf_profile.py holds them to it once our wights has wolves.
-commit: 4e0d55b
+commit: 5b3303f
 rule:
   ground: {value: 200.0, range: 120 to 350, what: "ground of a pack | km²", kind: adapted, who: "Jędrzejewski 2007", note: "abstract only, with the German range of 100 to 350"}
   eats: {value: 3.3, range: 2.4 to 5, what: "deer a grown wolf wants | kg a day", kind: adapted, who: "Smith 2004", note: "elk in Yellowstone in winter, abstract only"}
@@ -29,7 +29,7 @@ rule:
   FOUND: {value: 2, range: "", what: "wolves that make a new pack", kind: assumed, who: "", note: ""}
 few: {ground: 350.0, eats: 2.4, half: 1.5}
 most: {ground: 120.0, eats: 5.0, half: 0.2}
-pup_eats: [0, 0, 0, 0, 0, 0.2, 0.4, 0.6, 0.8, 1.0, 1.0, 1.0]
+pup_eats: [1.0, 1.0, 1.0, 1.0, 0, 0.2, 0.4, 0.6, 0.8, 1.0, 1.0, 1.0]
 parts:
 - key: pack
   title: The pack
@@ -90,10 +90,8 @@ parts:
   spot: pup
   real: "Born in late April or early May, usually 4 to 6. At six or seven months they are nearly full size."
   ours: "About {litter} in May to every pair, however hungry. Fed, half are alive at the end of November."
-  fault: "From January to March they are given nothing to eat."
   life: "Wolves mate in late winter and carry for about 63 days. Usually 4 to 6 pups are born in late April or early May. After six or seven months they are almost as large as their parents and run with the pack (DBBW)."
-  text: "In May each pack with two grown wolves has pups, about {litter} on average, by chance. How well it ate does not matter. The pups want no meat in May, a fifth of a grown wolf's share in June, and all of it from October."
-  faults: "The table of what they eat stops at December. From January to March pups that are nearly grown ask for no meat, so packs want too little in late winter. Found while this page was made."
+  text: "In May each pack with two grown wolves has pups, about {litter} on average, by chance. How well it ate does not matter. The pups want no meat in May, a fifth of a grown wolf's share in June, and all of it from October until they count as grown in April."
   charts: [want]
   numbers: [litter, pups_live]
 - key: leave
@@ -130,4 +128,4 @@ tests:
   - ["The numbers that take fewest deer", "75 to 95 % of the deer left", "no difference to be seen", miss]
   - ["The numbers that take most", "10 to 40 % of the deer left", "no deer left by year 12", miss]
   - ["Fewer hungry winters, more young trees", "both", "not reached", none]
-  after: "The main fault found lies with the deer. When few and with food to spare, a herd in these woods grows by only 7 to 12 % a year, because grown hinds starve in March. The wolves took 16 to 35 %. No herd of ours can bear that, so wights will not tune the wolves until its deer grow as real ones do. A mistake that let packs count as fed after killing every deer has been mended since. Two studies of what real wolves do to red deer are kept unopened, to judge ours once it is ready."
+  after: "The main fault found lies with the deer. When few and with food to spare, a herd in these woods grows by only 7 to 12 % a year, because grown hinds starve in March. The wolves took 16 to 35 %. No herd of ours can bear that, so wights will not tune the wolves until its deer grow as real ones do. A mistake that let packs count as fed after killing every deer has been mended since, and so has one that gave nearly grown pups nothing to eat from January to March. Two studies of what real wolves do to red deer are kept unopened, to judge ours once it is ready."
