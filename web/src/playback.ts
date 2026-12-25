@@ -6,7 +6,9 @@ import { rgb } from "./util";
 export type About = { key: string; label: string; type: "u1" | "u2" | "i2"; group?: string; text?: string; none?: number; labels?: string[]; colours?: string[]; lo: number; step: number; unit: string; max: number; ramp: string; digits?: number; least?: number; still?: boolean /* one frame, of today, on the national grid */ };
 export type Head = { nx: number; ny: number; west: number; north: number; cell_m: number; title: string; credit: string; faults: string; layers: About[]; years_bp: number[]; cells: number; elevation: boolean; events: Event[] };
 export type Event = { bp: number; east: number; north: number; kind: string; text: string; path?: [number, number][]; km2?: number };
-export type Entry = { name: string; title: string; frames: number };
+export type Entry = { name: string; title: string; frames: number; box: number[]; cell_m: number; begins: number; ends: number };
+/** Runs of one small piece of ground, under one pin. opens: a run with no date of its own, which has its own page and clock. */
+export type Spot = { name: string; at: [number, number]; runs: (Entry & { opens?: () => void; note?: string })[] };
 /** Pollen counted at a site against what a run would shed there: shares of trees, by the older end of each span of years. */
 export type Pollen = { trees: string[]; step: number; credit: string; sites: { site: string; east: number; north: number; times: { bp: number; seen: number[]; made: number[]; miss: number }[] }[] };
 export type Raw = Uint8Array | Uint16Array | Int16Array;
@@ -51,6 +53,20 @@ export async function heights() {
 }
 
 const ground = () => (relief ??= bin<{ nx: number; ny: number; x0: number; y1: number }>("/britain").then((r) => ({ ...r!.h, z: r!.take16(r!.h.nx * r!.h.ny), land: r!.take(r!.h.nx * r!.h.ny) })));
+
+const LOCAL = 300e3; // m; a run narrower and shorter than this is laid on a map, not a map of its own
+export const local = (r: { box: number[] }) => Math.max(r.box[2] - r.box[0], r.box[3] - r.box[1]) < LOCAL;
+/** The runs of small pieces of ground, those that share ground under one pin on the smallest of them. */
+export function spots(list: Spot["runs"]): Spot[] {
+  const wide = (b: number[]) => (b[2] - b[0]) * (b[3] - b[1]), out: Spot[] = [];
+  for (const r of list.filter(local).sort((p, q) => wide(p.box) - wide(q.box))) {
+    const b = r.box, had = out.find((s) => { const c = s.runs[0].box, e = (c[0] + c[2]) / 2, n = (c[1] + c[3]) / 2; return e > b[0] && e < b[2] && n > b[1] && n < b[3]; });
+    if (had) had.runs.push(r); else out.push({ name: r.title.split(/[,:]/)[0], at: [(b[0] + b[2]) / 2, b[3]], runs: [r] });
+  }
+  return out;
+}
+/** The picture a run has for a year, and whether the year lies before its first or after its last. */
+export function frameAt(h: Head, year: number) { const k = h.years_bp.findIndex((y) => y <= year); return { frame: k < 0 ? h.years_bp.length - 1 : k, out: year > h.years_bp[0] ? "begins" : year < h.years_bp.at(-1)! ? "ended" : "" }; }
 
 /** How light each cell is, with the sun in the north-west. */
 function lit(cell: Int32Array, nx: number, z: (x: number, y: number) => number) {
