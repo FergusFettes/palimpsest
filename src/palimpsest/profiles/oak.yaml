@@ -1,0 +1,66 @@
+# The real oak, with who counted it, and where ours goes wrong. What is not here is in every.yaml.
+name: Oak
+latin: Quercus robur and petraea
+line: "English and sessile oak, taken as one kind. The page sets what is known of real oaks beside what ours do in this model, and says where the two part."
+words: {one: oak, a: an, many: oaks, seeds: acorns, leafed: broadleaved, group: reach 30 m, hold: "How hard oak holds on is a guess, as no broadleaf has been pulled over to measure it."}
+thick: 100
+crop: 13
+notes: {disp_m: "jays, but for other oaks in Spain", fol94_a1: "one line for beech and oak"}
+parts:
+  frost:
+    real: "New shoots die at about −3 °C, and grow again. Grown trees are badly hurt only near −30."
+    life: "New spring shoots die at about −3 °C and the tree puts out more. Grown trees are badly hurt only near −30 °C (Jones 1959, citing others). April frosts go with poor acorn years. There were 5.5 frosty days in the low years and 2.6 in the high ones (Crawley and Long)."
+  light:
+    real: "Seedlings hang on at 1 % of full light, 2 m saplings at 4.5 %. That is barely living."
+    life: "Young English oaks were found alive down to about 1 % of full light as seedlings, 4.5 % at 2 m tall and 10 % at 6 m, so they need more as they grow (Evstigneev 2018). In Wales 72 of 100 sessile seedlings lived in 85 % light, and 16 to 32 in 15 to 31 % (Shaw 1974, second hand)."
+    fault: "The bar is far above where young oaks are found alive."
+    while: "bar > 0.15"
+    faults: "The bar puts oak with pine and birch, the sun trees. Counts and other scales both put it well below them. A gentle rise with light would fit saplings better than a bar."
+    own: "Its shade is lent by beech and oak together."
+  seed:
+    title: Acorns
+    real: "First at 35 to 40 years in the open. About 13 a m² of wood a year, most of them in a few big years."
+    life: "First acorns come at 35 to 40 years in the open and 40 to 50 in a wood. A Surrey wood dropped 13 a year on each m² of its floor over 13 years, but 30 to 60 in its three good years. Of 100 acorns fallen in a Welsh wood, about one was a seedling next June. Jays carry and bury them."
+    fault: "Far too many, about {crop_over} times, and too early."
+    while: "crop_over > 3"
+    own: "They fly as far as jays carried those of other oaks in Spain. Past two or three acorns a m² more make no difference, so the wrong crop matters mostly far from the parents."
+  young:
+    real: "1.3 m tall in about 6 years in the open, 10 in a gap. In closed wood almost none get there."
+    life: "Unbrowsed and in the open, about half to two thirds of seedlings live, and they reach 1.3 m in about 6 years on fair ground and 8 or more on a poor Welsh hill. In a gap in a wood it takes about 10. In a closed wood about 1 in 5 is left after 3 to 8 years, 20 cm tall and no longer climbing. No one has counted the whole way from acorn to breast height."
+  deer:
+    real: "One Scottish count has oak eaten a little less than birch. A German one has it eaten far more."
+    life: "Two studies disagree. In Scottish birchwoods oak was eaten 0.8 times as readily as birch (Kirkland 2026). A German beech wood, where most of the deer are roe, had no birch. Put on the same scale by way of aspen, oak there comes out at roughly 5.2 (Ohse 2017)."
+  growth:
+    real: "In the open about 16 cm thick at 20 years and 32 at 40. Over 27 m tall is not common."
+    life: "Open-grown oaks on a good British site are about 16 cm thick at 20 years, 32 at 40 and 64 at 80, worked out from ring widths, so a little thick for the young ones (White 1998). At Tintern, oaks crowded until they were freed at 21 years were 30 cm at 44 and 41 cm at 58 (Kerr 1996). In British woods over 27 m tall is not common and over 33 m rare. The greatest recorded was about 40 m (Jones 1959)."
+    fault: "Our open oaks thicken about twice too fast."
+    while: "d40 > 45"
+    faults: "The peak growth is another model's and was not set from oak. Freed oaks in Britain put on 8 to 9 mm a year."
+  life:
+    real: "Of oaks over 200 years old, about 1 in 100 dies each year."
+    life: "Oaks averaging over 200 years die at about 1 in 100 a year (977 trees in four counts, 0.5 to 2; Drobyshev 2008). In a closed Russian wood young oaks of 10 to 20 cm died at 6.4 % a year, as lime and elm closed over them. The oldest with counted rings is at least 930 years. Old oaks felled in the New Forest were 200 to 250. No count was found of oaks killed by drought alone."
+    own: "Oak depends on clearings. In our test woods without them it kept 0 to 1 % of the crowns once other trees closed in."
+  drought:
+    real: "Loses about 40 % of its growth in a hard drought, and drinks again within days of rain."
+    life: "With all rain kept off, sessile oaks in Lorraine drank freely until about 100 mm was gone from the soil, then cut back, at worst to 30 % of what watered trees used. They recovered within days of watering (Bréda 1993). In Bavaria's drought of 2018 to 2020 English oak lost about 40 % of its growth, sessile 45 and beech 35."
+    own: "It is for English oak. The same expert gives sessile oak 33 %."
+  wet:
+    real: "Grown English oaks lived through 217 days of flood in one year. Young ones that go right under usually die."
+    life: "Grown English oaks on the upper Rhine lived through 217 days of flood in one year. The lowest ones stand where water covers the ground about 97 days in an average year (Dister 1983). In a trial 18 of 19 one-year-old English oaks lived through 120 days under 10 cm of water (Frye 1992). Young trees that go wholly under usually die. Sessile oak bears it worse, as 9 of 17 lived in the same trial, and foresters keep it to drained ground."
+    fault: "Far too strict on young oaks. In a test 18 of 19 lived through 120 days in 10 cm of water."
+    while: "wet_days < 60 and wet"
+  soil:
+    real: "English oak likes heavy, rich ground, sessile sour and sandy. Both shun thin chalk."
+    life: "English oak favours heavy, moist, richer ground and sessile sour, sandy ground. Both live on nearly anything but thin chalk. That is foresters' judgement. Measured, sessile oak in north France is tallest at 100 years near pH 5 (26 m), 25 m at pH 4 and 18.5 m at pH 7."
+    fault: "A gap. Bog and thin chalk should hold it back."
+    own: "Trees on deep, unfed bog are held back in our worlds only by a share for each kind, and oak has none, though the foresters' guide calls such ground unfit for it. Only water keeps it off."
+never: [Lose shoots to a late frost or leaves to caterpillars or mildew., Differ between English and sessile oak.]
+skipped: {Counted acorns: "The Surrey crop of 13 a m² and counts of acorns for each young tree. Being tried."}
+tests:
+  rows:
+  - ["Trunk at 40 years", "d40", 32, "cm", "White 1998"]
+  - ["Height at 41 years", "h41", 14.3, "m", "Kerr 1996, crowded to 21"]
+  - ["First acorns", "first", 37.5, "years", "foresters, open-grown", "35 to 40"]
+  - ["Acorns a m² a year", "seed_m2", 13, "", "Surrey, by m² of wood; ours by m² of crown"]
+  - ["Deaths of oaks 1 m thick", "dieoldpc", 1.4, "% a year", "closed Russian wood, all causes; ours of age only"]
+  after: "Whether our oak holds its place in a wood is not settled. In closed woods it barely holds, whichever way we run them, and old closed woods in Poland and Russia raise almost no young oak either. What kept it in lowland Britain is the open question."

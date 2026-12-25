@@ -3,6 +3,8 @@
   import { ask } from "./server";
   import { nav } from "./nav.svelte";
   import About from "./About.svelte";
+  import Beast from "./Beast.svelte";
+  import { herder } from "./herder.svelte";
   import Climate from "./Climate.svelte";
   import Dialog from "./Dialog.svelte";
   import Dock from "./Dock.svelte";
@@ -15,7 +17,7 @@
   import Split from "./Split.svelte";
   import Stand from "./Stand.svelte";
   import Time from "./Time.svelte";
-  import { onMount } from "svelte";
+  import { onMount, untrack } from "svelte";
 
   let read = $state.raw(new Set<string | null>()); // the worlds whose notice has been read
   const shut = (id: string | null) => (read = new Set([...read, id]));
@@ -23,6 +25,7 @@
   let about = $state(false), saving = $state(false), keeping = $state(false);
   $effect(() => { document.body.classList.toggle("split", app.split); });
   $effect(() => { void [app.E, app.solo]; if ([app.view, app.split ? app.other : ""].includes("stops") && app.solo !== null) app.stops(); });
+  $effect(() => { void app.F; const on = !app.playing; untrack(() => { if (on) herder.again(); }); });
   const side = $derived(app.tool === "paint" || app.tool === "seed");
 
   onMount(() => {
@@ -32,7 +35,7 @@
 
   function keys(e: KeyboardEvent) {
     const t = e.target as HTMLInputElement;
-    if ((/INPUT|SELECT|TEXTAREA/.test(t.tagName) && !["range", "checkbox"].includes(t.type)) || document.querySelector("dialog[open]") || nav.home || nav.moving || e.metaKey || e.ctrlKey || !app.W) return;
+    if ((/INPUT|SELECT|TEXTAREA/.test(t.tagName) && !["range", "checkbox"].includes(t.type)) || document.querySelector("dialog[open]") || nav.home || nav.moving || nav.who || e.metaKey || e.ctrlKey || !app.W) return;
     const zoom = (f: number) => app.map.zoom(f, app.map.el.clientWidth / 2, app.map.el.clientHeight / 2);
     if (e.key === " " && t.tagName !== "BUTTON") { e.preventDefault(); app.togglePlay(); }
     else if (e.key >= "1" && e.key <= "9") { const k = app.tools[+e.key - 1]; if (k) app.setTool(k); }
@@ -45,7 +48,7 @@
     else if (e.key === "h") { const on = !(app.left || app.right); app.left = app.right = on; }
     else if (e.key === "0") app.map.fit();
     else if (e.key === "b") nav.leave();
-    else if (e.key === "Escape") { if (app.tool !== "look") app.setTool("look"); else app.pick = null; }
+    else if (e.key === "Escape") { if (herder.chosen) herder.drop(); else if (app.tool !== "look") app.setTool("look"); else app.pick = null; }
   }
 
   function save(name: string) {
@@ -62,10 +65,10 @@
 
 <MapView />
 {#if app.W && app.G && app.E}
-  {#if app.tool === "paint"}<Paint keep={() => (keeping = true)} />{:else if app.tool === "seed"}<Seed />{:else if app.split ? app.table || app.pick : app.left}<Stand />{:else if !app.split}<button class="p fold l" title="Show what grows here (h)" onclick={() => (app.left = true)}>What grows here</button>{/if}
+  {#if app.tool === "paint"}<Paint keep={() => (keeping = true)} />{:else if app.tool === "seed"}<Seed />{:else if herder.chosen}<Beast />{:else if app.split ? app.table || app.pick : app.left}<Stand />{:else if !app.split}<button class="p fold l" title="Show what grows here (h)" onclick={() => (app.left = true)}>What grows here</button>{/if}
   {#if app.split}<Split />{:else if app.right}<Layers />{:else}<button class="p fold r" title="Show the map layers (h)" onclick={() => (app.right = true)}>Layers</button>{/if}
   {#if app.climate}<Climate />{/if}
-  {#if !app.split && (side ? app.right : app.left)}<Key l={app.layer!} aside={side} />{/if}
+  {#if !app.split && !herder.chosen && (side ? app.right : app.left)}<Key l={app.layer!} aside={side} />{/if}
   <Dock {side} />
 {/if}
 <Time about={() => (about = true)} save={() => (saving = true)} />

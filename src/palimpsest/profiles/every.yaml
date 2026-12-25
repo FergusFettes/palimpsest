@@ -1,0 +1,125 @@
+# What every tree's page says of ours, whichever the kind; <name>.yaml beside this has the real one, and may change any of it. {name} is filled from weald's code as our worlds run it.
+# {one} {One} {a} {many} {Many} {seeds} {Seeds} are the kind's own words, {own} a sentence of its own. A text may be a list: the first whose `when` holds is shown. A fault shows only while its `while` holds.
+parts:
+- key: frost
+  title: Frost and warmth
+  spot: top
+  ours: No young {one} where the coldest month averages under {tcmin_est} °C. Growth slows in cool places.
+  text: Ours feels the average of the coldest month, not a night. No young {one} comes in where that is under {tcmin_est} °C, and grown ones die off fast under {tcmin_surv}. Lowland Britain is far warmer than that, so there it is summer warmth that counts. Under {kddmin94|n} degree-days it does not grow at all, and above that it grows faster the warmer it is. A late frost does nothing to it. {own}
+  math: |
+    warmth = 1 − exp(−0.0013 × (degree-days − kddmin94))
+    degree-days add up how far each day is over 5.5 °C
+  numbers: {tcmin_est: "coldest month in which young ones can start | °C", tcmin_surv: "coldest month grown ones live through | °C", twmin_est: "warmest month needed | °C", kddmin94: "warmth under which it does not grow | degree-days", rates.GDD_K: "how fast warmth tells, the same for every tree"}
+  chart: warmth
+- key: light
+  title: Light and shade
+  spot: leaves
+  ours:
+  - {when: barred, say: "No young {one} starts under {bar|%} of full light, and none grows under {dark|0}."}
+  - {say: "Young ones start in any light. None grows under {dark|0} of full light."}
+  text:
+  - {when: barred, say: "Light falls through the crowns layer by layer, each metre of leaves taking its share. A young {one} starts only where {bar|%} of full light reaches the ground. A growing tree goes by the light at its own top, and one that gets under {dark|0} stops. In {half|0} of full light ours grows half as fast as in the open. Its own shade is that of its leaves, by the thickness of the trunk. {own}"}
+  - {say: "Light falls through the crowns layer by layer, each metre of leaves taking its share. Young ones start however dark it is. A growing tree goes by the light at its own top, and one that gets under {dark|0} stops. In {half|0} of full light ours grows half as fast as in the open. Its own shade is that of its leaves, by the thickness of the trunk. {own}"}
+  math: |
+    light at a height = exp(−0.25 × leaf above it ÷ ground)
+    leaf of a tree (both sides) = fol_c2 × fol94_a1 × trunk^fol94_a2
+    young ones start where light on the ground ≥ 0.1 × kly94 − 0.4
+  numbers: {kly94: "young ones' need for light, 1 to 9", kla94: "grown trees' need for light, 1 to 9", shade_tol: "how much shade it bears, 0 to 1; shapes how tall it grows for its trunk", fol94_a1: "leaf on a trunk of 1 cm | kg", fol94_a2: "how leaf rises with the trunk", fol_c2: "leaf surface in a kg | m²"}
+  chart: light
+- key: seed
+  title: Seed
+  spot: seed
+  ours: From {first} years in the open, {seed_m2|n} a m² of crown, every year alike.
+  text: Ours bears once it is {h_mat|1} m tall, which takes {first} years in the open, and then drops {seed_m2|n} {seeds} a year for each m² of its crown. They land {carry} m away on average and at most {support} m. There are no good and bad years. {own}
+  math: |
+    share landing past a distance r = 1 ÷ (1 + r² ÷ disp_m²), cut off at the farthest
+    chance that seed is enough = 1 − exp(−{seeds} a m²)
+  numbers: {seed_m2: "{seeds} a m² of crown | a year", maturity_yr: "age whose height sets when it bears | years", canopy_yr: "years to 15 m, used for that height | years", tw_seed: "summer warmth needed to bear | °C", disp_m: "how far {seeds} go; the mean is 1.57 times this | m", a_adult: "crown of a grown tree | m²", rates.SEED_HALF: "seed at which most of the ground is served | a m²"}
+  chart: carry
+- key: young
+  title: Young {many}
+  spot: young
+  ours: Appear at 1.3 m, at most {enter} a hectare a year, straight from seed.
+  text: Our {many} skip their first years. Where there is seed, light, warmth and water enough, up to {enter} a hectare appear each year, already 1.3 m tall. From then on a tree that grows less than {rates.SLOW_DD|mm} mm a year for {rates.SLOW_YEARS} years running is starving. While its trunk is under {rates.SAPLING_D} cm, {rates.STRESS_P_SAPLING|%} of such trees die each year. After that it is {rates.STRESS_P_MEASURED|%}. The first is read off a curve for birch and fir, past where it was measured. The second is another model's, brought down by counts of beech. {own}
+  math: |
+    young trees a year = most × enough seed × (light ≥ bar) × warm, dry and wet enough
+  numbers: {rates.EST94_P: "chance that a year is good for young trees", rates.EST94_NR: "young trees in a good year | a m²", rates.SLOW_DD: "growth that counts as starving | cm a year", rates.SLOW_YEARS: "years of it before trees die", rates.STRESS_P_SAPLING: "starving saplings that die | a year", rates.STRESS_P_MEASURED: "larger starving trees that die | a year", rates.SAPLING_D: "trunk up to which it is a sapling | cm"}
+- key: deer
+  title: Deer
+  spot: deer
+  ours:
+  - {when: browsing, say: "Eaten {taste} times as readily as birch, up to {reach} m."}
+  - {say: "The deer in this world leave trees alone."}
+  text:
+  - {when: browsing, say: "Deer reach up to {reach} m. Here {one} is eaten {taste} times as readily as birch. A bitten tree loses that share of its year's growth, and some of those bitten bare die. {own}"}
+  - {say: "This world was made with deer that leave trees alone, or with no deer. In a world with browsing on, either of two tastes can be chosen. {own}"}
+- key: growth
+  title: Trunk and height
+  spot: trunk
+  ours: "{d20} cm thick at 20 years, {d40} at 40. {h40} m tall by then, and never over {h_max}."
+  text: Ours adds trunk first and height follows. With every need met it adds up to {peak} cm of trunk a year, a figure set for all trees that {group} alike. In shade it grows taller for its trunk. Light, warmth, drought and wet ground each cut growth, and the cuts are multiplied and then softened by a square root. The charts show {a} {one} in the open with nothing holding it back, which is about how it does on good lowland ground. {own}
+  math: |
+    trunk a year = kG × D × (1 − H ÷ h_max) ÷ (2H + slope × D) × R
+    R = √(light × warmth × drought × wet)
+  numbers: {h_max: "greatest height | m"}
+  extra: [{name: KG_PEAK, what: "most trunk added in a year by trees that {group} | cm", value: peak, src: huber2019projections}]
+  chart: [trunk, height]
+- key: life
+  title: How it dies
+  spot: bark
+  ours:
+  - {when: storm, say: "Of trees {thick}, {dieold|%} a year die of age, and gales take more."}
+  - {when: reset, say: "Of trees {thick}, {dieold|%} a year die of age. Also, all ground is wiped once in {config.disturbance_interval} years."}
+  - {say: "Of trees {thick}, {dieold|%} a year die of age."}
+  text:
+  - {when: storm, say: "The thicker the trunk, the likelier death from age, whatever the years. A gale fells a tree when it pulls harder on the crown than the roots can hold. {hold} {own}"}
+  - {when: reset, say: "The thicker the trunk, the likelier death from age, whatever the years. In this world storms and fires are not shown one by one. Any stand is wiped clean by chance, once in {config.disturbance_interval} years on average. {own}"}
+  - {say: "The thicker the trunk, the likelier death from age, whatever the years. Starving trees die sooner (see Young {many}). {own}"}
+  note:
+  - {when: fire, say: "Fires kill by scorched crown and thin bark. The numbers for that are for {leafed} trees at large."}
+  math: |
+    chance a year = 0.1 × (trunk ÷ d_max)^2.3
+  numbers: {d_max: "greatest trunk | cm", config.disturbance_interval: "mean years between wipings | years"}
+  chart: death
+- key: drought
+  title: Drought
+  spot: roots
+  ours: Grows less as summers dry. Nothing starts or grows once {kdrtol|0} of the water it wants is missing.
+  text:
+  - {when: wet, say: "Ours goes by one number for the year, the share of the water it wants that the soil could not give. Growth falls as that rises, and stops at {kdrtol|0}. No young ones start past it either. The number is one expert's judgement. {own} Roots do not come into it, so deep ones are no help."}
+  - {say: "Ours goes by one number for the year, the share of the water it wants that the soil could not give. Growth falls as that rises, and stops at {kdrtol|0}. No young ones start past it either. The number is one expert's judgement. {own} Roots do not come into it, so deep ones are no help. This world has the same weather every year, so there are no drought years."}
+  math: |
+    drought = 1 − (share of water missing ÷ kdrtol), and 0 past it; growth goes with its square root
+  numbers: {kdrtol: "missing water at which it stops | share of what it wants"}
+  chart: drought
+- key: wet
+  title: Wet ground
+  spot: water
+  ours:
+  - {when: soaks, say: "Can stand in water all summer, and in flood for up to {flood_lim} days a year."}
+  - {when: wet, say: "No young {one} where water stands within 30 cm for more than {wet_days} days of summer."}
+  - {say: "Grows at {wl_tol|%} on ground called fully wet. Which ground is wet is set by its kind."}
+  text:
+  - {when: soaks, say: "Ours counts the summer months with water within 30 cm of the surface, and days of flood. {One} can have the first all summer long and lose nothing. Only over {flood_lim} days of flood in the year does no young {one} start. {own}"}
+  - {when: wet, say: "Ours counts the summer months with water within 30 cm of the surface, and days of flood. Over {wet_days} days of the first or {flood_lim} of the second, no young {one} starts. As the model works by whole months, a single wet month is enough. Past the limit grown trees die too, up to {rates.WET_HAZARD|h} a year when it is far past, a rate counted on alders drowned by beavers. {own}"}
+  - {say: "In this world each kind of ground has a fixed wetness. On ground called fully wet {one} grows at {wl_tol|%}. Floods of {rates.FLOOD_FULL} days a year or more kill {flooded|%} of {many} a year. This is the simpler rule. Real places use one that follows the water month by month. {own}"}
+  faults: The limit comes from a general score for standing in water, not from {one} itself.
+  numbers: {wl_tol: "how well it stands in water, 0 to 1", flood_lim: "flood it is found under in an average year | days", rates.WET_HAZARD: "deaths when far past the limit | a year"}
+- key: soil
+  title: Soil
+  spot: soil
+  ours: Any soil will do. Rich, poor, chalk or bog make no difference to it.
+  text: How rich or sour the soil is does nothing to our {one}. weald has a rule for it, still switched off. {own}
+never:
+- Have good and bad seed years.
+- Grow again from the stump. weald can do this, but it is switched off here.
+- Come into leaf, colour or lose their leaves.
+skipped:
+  Soil food: Growth by how rich the soil is. Written, not switched on yet.
+  Slope for saplings: Growth in shade fitted to measured saplings, in place of the curve above. Being tried.
+tests:
+  text: Our numbers are read from the model as it runs now. {A} {one} in the open, with nothing holding it back.
+# weald's traits of a tree that nothing in our worlds reads.
+unused: [kligha, cast, lc, max_age, gdd5min_est, alpha_min, ntol, est_max, soil_yr, root_depth, ellenberg_r, kddmin, cpa_a1, cpa_b1, cpa_a2, cpa_b2, fol_a1max, fol_a1min, fol_a2, fol_c1, tcmax_est, sat_lim, root_beta, sat_growth, sat_lim_repeated, very_poor_esc, shade_score]
+floods: {rates.FLOOD_FULL: "flood at which harm is full | days a year", rates.FLOOD_HAZARD: "deaths then, of a tree that bears no water | a year"}
+fires: {fire_f: "how high a fire of a strength scorches", bark_slope: "bark for each cm of trunk | cm", bark_0: "bark of the thinnest trunk | cm"}

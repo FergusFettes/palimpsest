@@ -4,12 +4,16 @@
   import { nav } from "./nav.svelte";
   import Page from "./Page.svelte";
   import Past from "./Past.svelte";
+  import Profile from "./Profile.svelte";
+  import Run from "./Run.svelte";
+  import Tree from "./Tree.svelte";
+  import { cap } from "./util";
   import Worlds from "./Worlds.svelte";
 
   onMount(() => nav.route(true));
   $effect(() => {
     const ready = nav.fresh.filter((s) => s.id);
-    document.title = ready.length ? `${ready[0].name} is ready` : !nav.home && app.W ? `${app.W.settings.name ?? "palimpsest"}, ${app.tell(app.year)}` : "palimpsest";
+    document.title = nav.run ? "About this run" : nav.who ? (nav.who === "deer" ? "Red deer" : cap(nav.who)) : ready.length ? `${ready[0].name} is ready` : !nav.home && app.W ? `${app.W.settings.name ?? "palimpsest"}, ${app.tell(app.year)}` : "palimpsest";
   });
   /** After a mouse click the keys go back to the map, so space plays rather than pressing the last button again. */
   function release(e: MouseEvent) {
@@ -19,7 +23,8 @@
 </script>
 
 <svelte:window onclick={release} onhashchange={() => nav.route()} />
-<div id="live" inert={nav.home}><Page /></div>
+<div id="live" inert={nav.home || nav.covered}><Page /></div>
 <Past />
 {#if app.message}<div id="say" class="p" role="status">{app.message}</div>{/if}
 <Worlds />
+{#if nav.run}{#key nav.run}<Run name={nav.run} />{/key}{:else if nav.who === "deer"}<Profile who={nav.who} />{:else if nav.who}{#key nav.who}<Tree who={nav.who} />{/key}{/if}

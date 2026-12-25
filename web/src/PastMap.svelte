@@ -185,6 +185,7 @@
 <section class={["half", { solo, cutting: cut }]} aria-label={H.title} style:--foot="{solo && cut ? foot : 0}px">
   {#if !solo}<header>
     <select aria-label="Run" value={run.name} onchange={(e) => change(e.currentTarget.value)}>{#each list as x (x.name)}<option value={x.name}>{x.title}</option>{/each}</select>
+    <button class="b sm" title="How this run was made (i)" onclick={() => nav.about(run.name)}>About</button>
     <select aria-label="Layer" value={key} onchange={(e) => change(run.name, e.currentTarget.value)}>
       {#each groups as g (g)}<optgroup label={g || "Layers"}>{#each H.layers.filter((l) => (l.group ?? "") === g) as l (l.key)}<option value={l.key}>{l.label}</option>{/each}</optgroup>{/each}
     </select>
@@ -269,6 +270,7 @@
     <div class="p west">
       <FindPlace {found} first={false} />
       <select aria-label="Run" title="Which run of the country is on show" value={run.name} onchange={(e) => change(e.currentTarget.value)}>{#each list as x (x.name)}<option value={x.name}>{x.title}</option>{/each}</select>
+      <button class="b about" title="Its start, its seed, its settings (i)" onclick={() => nav.about(run.name)}>About this run</button>
       <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
       <p class={["faults", { all }]} title={all ? "Click to shorten" : "Click for all of it"} onclick={() => (all = !all)}><b>Known faults.</b> {faults}</p>
       {#if pinned}<Place {run} cell={spotCell} spot={pinned} {frame} {colour} close={() => pin(null)} within>{#if can && spotCell >= 0 && crowned && !over}<button class="b go" onclick={() => can!(Math.round(pinned!.e - 5), Math.round(pinned!.n - 5), H.years_bp[frame], toRef(Math.floor(pinned!.e / 10), Math.floor(pinned!.n / 10)))}>Open these 10 km as a live world</button>{/if}</Place>

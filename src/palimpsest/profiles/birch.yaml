@@ -1,0 +1,58 @@
+# The real birch, with who counted it, and where ours goes wrong. What is not here is in every.yaml.
+name: Birch
+latin: Betula pendula and pubescens
+line: "Silver and downy birch, taken as one kind. First onto open ground, quick to seed, and soon gone."
+words: {one: birch, a: a, many: birches, seeds: seeds, leafed: broadleaved, group: stay under 30 m, hold: "How hard birch holds on is a guess, as no broadleaf has been pulled over to measure it."}
+thick: 50
+parts:
+  frost:
+    real: "Grows to where January averages −20 °C, downy birch −30. Cold springs kill the catkins."
+    life: "Silver birch grows to where January averages −20 °C and downy to −30. Cold springs kill catkins. Both are told without a count (Atkinson 1992)."
+  light:
+    real: "Found alive at 3 % of full light as seedlings, 10 % at 2 m tall and 23 % at 6 m. Over twice what oak needs."
+    fault: "The bar is above where young birches are found alive, and no higher than oak's."
+    while: "bar > 0.15"
+    life: "Young silver birches were found alive down to 3 % of full light as seedlings, 10 % at 2 m tall and 23 % at 6 m (Evstigneev 2018). That is over twice what oak needs."
+    faults: "So ours cannot tell the two apart by light."
+  seed:
+    real: "Flowers at 5 to 10 years. About 900 seeds make one young tree on bare soil, and next to none on old turf."
+    life: "Birch flowers at 5 to 10 years (Atkinson 1992). On bare soil about 900 seeds make one young tree, from 70 to 9,000 by the place. On old turf next to none come up."
+    fault: "Ours bears years too late."
+    while: "first > 15"
+    own: "They land on turf as well as on bare soil."
+  young:
+    real: "Comes up on bare soil and hardly at all in old turf. In soaked soil just-sprouted birch nearly all died."
+    fault: "Ours comes up in turf as well as on bare soil."
+    life: "In soaked soil only 4 of 125 just-sprouted birches lived. On old turf next to none come up."
+  deer:
+    real: "Nine in ten plants were bitten in 15 Scottish birchwoods. In one year it killed no birch."
+    life: "In 15 Scottish birchwoods nine plants in ten were bitten, and in a year that cost birch no lives (Kirkland 2026)."
+    own: "Birch is the measure the others are set by."
+  growth:
+    real: "Planted in Finland, the leading trees were 13 to 17 m tall at 19 to 22 years. Downy birch reaches 25 m."
+    fault: "Ours is about a third too short at 20 years."
+    while: "h20 < 12"
+    life: "In planted silver birch in Finland the leading trees were 13 to 17 m tall at 19 to 22 years. Downy birch grows to 25 m (Atkinson 1992)."
+    faults: "Leading trees are the tallest of a stand, and planted ground is good ground, so part of the gap is that."
+  life:
+    real: "Seldom over 100 years."
+    life: "Birch seldom passes 100 years, by what is told. One near Nottingham was put at 116 or more (Atkinson 1992)."
+  drought:
+    real: "Lost about 56 % of its growth in Bavaria's drought, more than oak or beech."
+    fault: "Ours stands drought just as well as oak."
+    while: "kdrtol > 0.24"
+    life: "In Bavaria's drought of 2018 to 2020 birch lost about 56 % of its growth, more than oak or beech, read off a figure. Many are said to have died in southern England in the summer of 1976 (Atkinson 1992)."
+  wet:
+    real: "With water held 10 cm down for years, downy birch still grew at half to four fifths of its best."
+    life: "Downy birch with water held 10 cm down for years grew at 0.5 to 0.8 of its best. Just-sprouted birch in soaked soil nearly all died."
+  soil:
+    real: "Silver birch on drier, light soils and downy on wetter. Found beside water from pH 3.5 to 7.8."
+    life: "Silver birch keeps to drier, light soils and downy to wetter. In East Anglia birch was found on water from pH 3.5 to 7.8 (Atkinson 1992)."
+    own: "On deep, unfed bog our birch comes in at half its rate, which is a guess."
+    numbers: {poor_peat_entry: "young ones that come in on deep, unfed bog | share"}
+never: [Need bare soil for their seed., Differ between silver and downy birch.]
+tests:
+  rows:
+  - [Height at 20 years, h20, 15, m, "Finland, planted, leading trees", 13 to 17]
+  - [First seed, first, 7.5, years, "Atkinson 1992", 5 to 10]
+  after: "Birch comes first on open ground in our worlds as in real ones, and is crowded out later."

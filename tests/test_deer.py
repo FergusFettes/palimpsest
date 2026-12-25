@@ -168,3 +168,23 @@ def test_each_year_tells_how_the_herd_did():
     assert len(felt["deer"]) == len(felt["warm"]) == 5 and all(0 < f < 25 for f in felt["fat"])
     before = [200, *felt["deer"][:-1]]
     assert [a + n - d for a, n, d in zip(before, felt["born"], felt["died"], strict=True)] == felt["deer"]
+
+
+def test_a_deer_tells_why_it_went_where_it_did():
+    """Expect a filmed herd to live as an unfilmed one, and the last day told to end where the deer stands."""
+    s, plain = Live(ISLAND | dict(deer=100)), build(ISLAND | dict(deer=100))
+    s.world.advance(2 * YEAR)
+    plain.advance(2 * YEAR)
+    d = s.deer
+    assert s.world.digest() == plain.digest() and not deer(plain).kept
+    a, before = d.herd.a, d.herd.digest()
+    for i in range(0, d.herd.n, 9):
+        r = s.why(int(a["ident"][i]), 2 * YEAR - 1)
+        json.dumps(r, allow_nan=False)
+        assert len(r["days"]) == 31 and r["days"][-1]["first"] == a["cell"][i]
+        weighed = [p for p in r["days"][-1]["first_choice"] if p["why"] == "weighed"]
+        if r["days"][-1]["how"] in ("stayed at the first", "topped up at a second"):
+            assert max(weighed, key=lambda p: p["score"])["cell"] == a["cell"][i]
+    assert d.herd.digest() == before
+    assert s.why(0, 2 * YEAR)["none"] == "not kept"
+    assert all(s.why(who, 2 * YEAR - 1)["ended"]["cause"] for who in list(d.ended)[:3])

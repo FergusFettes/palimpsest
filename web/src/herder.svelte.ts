@@ -1,7 +1,8 @@
 // The deer: letting them go, taking them away, and where each one is between two seasons.
 import { app } from "./app.svelte";
-import type { Frame, Herd } from "./types";
-import { fmt } from "./util";
+import { ask } from "./server";
+import type { Day, Frame, Herd, Told } from "./types";
+import { fmt, MONTH } from "./util";
 
 type Shot = Map<number, number>; // animal and kind -> cell
 type Walk = { n: number; who: Uint32Array; kind: Uint8Array; from: Float32Array; to: Float32Array; seen: Uint8Array }; // seen: 1 comes, 2 goes, 3 both
@@ -17,6 +18,15 @@ function spot(who: number, cell: number): [number, number] {
 class Herder {
   many = $state(500);
   herd = $derived(app.E?.h.deer ?? null);
+  chosen = $state.raw<{ who: number; kind: number } | null>(null); // the deer asked about
+  shot = $state(0); // the season it is asked about, in the year on show
+  told = $state.raw<Told | null>(null);
+  at = $state(0); // day of the month told
+  asking = $state(false);
+  here = $state(false); // is it alive in that season
+  day: Day | null = $derived(this.told?.days?.[this.at] ?? null);
+  #asked = 0;
+  #of: Frame | null = null; // the year it was last asked about
   #from: Frame | null = null;
   #slow = true; // settled once a year: changed half way through one, every deer would jump
   #last: Shot = new Map();
@@ -40,7 +50,7 @@ class Herder {
     this.#shots = (f.deer ?? []).map(Herder.read);
     this.#walk.clear();
   }
-  clear() { this.#from = null; this.#last = new Map(); this.#shots = []; this.#walk.clear(); }
+  clear() { this.drop(); this.#from = null; this.#last = new Map(); this.#shots = []; this.#walk.clear(); }
 
   #between(a: number, b: number): Walk {
     const key = a * 16 + b, old = this.#walk.get(key);
@@ -76,21 +86,109 @@ class Herder {
     return out;
   }
 
+  // ---- one of them
+
+  /** A letter for each place weighed on the day on show, the one it woke at first. */
+  letters = $derived.by(() => {
+    const m = new Map<number, string>();
+    for (const r of [...(this.day?.first_choice ?? []), ...(this.day?.second_choice ?? [])]) if (r.why !== "off the map" && !m.has(r.cell)) m.set(r.cell, String.fromCharCode(65 + m.size));
+    return m;
+  });
+  /** The month that ends with a season of the year on show. */
+  #month = (i: number) => app.F!.t - 3 * (this.#shots.length - 1 - i) - 1;
+  seasons() { void app.F; return this.#shots.map((_, i) => MONTH[((this.#month(i) % 12) + 12) % 12].slice(0, 3)); }
+
+  /** Take up the deer drawn under the pointer. False if there is none. */
+  choose(px: number, py: number): boolean {
+    const n = this.#shots.length;
+    if (!n || !app.W || !app.show.deer) return false;
+    const { w, e, size, k, t } = this.#now(app.part), map = app.map;
+    let best = -1, near = Math.max(8, size * 0.45);
+    for (let i = 0; i < w.n; i++) {
+      const [a, b] = map.toPx(w.from[2 * i] + e * (w.to[2 * i] - w.from[2 * i]), w.from[2 * i + 1] + e * (w.to[2 * i + 1] - w.from[2 * i + 1])), d = Math.hypot(a - px, b - py);
+      if (d < near) { near = d; best = i; }
+    }
+    if (best < 0) return false;
+    const s = t < 0.5 && k > 0 ? k - 1 : k;
+    if (app.playing) app.setPlay(false);
+    app.pick = null;
+    this.chosen = { who: w.who[best], kind: w.kind[best] };
+    this.season(s);
+    return true;
+  }
+  /** Ask again where the year or the season on show is no longer the one asked about. */
+  again() { if (this.chosen && (this.#of !== app.F || app.part !== (this.shot + 1) / this.#shots.length)) this.season(this.#shots.length - 1); }
+  drop() { this.chosen = null; this.told = null; this.#asked++; }
+
+  /** Show the herd as one season left it, and ask how the month before went for the chosen one. */
+  async season(i: number) {
+    const c = this.chosen, n = this.#shots.length;
+    if (!c || !n) return;
+    this.shot = i; this.#of = app.F;
+    this.#slow = true;
+    app.part = (i + 1) / n;
+    const mark = ++this.#asked, last = this.told?.days && this.at < this.told.days.length - 1 ? this.at : 99, seen = [0, 1, 2].find((k) => this.#shots[i].has(c.who * 4 + k));
+    this.here = seen !== undefined;
+    if (seen !== undefined && seen !== c.kind) this.chosen = { who: c.who, kind: seen };
+    this.told = null; this.asking = true;
+    app.map.draw();
+    try {
+      const told = await ask<Told>(app.at("why"), { who: c.who, month: this.#month(i) });
+      if (mark !== this.#asked) return;
+      this.at = Math.min(last, (told.days?.length ?? 1) - 1);
+      this.told = told;
+    } catch (e) { if (mark === this.#asked) app.say((e as Error).message); } finally { if (mark === this.#asked) this.asking = false; }
+  }
+
+  /** Its days so far that month, its home, and the places it weighed on the day on show. */
+  #trail(x: CanvasRenderingContext2D) {
+    const { told, day } = this, W = app.W!, map = app.map, k = W.cell_m * map.cam.s;
+    const mid = (c: number) => map.toPx(((c % W.nx) + 0.5) * W.cell_m, (Math.floor(c / W.nx) + 0.5) * W.cell_m);
+    if (!told?.days || app.playing) return;
+    const line = (p: [number, number][], c: string, w: number) => { x.beginPath(); p.forEach(([a, b], i) => (i ? x.lineTo(a, b) : x.moveTo(a, b))); x.strokeStyle = "#f7f6f0"; x.lineWidth = w + 2.5; x.stroke(); x.strokeStyle = c; x.lineWidth = w; x.stroke(); };
+    x.lineJoin = x.lineCap = "round";
+    const went = told.days.slice(0, this.at + 1).filter((d) => d) as Day[];
+    if (went.length > 1) line(went.map((d) => mid(d.first)), "#1c273399", 1.2);
+    if (told.home) {
+      const [a, b] = map.toPx(...told.home);
+      x.setLineDash([4, 4]); x.beginPath(); x.arc(a, b, 11, 0, 7); x.strokeStyle = "#f7f6f0"; x.lineWidth = 4; x.stroke(); x.strokeStyle = "#1c2733"; x.lineWidth = 1.5; x.stroke(); x.setLineDash([]);
+    }
+    if (!day) return;
+    line([day.start, day.first, ...(day.how === "topped up at a second" ? [day.second] : [])].map(mid), "#b0134f", 2.5);
+    x.font = "600 11px 'Avenir Next',sans-serif"; x.textAlign = "center"; x.textBaseline = "middle";
+    const done = new Set<number>();
+    [...day.first_choice, ...day.second_choice].forEach((r) => {
+      if (!this.letters.has(r.cell) || done.has(r.cell)) return;
+      done.add(r.cell);
+      const [a, b] = mid(r.cell), on = r.cell === day.first || (r.cell === day.second && day.how === "topped up at a second");
+      if (k > 6) { x.strokeStyle = on ? "#b0134f" : "#1c2733"; x.lineWidth = 1.5; x.strokeRect(a - k / 2, b - k / 2, k, k); }
+      x.beginPath(); x.arc(a, b, 8.5, 0, 7); x.fillStyle = on ? "#b0134f" : r.score === null ? "#8d948f" : "#1c2733"; x.fill(); x.strokeStyle = "#f7f6f0"; x.lineWidth = 1.5; x.stroke();
+      x.fillStyle = "#fffbf0"; x.fillText(this.letters.get(r.cell)!, a, b + 0.5);
+    });
+    x.textAlign = "start"; x.textBaseline = "alphabetic";
+  }
+
+  #now(part: number) {
+    const n = this.#shots.length, slow = this.#slow, at = part * n, k = Math.min(n - 1, Math.floor(at + 1e-6));
+    const w = slow ? this.#between(k - 1, k) : this.#between(-1, n - 1), t = slow ? Math.max(0, Math.min(1, at - k)) : part;
+    return { w, t, k: slow ? k : n - 1, e: t * t * (3 - 2 * t), size: Math.max(7, Math.min(44, 6 + 60 * app.map.cam.s)) };
+  }
+
   /** Draw them, `part` of the way through the year on show. */
   marks(x: CanvasRenderingContext2D, part: number) {
     const n = this.#shots.length;
     if (!n || !app.W) return;
-    const slow = this.#slow, at = part * n, k = Math.min(n - 1, Math.floor(at));
-    const w = slow ? this.#between(k - 1, k) : this.#between(-1, n - 1), t = slow ? Math.min(1, at - k) : part, e = t * t * (3 - 2 * t);
-    const map = app.map, s = map.cam.s, size = Math.max(7, Math.min(44, 6 + 60 * s)), W = map.el.clientWidth, H = map.el.clientHeight;
+    const map = app.map, { w, e, size } = this.#now(part), W = map.el.clientWidth, H = map.el.clientHeight;
     for (let i = 0; i < w.n; i++) {
       const dx = w.to[2 * i] - w.from[2 * i], [a, b] = map.toPx(w.from[2 * i] + e * dx, w.from[2 * i + 1] + e * (w.to[2 * i + 1] - w.from[2 * i + 1]));
       if (a < -20 || b < -20 || a > W + 20 || b > H + 20) continue;
       x.globalAlpha = w.seen[i] === 3 ? 1 : w.seen[i] === 1 ? e : 1 - e;
       const pic = picture(w.kind[i], dx ? dx > 0 : (w.who[i] & 1) === 1), z = size * (w.kind[i] === 2 ? 0.7 : 1);
       x.drawImage(pic, a - z / 2, b - z / 2, z, z);
+      if (w.who[i] === this.chosen?.who && x.globalAlpha > 0.5) { x.beginPath(); x.arc(a, b, z / 2 + 5, 0, 7); x.lineWidth = 4; x.strokeStyle = "#f7f6f0"; x.stroke(); x.lineWidth = 2; x.strokeStyle = "#b0134f"; x.stroke(); }
     }
     x.globalAlpha = 1;
+    if (this.chosen) this.#trail(x);
   }
 
   /** How many stand in these cells at the end of the year on show. */

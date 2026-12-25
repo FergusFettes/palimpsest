@@ -97,6 +97,12 @@ class Hub:
             if self.britain is None:
                 self.britain = pack(*overview())
             return self.britain, "bin"
+        if path == "/run-told":
+            from .making import beside, told
+
+            if q.get("name") not in [x["name"] for x in histories(self.root)]:
+                raise ValueError("no such history")
+            return js(told(self.history(q["name"])["run"], beside(self.root, q["name"])))
         if path in ("/nation", "/nation-layer"):
             from .nation import britain
             from .session import pack
@@ -127,6 +133,17 @@ class Hub:
             if path == "/history-means":
                 return js(self.means(q["name"], [str(k) for k in q["keys"]]))
             return pack({}, [h.layer(str(q["key"]))]), "bin"
+        if path == "/profile":
+            from .profiles import profile
+            from .profiles.trees import TREES, tree
+
+            name = str(q.get("name", "deer"))
+            return js((tree if name in TREES else profile)(name, q.get("settings")))
+        if path == "/curves":
+            from .profiles import _values, world
+            from .profiles.curves import curves
+
+            return js(curves(_values(world(q.get("settings"))), q.get("deer") or {}))
         if path == "/find":
             from .models.places import find
 
@@ -168,6 +185,8 @@ class Hub:
         if what == "hurry":
             s.hurry = True  # without the lock, which the packet holds
             return js({"ok": True})
+        if what == "why":
+            return js(s.why(int(q["who"]), int(q["month"])))
         if what == "save":
             return js(s.save(self.root, str(q.get("name", ""))))
         if what == "keep-start":

@@ -41,7 +41,7 @@
   });
 
   $effect(() => { // everything `marks` draws, apart from the camera
-    void [app.tool, app.radius, app.pick, app.E, app.drift, app.dragging, app.climate, app.void, painter.stroke, painter.mask, painter.mode, painter.shape, seeder.edges, seeder.amount, lighter.wind, lighter.source];
+    void [herder.chosen, herder.told, herder.at, app.tool, app.radius, app.pick, app.E, app.drift, app.dragging, app.climate, app.void, painter.stroke, painter.mask, painter.mode, painter.shape, seeder.edges, seeder.amount, lighter.wind, lighter.source];
     if (app.tool !== "look" || app.radius) void app.hover;
     app.map?.draw();
   });
@@ -114,8 +114,12 @@
     if (painter.stroke) return painter.up();
     const clicked = drag && !app.dragging;
     drag = null; app.dragging = false; app.climate = false;
-    if (clicked && e.button === 2) app.pick = null;
-    else if (clicked && app.E) app.choose(e.offsetX, e.offsetY);
+    if (clicked && e.button === 2) { app.pick = null; herder.drop(); }
+    else if (clicked && app.E) {
+      if ((app.tool === "look" && !app.radius || app.tool === "deer") && herder.choose(e.offsetX, e.offsetY)) return;
+      herder.drop();
+      app.choose(e.offsetX, e.offsetY);
+    }
   }
 
   const cancel = () => { drag = null; app.dragging = false; painter.stroke = null; };
