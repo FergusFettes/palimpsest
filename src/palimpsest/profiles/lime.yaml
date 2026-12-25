@@ -1,0 +1,52 @@
+# The real small-leaved lime, with who counted it, and where ours goes wrong. What is not here is in every.yaml.
+name: Small-leaved lime
+latin: Tilia cordata
+line: "The great shade tree of the old lowland woods. Its stools have no known end, but it sets good seed only in warm summers."
+words: {one: lime, a: a, many: limes, seeds: seeds, leafed: broadleaved, group: reach 30 m, hold: "How hard lime holds on is a guess, as no broadleaf has been pulled over to measure it."}
+thick: 60
+parts:
+  frost:
+    real: "Unhurt at −48 °C in Russia, and its young leaves at −7 in May. Its flowers die at −1 to −2."
+    life: "Lime stood −48 °C unhurt in Russia. Its young leaves were unhurt at −7 °C in May, when ash's were killed, but its flowers die at −1 to −2 °C (Pigott 1991)."
+    own: "The limit for young ones is far too mild for a tree that stands −48 °C, but does not bind in Britain."
+  light:
+    real: "Found alive at 0.8 % of full light at 2 m tall and 1 % at 6 m, as deep as elm."
+    fault: "Young limes live in far deeper shade than ours can start in."
+    while: "bar > 0.05"
+    life: "Young limes were found alive at 0.8 % of full light at 2 m tall and 1 % at 6 m, as deep as elm (Evstigneev 2018)."
+    own: "Its leaf is counted as beech's and oak's."
+  seed:
+    real: "Good crops need warm summers. The Midlands and south had 8 or more in 16 years, the north-west 1."
+    life: "Lime's flowers need warm summers to set seed. In the Midlands and south at least 8 years of 16 gave a good crop, and in the north-west 1 of 16."
+    ours: "From {first} years in the open, {seed_m2|n} a m² of crown, but none where summer is too cool."
+    own: "It sets none where the warmest month averages under {tw_seed} °C. How far they fly is ash's figure, lent."
+  young:
+    real: "Young limes can live in deep shade. How many seeds make one was never counted."
+    life: "Young limes can live in deep shade. How many seeds make one young tree was never counted."
+  deer:
+    real: "In a German beech wood it was eaten roughly 1.2 times as readily as birch would be, by way of aspen."
+    life: "A German beech wood, where most of the deer are roe, had no birch. Put on the same scale by way of aspen, lime there was eaten roughly 1.2 times as readily as birch would be (Ohse 2017). The Scottish study did not count it."
+    own: "In the Scottish table lime is a guess."
+  growth:
+    real: "The tallest found in a British wood was 39.7 m. In Poland they reach 35."
+    life: "The tallest lime found in a British wood was 39.7 m, and in Poland they reach 35 (Pigott 1991). No count of its height by age is held yet."
+  life:
+    real: "In an old Russian wood 0.2 to 0.35 in 100 died a year. A stool has no known end."
+    life: "In an old Russian wood 0.2 to 0.35 in 100 limes died each year from 10 cm thick up, far fewer than oaks. Stools and fallen trees go on sprouting past 200 to 300 years, and no end to a stool is known (Pigott 1991)."
+  drought:
+    real: "The evidence is split. English limes kept their leaves in 1976, but in Bavaria it lost the most growth of 16 kinds, 73 %."
+    life: "In 1976 English limes kept their leaves where birch dropped its (Pigott 1991, told without a count). In Bavaria's drought of 2018 to 2020 lime lost the most growth of 16 kinds, 73 %."
+    own: "It sides with England."
+  wet:
+    real: "On the Rhine it grows where floods come 3.5 days a year, 22 at most. In England it leads on clays wet in winter."
+    life: "On the upper Rhine lime grows where floods come about 3.5 days in an average year, and 22 at most (Dister 1983). In England it leads on clays that are wet in winter."
+    own: "The 3.5 days is given to the model, so it is no test of it."
+  soil:
+    real: "Best over pH 5 to 6. On sour sand at Białowieża it stays at 3 to 4 m, and passes 30 on brown earth beside it."
+    fault: "A gap. Bare, sour sand should stunt it."
+    life: "Lime grows from pH 4 to 8, best over 5 to 6. At Białowieża it is stunted at 3 to 4 m on sour sand and over 30 m tall on brown earth beside it. On a better sand in Poland, at pH 4.3, it outgrew oak."
+never: [Sprout from a fallen trunk.]
+tests:
+  rows:
+  - [Deaths at 60 cm thick, dieoldpc, 0.2, "% a year", "one Russian wood over 30 years, all causes, wind too; ours of age only", 0.04 to 1.1]
+  after: "Lime is one of the few whose seed our model ties to summer warmth."

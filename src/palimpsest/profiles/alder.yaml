@@ -1,0 +1,52 @@
+# The real alder, with who counted it, and where ours goes wrong. What is not here is in every.yaml.
+name: Alder
+latin: Alnus glutinosa
+line: "The tree of standing water. It is quick, short-lived and thirsty, and makes its own nitrogen."
+words: {one: alder, a: an, many: alders, seeds: seeds, leafed: broadleaved, group: stay under 30 m, hold: "How hard alder holds on is a guess, as no broadleaf has been pulled over to measure it."}
+thick: 50
+parts:
+  frost:
+    real: "Grown trees are said to bear −49 °C. Late frost hurts the seedlings."
+    life: "Grown alders are said to bear −49 °C, and spring frost seldom strips them. Seedlings are hurt by late frost (McVean 1953)."
+    own: "Both limits are guesses for alder, and neither binds in Britain."
+  light:
+    real: "Judged to need about 5 % of full light in its first year, and 20 % to go on living."
+    life: "A seedling is judged to need about 5 % of full light in its first year and 20 % to go on living (McVean 1956), and a later review bears that out (Claessens 2010)."
+    fault: "Ours starts in deeper shade than a real one is judged to live in."
+    while: "bar < 0.15"
+  seed:
+    real: "A tree sheds some 240,000 seeds in a middling year, by a rough estimate. They are said to float for up to a year."
+    life: "A tree bears about 4,000 catkins in a middling year with some 60 seeds in each, so about 240,000, worked out from a rough estimate (McVean 1953). They are said to float for a year (Claessens 2010)."
+    fault: "Ours do not float, so no stream carries them."
+  young:
+    real: "Comes up on bare or broken wet ground. Of 87 seedlings in alder's own wood none saw a second spring."
+    life: "Alder comes up on bare or broken wet ground. On fen turf there were 17 to 37 first-year seedlings a m² in autumn, in the thick places only. A bare ring of 3 to 4 m always lay between a parent and the first sapling. Of 87 seedlings in its own wood none saw a second spring, so it cannot follow itself."
+    fault: "Ours needs no bare ground."
+  deer:
+    real: "No count was found that sets alder beside birch."
+    life: "No count was found that sets alder beside birch, so its place in either table is a guess."
+    own: "For alder both are guesses, at half of birch."
+  growth:
+    real: "Half its full height by 25 years. Said to be 3 to 12 m wild in Britain, 18 to 24 planted, and 35 at most."
+    life: "Alder has half its full height by 25 years (Claessens 2010). Wild trees in Britain are said to be 3 to 12 m tall and planted ones 18 to 24 (McVean 1953). On the best ground in central Europe it is said to reach 35 m and a trunk of 1 m."
+  life:
+    real: "Said to live 100 to 160 years at most, with a heart that rots from 50 to 70."
+    life: "Alder is said to live 100 to 160 years at most, and on poor ground perhaps 20 to 25. The heart begins to rot at 50 to 70 years. The stump sprouts again, and how long a stool can last is not known (Claessens 2010, McVean 1953)."
+  drought:
+    real: "Lost about 65 % of its growth in Bavaria's drought, second only to lime."
+    life: "In Bavaria's drought of 2018 to 2020 alder lost about 65 % of its growth, second only to lime. Without ground water to reach it is said to need over 1,500 mm of rain a year (Claessens 2010)."
+    own: "It makes alder the thirstiest of all, as it should be."
+  wet:
+    real: "Just sprouted on soaked soil, 38 of 120 lived, against 4 of 125 birches. A little older, all lived through 8 weeks of it."
+    life: "Just sprouted on soaked soil 38 of 120 alders lived, against 4 of 125 birches. Seedlings a little older all lived through 8 weeks of it."
+  soil:
+    real: "From pH 4.2 to 7.5. Its roots feed it nitrogen from the air."
+    fault: "A gap. Ours gets nothing from its own nitrogen."
+    life: "Alder grows from pH 4.2 to 7.5. It feeds itself nitrogen from the air, through knots on its roots (Claessens 2010)."
+    own: "On deep, unfed bog no young alder comes in, as planters found there."
+    numbers: {poor_peat_entry: "young ones that come in on deep, unfed bog | share"}
+never: [Let its seed drift on water., Take nitrogen from the air.]
+tests:
+  rows:
+  - [Height at 25 years, half25, 50, "% of full", "Claessens 2010"]
+  after: "What real British alder woods are made of is kept to judge the model, so it is not shown here."

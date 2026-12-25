@@ -1,0 +1,54 @@
+# The real pine, with who counted it, and where ours goes wrong. What is not here is in every.yaml. Nothing here comes from the shut pinewoods.
+name: Scots pine
+latin: Pinus sylvestris
+line: "The tree of poor, sour, open ground. What is told of real ones here comes from abroad, as the old Scottish pinewoods are kept shut to test the model on."
+words: {one: pine, a: a, many: pines, seeds: seeds, leafed: needle, group: reach 30 m, hold: "How hard pine holds on comes from 71 Scots pines pulled over at five places."}
+thick: 60
+parts:
+  frost:
+    real: "Not looked up yet."
+    life: "Nothing is held on this yet, so the page leaves a gap."
+  light:
+    real: "Found alive at 6 % of full light as seedlings, 14 % at 2 m tall and 34 % at 6 m. That is more than any other of the six kinds measured."
+    fault: "Pine shares its bar with oak and birch."
+    while: "bar > 0.25"
+    life: "Young pines were found alive down to 6 % of full light as seedlings, 14 % at 2 m tall and 34 % at 6 m, the most light-hungry of six kinds (Evstigneev 2018). Its own woods are never dark. From 15 to 81 % of the sun's light reaches the ground."
+    faults: "So ours cannot tell by light which of the three goes first."
+  seed:
+    real: "About 700 seeds make one young tree in the open. 2 in 100 come up on untouched ground, and 10 to 38 on bare soil."
+    life: "About 700 seeds make one young tree in the open, from 300 to 3,500, with a guess in the last step. Of seeds sown 2 in 100 came up on untouched ground and 10 to 38 on bare soil."
+    fault: "Ours bears far too early. Its own number says 15 years."
+    while: "first < 8"
+    faults: "It bears by height, and in the open ours has that height much sooner."
+    own: "They land on turf as well as on bare soil. How early it bears is a guess."
+  young:
+    real: "Of young pines overtopped by others, about 9 in 100 die each year."
+    life: "About 9 in 100 overtopped young pines die in a year, whatever their growth."
+  deer:
+    real: "Under a Dutch pinewood with deer, young oaks failed while pine and beech came through."
+    life: "On the Veluwe, under pine with red deer, roe and boar, young oaks failed while pine and beech came through in ten years. No count was found that sets pine beside birch."
+    own: "For pine both are guesses, at half of birch."
+  growth:
+    real: "In Sweden the leading trees were 8 m tall at about 22 years."
+    life: "In never-thinned stands at four places in Sweden the leading trees were 8 m tall at about 22 years. It is not told whether those run from seed or from planting. Sweden is colder than Britain, too. No figure is held for old ones."
+  life:
+    real: "No age is held yet that is free of the shut pinewoods."
+    life: "No age or death count is held yet that is free of the shut pinewoods, so the page leaves a gap."
+  drought:
+    real: "Lost 43 % of its growth in Bavaria's drought, about as much as oak."
+    life: "In Bavaria's drought of 2018 to 2020 pine lost 43 % of its growth, about as much as oak."
+    own: "It makes pine the hardiest of all, which Bavaria does not bear out."
+  wet:
+    real: "With water held 10 cm down for years, old pines on poor peat grew at two thirds or more of their best."
+    life: "With water held 10 cm down for years, old pines on poor peat grew at 0.65 to 0.95 of their best. Of planted seedlings a third lived three summers with water at 7 cm, and nine in ten at 43 cm."
+  soil:
+    real: "Keeps to the sourest ground. In the Vosges it is found on 31 % of very poor ground and under 3 % of rich."
+    fault: "A gap. Ours has no edge on poor ground but on bog."
+    life: "Pine has nearly the sourest ground of the British trees. In the Vosges the chance of finding it is 31 % on very poor ground and under 3 % on rich, worked out from the paper's curves. That may be where other trees leave it room."
+    own: "On deep, unfed bog pine comes in at its full rate, where most trees are held back, as foresters found."
+    numbers: {poor_peat_entry: "young ones that come in on deep, unfed bog | share"}
+never: [Need bare soil for their seed.]
+tests:
+  rows:
+  - [Height at 22 years, h22, 8, m, "Sweden, leading trees, about 22 years; colder than here"]
+  after: "The nine old pinewoods of Scotland are kept back for one fair test of the whole model, so none of their trees are told of here."

@@ -14,13 +14,18 @@ def grown():
     return trees_of()
 
 
-@pytest.mark.parametrize("name", TREES)
-def test_every_trait_our_worlds_read_is_told(name, grown):
+@pytest.fixture(scope="module")
+def reads(grown):
     from weald.core.reads import trait_reads
     from weald.processes import rates
 
     lib = grown.runner.lib
-    assert gaps(name, trait_reads(grown.runner, lib.arrays(rates.BOUND_TRAITS) | lib.optional(rates.OPTIONAL_TRAITS))) == []
+    return trait_reads(grown.runner, lib.arrays(rates.BOUND_TRAITS) | lib.optional(rates.OPTIONAL_TRAITS))
+
+
+@pytest.mark.parametrize("name", TREES)
+def test_every_trait_our_worlds_read_is_told(name, reads):
+    assert gaps(name, reads) == []
 
 
 @pytest.mark.parametrize("name", TREES)
