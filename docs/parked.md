@@ -37,3 +37,5 @@ Looked at and left alone, 24 December 2026:
 
 - **wold copies to take** (wold-engine, 2026-12-25): next time `provenance/walk.py` or `cards.py` is touched, take wold main's: READ also allows own, standard and data; `cards(build=True)` and `cards --build` run the building part of every check with the test halves shut and no look counted.
 - wold's `held_up` takes `gradient=0.5` (d7a098c, off by default): water let down at half its weight. Better on till (0.44 for a measured 0.45), worse on mudstone. A gale trial on till runs both.
+- **One reach of seed for all cell sizes, when the pins move and before any zoom** (orch, 25 Dec 2026): `support_m=max(300, 1.5 x cell)` in `models/trees.py` and `models/floor.py` lets seed carry further on coarser cells, so a wood spreads by the size of its squares. Name one.
+- **No run goes on from a saved state until weald mends it** (orch, 25 Dec 2026): a restart loses the 20-year weather means, silently. That holds for `KEEP=1` with `"resume": true` in `tools/fast_britain.sh`, and for saved worlds with yearly weather.
