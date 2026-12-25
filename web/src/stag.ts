@@ -83,6 +83,6 @@ export function herd(): Picture {
   deer(s, 322, g + 1, { high: 0.68, antlers: false, mane: 0, head: "up", calf: true }, roll, 1);
   for (let i = 0; i < water - 4; i++) { s.set(i, g, GREEN[(i * 7) % 4]); if (roll() < 0.6) s.set(i, g - 1, GREEN[i % 3]); if (roll() < 0.3) s.set(i, g - 2, GREEN[(i + 1) % 3]); }
   for (let i = 0; i < 36; i++) { const x = 24 + roll() * 345; if (roll() < 0.55) plant(s, x, g + 1, 4 + roll() * 5, GREEN, roll); else plant(s, x, g + 1, 6 + roll() * 5, HEATH, roll, roll() < 0.7 ? "#9a5c86" : "#b77aa3"); }
-  const at: Picture["at"] = { antlers: [74, g - 118], mouth: [48, g - 71], neck: [70, g - 60], body: [104, g - 52], coat: [118, g - 62], legs: [78, g - 14], tree: [tree + 1, g - 84], grazing: [180, g - 17], belly: [246, g - 38], calf: [342, g - 28], hooves: [140, g - 4], stream: [390, g + 6] };
+  const at: Picture["at"] = { antlers: [69, g - 118], mouth: [48, g - 71], neck: [70, g - 60], body: [104, g - 52], coat: [118, g - 62], legs: [78, g - 14], tree: [tree + 1, g - 84], grazing: [180, g - 17], belly: [246, g - 38], calf: [342, g - 28], hooves: [140, g - 4], stream: [390, g + 6] };
   return { w, h, px: s.px, at, ground: g };
 }

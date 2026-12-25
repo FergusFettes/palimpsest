@@ -5,7 +5,10 @@
   import type { Chart, Knob } from "./Curve.svelte";
   import Icon from "./Icon.svelte";
   import { nav } from "./nav.svelte";
+  import Figure from "./Figure.svelte";
+  import type { Box } from "./Figure.svelte";
   import { ask } from "./server";
+  import { FINE, herd } from "./stag";
   import { untrack } from "svelte";
   import { cap, date } from "./util";
   import Who from "./Who.svelte";
@@ -15,11 +18,12 @@
   type Num = From & { value: Value; what: string; unit: string; rows: string[] | null; range: string };
   type Rule = { title: string; text: string; math: string; note: string; fault: string; numbers: Num[]; inner: { value: number; what: string }[]; from: From[] };
   type Told = {
-    name: string; latin: string; line: string; switches: string; parts: { key: string; title: string; off: string; said: string; rules: Rule[] }[]; never: string[]; off: { title: string; text: string }[];
+    name: string; latin: string; line: string; switches: string; boxes: (Box & { to: string })[]; parts: { key: string; title: string; off: string; said: string; rules: Rule[] }[]; never: string[]; off: { title: string; text: string }[];
     tests: { when: string; text: string; rows: [string, string, string][]; after: string }; kinds: Record<string, number>; settings: { body: string; browsing: string; held: number | null; floor: string };
     sources: Record<string, { authors: string; year: string; title: string; link: string }>;
   };
   let { who }: { who: string } = $props();
+  const pic = herd();
 
   const KINDS: Record<string, [string, string]> = {
     measured: ["#1f5a4c", "worked out from data by wights itself"], published: ["#2d6f97", "as the source has it"], adapted: ["#7a93a0", "changed from a source"],
@@ -63,6 +67,7 @@
     <label><input type="checkbox" bind:checked={all} /> Show all numbers</label>
     <button class="b sm" onclick={() => nav.shut()}>Close <kbd>Esc</kbd></button>
   </header>
+  {#if p}<Figure {pic} boxes={p.boxes} go={(k) => go(p!.boxes.find((b) => b.key === k)!.to)} scale={["To scale: a stag, a hind and her calf, and a young birch", `Each cell is ${(100 / FINE).toFixed(1)} cm`]} label="A stag, a hind and her calf beside a young birch and a stream" />{/if}
   {#if knobs.length}
     <div class="try"><b>Try a deer</b>
       {#each knobs.filter((k) => HELD.includes(k.key)) as k (k.key)}{let v = $derived(deer[k.key] ?? k.value)}
@@ -88,7 +93,7 @@
             <h2>{s.title}</h2>
             {#if s.off}<p class="flag">{s.off}</p>{/if}{#if s.said}<p class="sub">{s.said}</p>{/if}
             {#each s.rules as r (r.title)}
-              <article>
+              <article id="p-{r.title}">
                 <div class="say"><h3>{r.title}</h3><p>{r.text}</p>{#if r.note}<p>{r.note}</p>{/if}{#if r.fault}<p class="flag"><b>Known fault.</b> {r.fault}</p>{/if}</div>
                 <div class="show">
                   {#if r.math}<pre>{r.math}</pre>{/if}
