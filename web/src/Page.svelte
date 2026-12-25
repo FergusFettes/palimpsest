@@ -32,7 +32,7 @@
 
   function keys(e: KeyboardEvent) {
     const t = e.target as HTMLInputElement;
-    if ((/INPUT|SELECT|TEXTAREA/.test(t.tagName) && !["range", "checkbox"].includes(t.type)) || document.querySelector("dialog[open]") || nav.home || nav.moving || e.metaKey || e.ctrlKey || !app.W) return;
+    if ((/INPUT|SELECT|TEXTAREA/.test(t.tagName) && !["range", "checkbox"].includes(t.type)) || document.querySelector("dialog[open]") || nav.home || nav.moving || nav.who || e.metaKey || e.ctrlKey || !app.W) return;
     const zoom = (f: number) => app.map.zoom(f, app.map.el.clientWidth / 2, app.map.el.clientHeight / 2);
     if (e.key === " " && t.tagName !== "BUTTON") { e.preventDefault(); app.togglePlay(); }
     else if (e.key >= "1" && e.key <= "9") { const k = app.tools[+e.key - 1]; if (k) app.setTool(k); }

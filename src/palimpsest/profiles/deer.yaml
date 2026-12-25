@@ -1,0 +1,299 @@
+# What the deer page says. Every {name} is filled from the running code, so a number is never written here. Numbers: name of a field of wights' Species, or module.name; then what it is | its unit.
+# rules: names in wights' records. when: browsing, held, floor (weald's plants), stand-in, albon or by-eye; without it, always.
+name: Red deer
+latin: Cervus elaphus
+line: Every deer here is one animal, followed a day at a time from birth to death. Nothing steers the herd as a whole; what you see on the map is what these rules add up to.
+parts:
+- key: itself
+  title: What it is
+  rules:
+  - title: One animal, for life
+    text: Each deer has its own sex, age, mother, muscle, fat, home and, for a hind, calf and pregnancy. Never short of food, a hind would carry {adult_lean_f} kg without her fat and a stag {adult_lean_m}. Some are born to grow larger or to burn more than others. That is drawn once, for life, and not inherited.
+    math: |
+      full lean weight = that of its sex × exp(build × z₁)
+      upkeep = usual upkeep × exp(vary × z₂)
+      z₁ and z₂ are drawn at birth from a normal spread
+    rules: [size of an animal for life]
+    numbers: {adult_lean_f: "a hind's lean weight, never short of food | kg", adult_lean_m: "a stag's | kg", build: "spread of full size between animals", vary: "spread of upkeep between animals"}
+  - title: The day and the season
+    text: Everything runs on the length of the day, highest on 21 June and lowest in midwinter. A deer lives day by day, in this order. Food grows, it sizes up its need, chooses where to go, eats, pays for the day, may die, and then may breed, leave home or give birth. The page shows the deer month by month and season by season, but the days underneath are real.
+    math: |
+      sun = cos(2π (day − 172) / 365)
+      1 at midsummer, −1 at midwinter
+    rules: [calendar]
+  - title: Luck
+    text: Every throw of the dice is tied to the animal, the day and what it is for. The same world with the same seed gives the same deer doing the same things, and one deer more does not change the luck of the others.
+    math: |
+      u = hash(seed, animal, day, use)
+    rules: [chance keyed by animal and day, uses of chance in a month]
+- key: needs
+  title: What it needs
+  rules:
+  - title: Upkeep
+    text: Staying alive costs energy by weight, but less than in proportion, so a small deer burns more for its size. It costs {keep_summer} MJ for each unit in midsummer and {keep_winter} in midwinter, as deer slow down in winter. A deer whose fat is under {thrift_fat|%} of its weight saves, down to {thrift|%} less when it has none.
+    math: |
+      upkeep = keep × weight^0.75 × (1 − thrift × (1 − min(1, fat share / thrift_fat)))
+      keep swings with the sun between keep_winter and keep_summer
+    rules: [scaling by weight]
+    numbers: {keep_summer: "upkeep at midsummer | MJ a day per kg^0.75", keep_winter: "upkeep at midwinter | MJ a day per kg^0.75", thrift: "share a deer with no fat does without", thrift_fat: "fat share from which it spends in full"}
+  - title: Cold
+    text: Heat is lost through the coat as the air cools, taken as {supply.wind} degrees colder than it is, for wind. Grown deer of {hardy} kg or more pay nothing extra, as their upkeep already holds a hill winter. Calves and small deer pay the difference. Woodland keeps off {standin.SHELTER[3]|%} of it, grassland {standin.SHELTER[0]|%}, open heath {standin.SHELTER[1]|%} and wet ground none. There is no snow and no rain on them.
+    math: |
+      loss(kg) = heat × (warm − air) × kg^−0.25
+      cold = weight^0.75 × max(0, loss(weight) − max(upkeep per kg^0.75, loss(hardy))) × (1 − shelter)
+    numbers: {heat: "heat lost through the coat | MJ a day per degree per kg^0.5", warm: "air in which none is lost | °C", hardy: "weight that feels no ordinary cold | kg", supply.wind: "taken off the air for wind | °C", standin.SHELTER: "share of cold kept off by grassland, heath, wet ground, wood"}
+  - title: Walking
+    text: Each metre walked is paid for out of fat, from yesterday's place to today's first and on to its second. For a deer of 70 kg, 5 km costs about {walk|walk5} MJ, a small part of a day's upkeep.
+    math: |
+      cost = walk × weight × metres
+    numbers: {walk: "energy to walk | MJ per kg per m"}
+- key: goes
+  title: Where it goes
+  rules:
+  - title: Six places a day
+    text: Each morning a deer thinks of {looks} places near its home, and of where it is. It does not know the whole map. It takes the place that looks best. Food there is what a full day's feeding would bring this animal, from that ground, that day. Cold and the walk are taken off, and a little luck is added, as no deer judges perfectly. Home is a point, and 95 in 100 of the places lie within {range_f} m of it for hinds and {range_m} m for stags.
+    math: |
+      score = energy from a day's feeding there − cold there − walk × weight × metres + luck
+      luck = −fickle × ln(−ln u)
+    rules: [places to feed]
+    numbers: {looks: "places thought of each day", range_f: "radius of a hind's range | m", range_m: "radius of a stag's | m", fickle: "spread of the error in judging a place | MJ"}
+  - title: A second place
+    text: It then looks again at the other places it thought of and goes on to one that same day if topping up there pays for the walk.
+    math: |
+      second place if  score(first and second together) > score(first alone)
+    fault: On a day with two places a deer can bite off a full day's worth in each, so up to two days' grass. This is a known fault, still open.
+    numbers: {one_day: "1 would share one day's biting between the two places"}
+  - title: Home drifts
+    text: Home is not fixed. It moves {drift|%} of the way towards wherever the deer fed that day, so a good spot slowly pulls the animal's whole range over. Day trips do not move it.
+    math: |
+      home += drift × (today's place − home)
+    numbers: {drift: "share of the way home moves each day"}
+  - title: Trips
+    text: Now and then a deer goes off somewhere for a few days, whatever the food, {trips_f} times a year for hinds and {trips_m} for stags. Half the trips go less than about {trip_m|middle} km, a few very far, none past {trip_most|km} km. The numbers come from collared deer in Norway.
+    math: |
+      a trip starts each day with chance trips / 365, in any direction
+      distance = min(trip_m × u^(−1 / trip_fall), trip_most)
+      it lasts one more day each day with chance 1 − 1 / trip_days
+    rules: [trips]
+    numbers: {trips_f: "hinds' trips | a year", trips_m: "stags' trips | a year", trip_m: "least distance | m", trip_fall: "how fast long trips get rare", trip_most: "longest | m", trip_days: "mean length | days", engine.TRIP_MAX: "most days a trip lasts"}
+  - title: Water
+    text: A place across a lake or an arm of the sea is often passed over. If the way round is no more than {water.round_m|km} km a deer walks. If not, it takes up the idea of a crossing 200 m wide {water.at_200|%} of the time for hinds, more in summer and half that in winter. Wider water puts it off more, but never wholly. Each km swum drowns {water.drowned|%}.
+    math: |
+      chance of crossing = min(1, at_200 × (width / 200)^−fall × stags × month)
+      chance of drowning = 1 − exp(−drowned × km swum)
+    note: Here a square at least {deer.WADE|%} under water counts as water. A river narrower than about half a square is not seen at all, and neither is how fast it runs.
+    rules: [water on the way, willingness to cross]
+    numbers: {water.at_200: "hinds that take up a crossing 200 m wide", water.fall: "how fast that falls with width", water.stags: "stags over hinds", water.months: "January to December, times the year's mean", water.drowned: "drowned, for each km swum", water.round_m: "way round that is walked instead | m", deer.WADE: "share of a square under water that makes it water"}
+- key: eats
+  title: What it eats
+  rules:
+  - title: What grows, stood in for
+    when: stand-in
+    text: The deer eat a simple stand-in for the ground plants. Open grassland grows {supply.grassland} kg a hectare in a year, heath {supply.heath[0]} of grass and {supply.heath[1]} of heather, wet ground {supply.wet[0]} and {supply.wet[1]}. Under trees it is {supply.wood[0]} of grass, so more crowns mean less food. Grass grazed short catches less light and grows less, but stays young and digests better. Good and bad years differ by about {supply.vary_growth|%}.
+    math: |
+      growth = year's growth × month's share × this year's luck × light caught / light caught by ungrazed grass
+      light caught = 1 − exp(−0.6 × layers of leaf)
+      each month a share of the grass dies and becomes dead grass, which also rots
+    rules: ["stand-in food on other ground", "stand-in's grass", "stand-in's food", "stand-in's weather"]
+    numbers: {supply.grassland: "grass on open grassland | kg/ha a year", supply.heath: "grass and heather on heath | kg/ha a year", supply.wet: "grass and heather on wet ground | kg/ha a year", supply.wood: "grass and browse under trees | kg/ha a year", supply.vary_growth: "spread between years", supply.warmth: "part of it that warmth makes", supply.life: "life of a leaf | degree-days", supply.fresh: "digestibility a leaf loses over it", supply.leaf: "leaf in a gram of grass | m²", supply.stubble: "layers of leaf always left", supply.mire: "wet ground dies back in November", standin.GROW: "share of the year's growth, January to December", standin.LOSS: "share lost each month: green, dead, heather, browse", standin.MIRE: "the same for grass on wet ground", standin.DIGEST: "digestible share by month: green, dead, heather, browse", standin.AIR_SD: "spread of a month's warmth between years | °C"}
+  - title: What grows, from weald
+    when: floor
+    text: In this world the deer eat weald's own ground plants. Grass and heather grow month by month by light, water and soil, and are gone once eaten. How much a dead or living leaf is worth also comes from weald.
+    math: |
+      growth, loss and digestibility of grass, dead grass and heather = weald's, month by month
+  - title: How much fits
+    text: The gut sets the most a deer can eat. Good food passes faster, so a deer can eat more of it, and poor food blocks the way. Room grows in summer and shrinks in winter, as real deer eat less then even when they could have more. It also grows with pregnancy and most of all with milk. It shrinks as fat builds up, to nothing at {fat_max|%} fat, and by {teeth|%} a year after {teeth_age} as teeth wear down. That is the only way old age kills here.
+    math: |
+      room = (gut + gut_swing × sun) × weight^0.75 × (1 − (fat share / fat_max)⁴)
+             × young × worn teeth × pregnancy × milk × rut
+      a full gut of a food = room × (digestible / 0.45)^gut_quality grams
+      energy in a gram = digestible × me
+    rules: [what fills the gut, "gut of the young, the old and the pregnant"]
+    numbers: {gut: "food with 0.45 digestible that fits, mean over the year | g a day per kg^0.75", gut_swing: "more at midsummer, less at midwinter | g a day per kg^0.75", gut_quality: "how much faster better food passes", young_gut: "times that in the first year, back to one at two", fat_max: "fat share at which appetite is gone", teeth_age: "teeth begin to wear | years", teeth: "intake lost each year after that", womb_gut: "more room late in pregnancy", milk_gut: "more room at the peak of milk", me: "energy in digested food | MJ per kg"}
+  - title: How much it can bite
+    text: Where food is thin, a deer runs out of day before its gut is full. With {full} kg a hectare standing it can bite off all it wants to, and nothing under {leave} kg can be bitten at all.
+    math: |
+      bite = bite_most × weight^0.75 × (standing − leave) / (full − leave), between none and all
+      twigs: bite = bite_most × weight^0.75 × standing / (standing + twig_half)
+    numbers: {bite: "most bitten off in a day | g per kg^0.75", full: "food standing from which there is plenty | kg/ha", leave: "what cannot be bitten off | kg/ha", twig_half: "twigs in reach at which it bites half as fast | kg/ha"}
+  - title: Best food first
+    text: Of what stands in its one or two places a deer fills up on the richest food first, then the next, until its gut or its day is full. That mostly means green grass, then heather, then dead grass. If the deer in one square ask for more than is there, all get the same share of what they asked for.
+    math: |
+      for each food, best energy for a full gut first:  take min(gut room left, what can be bitten)
+    rules: [choice of food]
+  - title: Twigs mixed in
+    when: browsing
+    text: Deer do not live on grass alone where there are young trees. Some twigs and leaves go into every day's food, more when grass is poor, even if grass would fill them better.
+    math: |
+      ease = the part of a gut that twigs could fill
+      share of twigs ≥ twig_mix × ease / (twig_mix × ease + the rest, each by its worth beside twigs)
+    rules: [browse in a mixed diet]
+    numbers: {twig_mix: "weight of twigs in a mixed diet"}
+- key: body
+  title: Its body
+  rules:
+  - title: The day's account
+    text: Every joule is counted. What a deer eats, less what it spends, is what its body gains or loses that day. Over a whole herd and many years the books must balance to the last joule.
+    math: |
+      net = food − upkeep − cold + milk drunk − pregnancy − milk given
+  - title: Growing and fattening
+    text: On a good day a calf puts nearly all that is spare into growth, {lean_first|%} of it. With age more goes to fat, and towards winter little grows. A deer past its first year holds back growth until it has {fat_first|%} fat. One that has lost muscle rebuilds it first. Hinds are full grown at {grown_f} years and stags at {grown_m}.
+    math: |
+      to growth = lean_first × ((grown − age) / (grown − 0.7))^lean_taper × season × fat held back
+      at most grow × (full weight − weight) × (0.65 + 0.35 × sun) a day
+      the rest goes to fat; only lean_eff of the energy given to growth is kept, and fat_eff of that given to fat
+    rules: [growth and fat]
+    numbers: {lean_first: "share of a calf's spare energy that goes to growth", lean_taper: "how fast that falls with age", lean_swing: "how much it falls towards winter", fat_first: "fat share under which a grown animal holds back growth", grow: "most of what is missing gained in a day", grow_m: "stags' over that", grown_f: "hinds full grown | years", grown_m: "stags full grown | years", lean_eff: "energy kept when growing", fat_eff: "energy kept when fattening", lean_j: "energy in a kg of lean | MJ", fat_j: "energy in a kg of fat | MJ", refill: "share of spare energy to lost muscle first", refill_day: "most lost muscle regained in a day"}
+  - title: Going short
+    text: On a bad day the body pays. Fat goes first. As it runs out muscle goes too, a third of the bill at {burn|%} fat and all of it at none.
+    math: |
+      drawn from the body = shortfall × body_worth
+      from muscle = drawn × exp(−fat share / burn), the rest from fat
+    numbers: {body_worth: "MJ from the body that spare a MJ of food", burn: "fat share at which muscle gives a third"}
+- key: breeds
+  title: Breeding
+  rules:
+  - title: The rut
+    text: From {rut_from|day} to {rut_to|day} stags of {rut_age} years and more eat {rut_eat|%} of what they could and burn {rut_keep|more} more, so they go into winter thin. They do not fight, hold hinds or gather. A stag of {sire_age} or more anywhere on the same dry land is enough for every hind there.
+    math: |
+      room × rut_eat, upkeep × rut_keep
+    rules: [shared banks]
+    numbers: {rut_age: "stags that rut, from | years", rut_from: "first day of the rut | day of the year", rut_to: "last | day of the year", rut_eat: "of their usual eating", rut_keep: "times their usual upkeep", sire_age: "stags that can sire, from | years"}
+  - title: Conceiving
+    when: albon
+    text: Each hind has one day a year, around {rut_day|day}. Whether she conceives goes by her weight, and by how many deer share the country round her. The more there are, the heavier she must be. A hind still with a calf is less likely to. The curves come from hinds on five Scottish hills.
+    math: |
+      chance = top / (1 + exp(−(weight − at − crowd × deer per km²) / w))
+      a hind with a calf is held to her own set of numbers too, and the worse of the two counts
+    rules: [conception]
+    numbers: {rut_day: "middle of her days | day of the year", rut_sd: "their spread | days", yeld_at: "no calf: weight at half the top chance on empty ground | kg", yeld_crowd: "no calf: heavier for each deer a km² | kg", yeld_w: "no calf: how sharp it is | kg", yeld_top: "no calf: top chance", milk_at: "with a calf: the same weight | kg", milk_crowd: "with a calf: heavier for each deer a km² | kg", milk_w: "with a calf: how sharp | kg", milk_top: "with a calf: top chance", crowd_m: "side of the squares deer are counted in | m"}
+  - title: Conceiving
+    when: by-eye
+    text: Each hind has one day a year, around {rut_day|day}. Whether she conceives goes by her weight and fat. At {conceive_kg} kg and {conceive_fat|%} fat it is an even chance.
+    math: |
+      x = (weight − conceive_kg) / conceive_kg_w + (fat share − conceive_fat) / conceive_fat_w
+      chance = 1 / (1 + exp(−x))
+    rules: [conception]
+    numbers: {rut_day: "middle of her days | day of the year", rut_sd: "their spread | days", conceive_kg: "weight at an even chance | kg", conceive_kg_w: "how sharp | kg", conceive_fat: "fat share at an even chance", conceive_fat_w: "how sharp"}
+  - title: Carrying
+    text: A calf takes {gestation} days, so most are born around {rut_day+gestation|day}. It costs almost nothing at first and {womb_end} MJ a day at the end, more for a big hind. Most of that is lost as heat and only {womb_kept|%} is in the calf.
+    math: |
+      cost = womb_end × (weight / 70)^womb_size × exp(womb_rate × (days carried − gestation))
+    numbers: {gestation: "days carried | days", womb_end: "cost at the end | MJ a day", womb_rate: "how fast it rises | a day", womb_size: "power by which a larger hind pays more", womb_kept: "share of it that is in the calf"}
+  - title: Birth
+    text: One calf, never twins, half of them male. It weighs about {birth_kg} kg, or down to {birth_least|%} of that if the hind has no fat.
+    math: |
+      weight = birth_kg × (birth_least + (1 − birth_least) × min(1, fat share / 0.04)) × (1 + 0.08 z)
+    rules: [birth]
+    numbers: {birth_kg: "weight at birth | kg", birth_least: "share of it from a hind with no fat"}
+  - title: Milk
+    text: Milk peaks at {milk_peak} kg a day three to four weeks after birth and ends at {milk_days} days. A hind under {milk_fat|%} fat gives less, but never stops, which can starve her. The calf starts to graze at 20 days and feeds in full at 150.
+    math: |
+      milk = milk_peak × season of milk × min(1, fat share / milk_fat) × min(1.2, weight / 70)
+      season of milk = 0.6 rising to 1 over 25 days, then exp(−(age − 25) / milk_fall)
+      the hind pays milk / milk_eff
+    rules: [milk through the season]
+    numbers: {milk_peak: "at the peak | kg a day", milk_j: "energy in milk | MJ per kg", milk_eff: "energy the hind spends that reaches the milk", milk_days: "days in milk | days", milk_fall: "how slowly it falls | days", milk_fat: "fat share under which she cuts it", milk_least: "least share she still gives"}
+- key: dies
+  title: Growing up and dying
+  rules:
+  - title: With its mother
+    text: A calf does not choose. For {follow_days} days it goes where its mother goes, and if she dies it is on its own. Then it takes a home within a few hundred metres of hers. Daughters stay there for life, so neighbours are often family, though they take no notice of each other.
+    numbers: {follow_days: "days with its mother | days", settle: "spread of its home about hers | m"}
+  - title: Young stags leave
+    text: A stag leaves once, at about {leave_day|months} months. It looks in four directions at chance distances, {leave_m|km} km on average, and settles where the food is best. Hinds do not leave. Nor can any deer leave the map.
+    math: |
+      distance = −leave_m × ln u, four times, each in any direction; the best food wins
+    rules: [leaving home]
+    numbers: {leave_day: "age at leaving, and up to 60 more | days", leave_m: "mean distance | m"}
+  - title: Hunger
+    text: This is what kills most deer in a full herd. Each day a deer's condition is its fat, less a penalty if it has burned muscle past {spare_lean|%} of its best. With fat left the risk is almost nothing. Below zero it is {hunger|%} a day. A deer down to {least_lean|%} of its best muscle dies at once.
+    math: |
+      condition = fat share − lost_lean × max(0, spare_lean − muscle / best ever muscle)
+      chance a day = hunger / (1 + exp((condition − hunger_at) / hunger_w))
+    rules: [death]
+    fault: Herds hold too well as they fill up and then crash. One bad year can take nine in ten, which no real herd we know of does.
+    numbers: {hunger: "highest chance of death | a day", hunger_at: "condition at half that", hunger_w: "how sharp the edge is", spare_lean: "muscle it can fall to unharmed", lost_lean: "weight of lost muscle against fat", least_lean: "muscle under which none lives"}
+  - title: Other deaths
+    text: Newborn calves die at {newborn|%} a day for their first 30 days, about {newborn|month} in all, whatever their state. Calves in their first winter lose {frail|%} a day from December to April, about {frail|winter} in all. Accidents take about {accident_f|year} of hinds and {accident_m|year} of stags a year. There are no wolves, no disease and no parasites.
+    math: |
+      chance a day = hunger + accident + newborn or first winter
+    numbers: {newborn: "newborn calves, for 30 days | a day", frail: "calves, December to April | a day", accident_f: "hinds | a day", accident_m: "stags | a day"}
+  - title: The autumn cull
+    when: held
+    text: This herd is held at {held} a km². At the end of October any above that are taken, picked at random. It stands in for wolves and hunters, though real ones choose.
+    rules: [a herd held at a number]
+- key: trees
+  title: What it does to trees
+  when: browsing
+  quiet: The deer in this world leave young trees alone. These rules only run in a world started with browsing on.
+  rules:
+  - title: What is in reach
+    text: A deer bites up to {browse.REACH} m. In January the leaves and new twigs under that height are added up, tree by tree and size by size, with the seedlings. A mouth can get at {browse.BITE|%} of it. That is the year's browse on offer.
+    math: |
+      leaf on a stem = DRY × LEAF × diameter^LEAF_SIZE, spread evenly over the top CROWN of the tree
+      on offer = BITE × ((1 + TWIG) × leaf under REACH + SEEDLING_LEAF × seedlings)
+    rules: [food on small trees]
+    numbers: {browse.REACH: "how high it bites | m", browse.CROWN: "share of a small tree's height with leaves", browse.DRY: "dry share of a leaf", browse.LEAF: "leaf on a 1 cm stem, fresh | kg", browse.LEAF_SIZE: "power of the diameter", browse.TWIG: "new wood for each kg of leaf | kg", browse.BITE: "share a mouth can get at", browse.SEEDLING_LEAF: "on a seedling, dry | kg"}
+  - title: Which trees are bitten
+    text: How much browse is eaten comes from the herd, day by day. In December it is shared out among the trees by what stood there and by taste. There are two tables of taste, from two studies that disagree. One is from Scottish birchwoods, one from a German beech wood.
+    math: |
+      share bitten of a tree = 1 − exp(−taste × pressure), pressure set so that it adds up to what was eaten
+    rules: [who is bitten]
+    numbers: {browse.SCOTTISH: "taste, birch 1: Scottish birchwoods", browse.HAINICH: "taste, birch 1: Hainich, Germany"}
+  - title: What a bite does
+    text: Bitten trees lose that share of the year's growth, and {browse.KILL|%} of those bitten bare die. A bitten seedling takes longer to grow out of reach, and every extra year is another year it may die. That is what stops a wood growing back.
+    math: |
+      growth lost = share bitten;  killed = KILL × share bitten
+      years to 1.3 m = SEEDLING_YEARS / (1 − share)
+      seedlings through = exp(−SEEDLING_DEATH × extra years) × (1 − KILL × share)^years
+    rules: [what bites do]
+    numbers: {browse.KILL: "small trees bitten bare that die | a year", browse.SEEDLING_YEARS: "from seed to 1.3 m unbitten | years", browse.SEEDLING_DEATH: "seedlings lost over that time | a year"}
+- key: here
+  title: How they are put here
+  rules:
+  - title: Letting deer go
+    text: Released deer are a made-up herd of mixed ages, {start.females|%} of them hinds, at autumn weights, scattered at random on dry land. It takes them some decades to forget how they began. A place holds at most {deer.PER_KM2} a km² at release.
+    rules: [founders]
+    numbers: {deer.PER_KM2: "most let go | a km²"}
+  - title: The size of the squares
+    text: Deer need squares of {deer.LARGEST_CELL} m or less and a place of {deer.LARGEST_KM2} km² or less. Runs of all Britain use wights' other, simpler form.
+    rules: [largest cell]
+    numbers: {deer.LARGEST_CELL: "largest square | m", deer.LARGEST_KM2: "largest place | km²"}
+never:
+- Keep together as a herd, follow a leader or give way to a higher rank.
+- Fear people, wolves or open ground.
+- Fall ill or carry parasites.
+- Feel snow, rain or deep mud.
+- Remember a good place, beyond the slow drift of home.
+- Trample, rub bark or carry seed.
+# Rules in the code that no deer here follows, and why.
+skipped:
+  heather before grass runs short: Taking heather early, as sheep do. Switched off.
+  grass and its dead bitten as one stand: Live and dead grass in one mouthful. Switched off, being tried for a new winter.
+  a day on heath: Winter days spent on heather. Switched off, being tried for a new winter.
+  feeding under snow: Pawing through snow. Our worlds send the deer no snow yet.
+  fast water: Fear of fast rivers. Nothing was found to measure it by.
+  tolerances by name: Bold and shy deer at fords. Only used where paths are worked out.
+  thickness of a food for a bite: Grass bitten at its thickness in the patch. Switched off.
+  stags from beyond an open edge: Stags coming in from outside. Used in one round of tests.
+  "stand-in's ground": wights' own made-up test land. Ours is real ground.
+  "stand-in's uneven places": Rich and poor patches. Switched off.
+  "weald's plants as food": An older join to weald. A world can use our newer one.
+# Rules of wights' form for all Britain, 1 km squares, which is another model.
+elsewhere: ["what pulls homes, 1 km", "crowding and wear, 1 km", "water on the way, 1 km", "a year of a deer, 1 km", shared years, "one year, 1 km", passing up and down, what a held herd takes from 1 km2]
+# Fields of Species that change nothing here.
+unused: {breed: which of the two ways of conceiving holds, keep_least: a floor under upkeep, gut_size: gut by another power of weight, sward: live and dead grass in one mouthful, sward_june: the same in June, heath_days: winter days on heath, heath_mix: heather mixed into every day, early: heather before grass runs short, open: deer may leave the map, leave_fat: how thin a deer must be to do so, frail_at: calves' winter deaths by crowding, party: young crossing water only with their mother, snow_slow: snow, snow_dig: snow, snow_soft: snow, shrub_tall: snow, far: leaving for good, far_f: leaving for good, far_m: leaving for good, far_fall: leaving for good, far_full: leaving for good, far_near: leaving for good, far_empty: leaving for good, far_crowded: leaving for good, far_hinds: leaving for good, far_dies: leaving for good}
+tests:
+  when: 24 December 2026
+  text: How herds on wights' own test ground did against real ones. None of these ran on your map.
+  rows:
+  - [Weight by season, "Hinds and calves within about 10 %, stags 26 % too heavy", miss]
+  - [How fast a small herd grows, "18 % a year; seven real herds grew 19 to 38 %", near]
+  - [Grown hinds alive after the worst winter, "80 %; Rum's worst was 92 %", miss]
+  - [Calves that live a year, "67 %; Rum had 62 %. Right on average, blind to bad years", hit]
+  - [Hinds with a calf breed less as numbers grow, "Too weakly, about two thirds of Rum's", miss]
+  - [Swims over water 200 m wide, "93 % of what tracked Norwegian deer did", hit]
+  - [Swims over 500 m and more, "1.7 to 1.8 times too many", miss]
+  - [Twigs in the diet, "Autumn 33 % for 69 % measured in Białowieża, winter 54 % for 69 %", miss]
+  - [Every joule and milligram accounted for, "None missing", hit]
