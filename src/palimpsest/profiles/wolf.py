@@ -44,7 +44,10 @@ def year(w, eats) -> dict:
 
 def _charts(w, few, most, worst, fat, y) -> dict:
     deer, lean, fed = np.linspace(0, 6, 61), np.linspace(0, 15, 61), np.linspace(10, 100, 46)
-    line = lambda name, v: {"name": name, "y": np.asarray(v, float).round(3).tolist()}
+
+    def line(name, v):
+        return {"name": name, "y": np.asarray(v, float).round(3).tolist()}
+
     thin = w.thin ** np.clip(1 - lean / 100 / fat, 0, 1)
     short = 1 / np.maximum(fed / 100, worst)
     return {
@@ -65,7 +68,9 @@ def wolf() -> dict:
     days = np.array([31, 30, 31, 31, 30, 31, 30, 31, 31, 28, 31, 30])  # from May
     v |= {"spring": y["all"][-1], "may": y["all"][0], "december": y["all"][8], "deer_year": round(float((y["want"] * days).sum()) / w.edible / 70, -1), "half_fed": w.lives**2}
     charts = _charts(w, page["few"], page["most"], w.WORST, w.FAT, y)
-    fill = lambda t: re.sub(r"\{([^}|]+)\|?([^}]*)\}", lambda x: WAYS[x[2]](v[x[1]]), t or "")
+
+    def fill(t):
+        return re.sub(r"\{([^}|]+)\|?([^}]*)\}", lambda x: WAYS[x[2]](v[x[1]]), t or "")
 
     def number(k):
         what, _, unit = (x.strip() for x in rule[k]["what"].partition(" | "))
