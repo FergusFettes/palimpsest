@@ -7,12 +7,13 @@
   import Section from "./Section.svelte";
   import Strip from "./Strip.svelte";
   import Through from "./Through.svelte";
-  import { DIFF, draw, drawLess, floor, layer, less, line as history, means, oldAt, oldLand, oldPicture, read, type Entry, type Event, type Run } from "./playback";
+  import Pinned from "./Pinned.svelte";
+  import { DIFF, draw, frameAt, drawLess, floor, layer, less, line as history, means, oldAt, oldLand, oldPicture, read, type Entry, type Event, type Run, type Spot as Ground } from "./playback";
   import { RAMPS } from "./ramps";
   import { fmt, sum, toRef, words } from "./util";
 
   type Spot = { e: number; n: number }; type Cut = { a: Spot; b: Spot }; type Lines = { coast: Path2D; rivers: { path: Path2D; wide: number }[] };
-  let { seek, solo = false, marks = false, reading = false, nums = {}, dock, ticks, faults = "", can = null, run: given, key, list, year, relief, at, hover,  mark, pick, change, box: want, first = null, pins = false, lines = null, coast = true, rivers = true, cut = null, cutting = false, recut, pinned = null, pin }: { seek: (bp: number) => void; solo?: boolean /* the only map: it fills the page and the panels lie on it */; marks?: boolean; reading?: boolean; nums?: Record<string, number>; dock?: Snippet; ticks?: Snippet; faults?: string; can?: ((e: number, n: number, bp: number, name: string) => void) | null; pins?: boolean; lines?: Lines | null; coast?: boolean; rivers?: boolean; cut?: Cut | null; cutting?: boolean; recut: (c: Cut | null) => void; pinned?: Spot | null; pin: (p: Spot | null) => void; first?: Run | null; /* take this run's layer of the same name and show how much more it has */ box: ((e: number, n: number, bp: number) => void) | null; run: Run; key: string; list: Entry[]; year: number; relief: boolean; at: { e: number; n: number } | null; hover: (p: { e: number; n: number } | null) => void; mark: Event | null; pick: (e: Event | null) => void; change: (run: string, key?: string) => void } = $props();
+  let { tops = [], grounds = [], lay, need, seek, solo = false, marks = false, reading = false, nums = {}, dock, ticks, faults = "", can = null, run: given, key, list, year, relief, at, hover,  mark, pick, change, box: want, first = null, pins = false, lines = null, coast = true, rivers = true, cut = null, cutting = false, recut, pinned = null, pin }: { tops?: Run[] /* finer runs of small ground, laid over this one, the finest last */; grounds?: Ground[]; lay: (name: string) => void; need: (name: string) => Promise<Run | null>; seek: (bp: number) => void; solo?: boolean /* the only map: it fills the page and the panels lie on it */; marks?: boolean; reading?: boolean; nums?: Record<string, number>; dock?: Snippet; ticks?: Snippet; faults?: string; can?: ((e: number, n: number, bp: number, name: string) => void) | null; pins?: boolean; lines?: Lines | null; coast?: boolean; rivers?: boolean; cut?: Cut | null; cutting?: boolean; recut: (c: Cut | null) => void; pinned?: Spot | null; pin: (p: Spot | null) => void; first?: Run | null; /* take this run's layer of the same name and show how much more it has */ box: ((e: number, n: number, bp: number) => void) | null; run: Run; key: string; list: Entry[]; year: number; relief: boolean; at: { e: number; n: number } | null; hover: (p: { e: number; n: number } | null) => void; mark: Event | null; pick: (e: Event | null) => void; change: (run: string, key?: string) => void } = $props();
 
   const run = $derived(given), view = $derived(nav.view);
   let foot = $state(0), all = $state(false);
@@ -93,6 +94,31 @@
   let old = $state.raw<Awaited<ReturnType<typeof oldLand>>>(null); // land the run leaves out, laid faintly under it
   $effect(() => { oldLand().then((o) => (old = o)).catch(() => {}); });
   const outside = $derived(!!old && !!at && ready && !spot && oldAt(old, year, at.e, at.n));
+  // the runs laid on top: each keeps its own squares and shows the picture it has for the year
+  const above = $derived(first ? [] : tops.map((r) => { const { frame, out } = frameAt(r.h, year); return { r, a: r.h.layers.find((l) => l.key === key) ?? null, frame, out }; }));
+  let lain = $state.raw<Record<string, Awaited<ReturnType<typeof layer>>>>({});
+  $effect(() => { for (const { r, a } of above) { const id = r.name + "/" + key; if (a && !untrack(() => lain)[id]) layer(r, a).then((d) => (lain = { ...lain, [id]: d })).catch((e: Error) => (failed = e.message)); } });
+  const sheets = new Map<string, { pic: HTMLCanvasElement; born: number; on: boolean }>();
+  $effect(() => {
+    for (const name of [...sheets.keys()]) if (!above.some((t) => t.r.name === name)) sheets.delete(name);
+    for (const { r, a, frame, out } of above) {
+      const d = lain[r.name + "/" + key], s = sheets.get(r.name) ?? { pic: Object.assign(document.createElement("canvas"), { width: r.h.nx, height: r.h.ny }), born: 0, on: false };
+      sheets.set(r.name, s);
+      s.on = !!a && !!d && !out;
+      if (!s.on) { if (!a || out) s.born = 0; continue; }
+      const g = s.pic.getContext("2d")!, i = g.createImageData(r.h.nx, r.h.ny);
+      draw(r, a!, d, frame, i, relief);
+      g.putImageData(i, 0, 0);
+      s.born ||= performance.now();
+    }
+    show();
+  });
+  const within = (r: Run, p: { e: number; n: number }) => { const x = Math.floor((p.e * 1000 - r.h.west) / r.h.cell_m), y = Math.floor((r.h.north - p.n * 1000) / r.h.cell_m); return x < 0 || y < 0 || x >= r.h.nx || y >= r.h.ny ? -1 : r.at[y * r.h.nx + x]; };
+  /** What each laid run says under the pointer, the finest first. */
+  const says = $derived(at ? above.toReversed().flatMap(({ r, a, frame, out }) => { const d = lain[r.name + "/" + key]; if (!a || !d || out || within(r, at) < 0) return []; const v = read(r, a, d, frame, (at.e * 1000 - r.h.west) / r.h.cell_m, (r.h.north - at.n * 1000) / r.h.cell_m); return v ? [{ name: r.h.title, text: v.text }] : []; }) : []);
+  /** The run told of beside the map: the finest that holds the kept place now, or the one beneath. */
+  const teller = $derived.by(() => { const t = pinned && above.findLast(({ r, frame, out }) => { const c = within(r, pinned!); return !out && c >= 0 && r.land[frame * r.h.cells + c]; }); return t ? { run: t.r, cell: within(t.r, pinned!), frame: t.frame, over: "" } : { run, cell: spotCell, frame, over }; });
+
   let pic: HTMLCanvasElement | null = null, img: ImageData | null = null;
   $effect(() => {
     if (!w || !h) return;
@@ -117,6 +143,18 @@
     g.imageSmoothingQuality = "high";
     if (old) { const o = old.h, s = o.cell_m / 1000; g.imageSmoothingEnabled = view.s * s * d < 1; g.drawImage(oldPicture(old, year, relief), w / 2 + (o.west / 1000 - view.x) * view.s, h / 2 + (view.y - o.north / 1000) * view.s, o.nx * s * view.s, o.ny * s * view.s); g.imageSmoothingEnabled = view.s * km * d < 1; }
     g.drawImage(pic, w / 2 + (H.west / 1000 - view.x) * view.s, h / 2 + (view.y - H.north / 1000) * view.s, H.nx * km * view.s, H.ny * km * view.s);
+    let fading = false;
+    for (const { r } of above) {
+      const s = sheets.get(r.name), k = r.h.cell_m / 1000;
+      if (!s?.on) continue;
+      const q = Math.min(1, (performance.now() - s.born) / 500);
+      fading ||= q < 1;
+      g.globalAlpha = q * (2 - q);
+      g.imageSmoothingEnabled = view.s * k * d < 1;
+      g.drawImage(s.pic, w / 2 + (r.h.west / 1000 - view.x) * view.s, h / 2 + (view.y - r.h.north / 1000) * view.s, r.h.nx * k * view.s, r.h.ny * k * view.s);
+    }
+    g.globalAlpha = 1;
+    if (fading) requestAnimationFrame(show);
     if (!lines) return;
     g.save();
     g.translate(w / 2 - view.x * view.s, h / 2 + view.y * view.s);
@@ -234,6 +272,7 @@
       <div class={["spot", { busy: !b.id, small: b.w < 60 }]} style:left="{b.x}px" style:top="{b.y}px" style:width="{b.w}px" style:height="{b.h}px">
         <button disabled={!b.id} title={b.id ? "Go there" : "Still opening"} onpointerdown={(v) => v.stopPropagation()} onclick={() => nav.enter(b.id)}>{b.name}</button></div>
     {/each}
+    {#if grounds.length}<Pinned {grounds} {px} {w} {h} {year} on={tops.map((r) => r.name)} {lay} {need} />{/if}
     {#if corner}{const q = $derived(px(corner.e * 1000, (corner.n + 10) * 1000))}<i class="box" style:left="{q.x}px" style:top="{q.y}px" style:width="{10 * view.s}px" style:height="{10 * view.s}px"></i>{/if}
     {#if at}<i class={["cross", { on: pinned }]} style:left="{w / 2 + (at.e - view.x) * view.s}px" style:top="{h / 2 + (view.y - at.n) * view.s}px"></i>{/if}
     {#if thin && ready && !over}<Strip {run} {a} data={data!} {frame} {relief} {at} {hover} {pin} {colour} {solo} {more} {most} />{/if}
@@ -243,7 +282,8 @@
   {#if cut}<div class="slice" bind:offsetHeight={foot}><Section {run} {cut} {frame} {at} {hover} {colour} close={() => recut(null)} /></div>{/if}
   {#snippet legend()}
     <div class="key">
-      <div class="row"><b>{more ? `${a.label}: left less right` : a.label}</b><span>{more ? under : spot && at ? `${at.e >= 0 && at.n >= 0 && at.e < 700 && at.n < 1300 ? toRef((at.e / 10) | 0, (at.n / 10) | 0) + ", " : ""}${spot.text}` : outside ? "Land then, not in this run" : ""}</span></div>
+      <div class="row"><b>{more ? `${a.label}: left less right` : a.label}</b><span>{more ? under : spot && at ? `${at.e >= 0 && at.n >= 0 && at.e < 700 && at.n < 1300 ? toRef((at.e / 10) | 0, (at.n / 10) | 0) + ", " : ""}${says.length ? "beneath: " : ""}${spot.text}` : outside ? "Land then, not in this run" : ""}</span></div>
+      {#each says as s (s.name)}<div class="row says"><small>{s.name}</small><span>{s.text}</span></div>{/each}
       {#if a.labels}<div class="kinds">{#each a.labels as l, k (l)}<span><i style:background={a.colours![k]}></i>{l}</span>{/each}</div>
       {:else if more}<div class="bar" style:background={DIFF}></div><div class="row"><small>Right has {fmt(most)} more</small><small>{gap === null ? "" : `On average ${signed(gap)}`}</small><small>Left has {fmt(most)} {a.unit} more</small></div><small>Grey: only one of them has land there.</small>
       {:else}<div class="bar" style:background="linear-gradient(90deg,{RAMPS[a.ramp]})"></div><div class="row"><small>{ready ? fmt(floor(a, data!), floor(a, data!) % 1 ? 1 : 0) : ""}</small><small>{a.max} {a.unit} or more</small></div>{/if}
@@ -260,7 +300,8 @@
       <div class="which"><select aria-label="Run" title="Which run of the country is on show" value={run.name} onchange={(e) => change(e.currentTarget.value)}>{#each list as x (x.name)}<option value={x.name}>{x.title}</option>{/each}</select><button class="b" title="About this run: its start, its seed, its settings (i)" onclick={() => nav.about(run.name)}>About</button></div>
       <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
       <p class={["faults", { all }]} title={all ? "Click to shorten" : "Click for all of it"} onclick={() => (all = !all)}><b>Known faults.</b> {faults}</p>
-      <Here {run} cell={spotCell} spot={pinned} {frame} {over} {key} {colour} {seek} choose={(k) => change(run.name, k)} close={() => pin(null)} open={can && crowned && pinned ? () => can!(Math.round(pinned!.e - 5), Math.round(pinned!.n - 5), H.years_bp[frame], toRef(Math.floor(pinned!.e / 10), Math.floor(pinned!.n / 10))) : null} />
+      {#if teller.run !== run}<p class="whose">From {teller.run.h.title}</p>{/if}
+      <Here run={teller.run} cell={teller.cell} spot={pinned} frame={teller.frame} over={teller.over} {key} {colour} {seek} choose={(k) => change(run.name, k)} close={() => pin(null)} open={can && crowned && pinned ? () => can!(Math.round(pinned!.e - 5), Math.round(pinned!.n - 5), H.years_bp[frame], toRef(Math.floor(pinned!.e / 10), Math.floor(pinned!.n / 10))) : null} />
     </div>
     <div class="p legend under">{@render legend()}</div>
     <div class="p east">

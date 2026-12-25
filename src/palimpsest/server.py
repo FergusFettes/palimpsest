@@ -8,6 +8,7 @@ import subprocess
 import sys
 import threading
 import traceback
+from functools import lru_cache
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib import resources
 from pathlib import Path
@@ -24,6 +25,22 @@ TYPES = {"bin": "application/octet-stream", "json": "application/json", "html": 
 
 
 WIDEST = "landsim-forest"  # the run whose land takes in Ireland, Doggerland and the near continent
+
+
+def laid(root: Path) -> list[dict]:
+    """The kept histories, with the ground, squares and dates of each. A file is opened again only once it has changed."""
+    out = []
+    for x in histories(root):
+        p = root / FOLDER / f"{x['name']}.npz"
+        out.append(x | _reach(p, p.stat().st_mtime_ns))
+    return out
+
+
+@lru_cache(256)
+def _reach(path: Path, _: int) -> dict:
+    h = History(path)
+    k = h.head
+    return dict(box=[k["west"], k["north"] - k["ny"] * k["cell_m"], k["west"] + k["nx"] * k["cell_m"], k["north"]], cell_m=k["cell_m"], begins=int(h.years[0]), ends=int(h.years[-1]))
 
 
 class Hub:
@@ -120,7 +137,7 @@ class Hub:
         if path == "/menu":
             with self.lock:
                 live = [dict(id=k, years=s.world.t // 12, players=len(s.world.accounts), **{a: v for a, v in s.settings.items() if a != "start"}) for k, s in self.open.items() if s.kind == "live"]
-            return js({"worlds": live, "runs": runs(self.root), "starts": starts(self.root), "woods": woods(), "histories": histories(self.root), "said": (self.root / "said" / "said.json").exists(), "isles": any((self.root / "islands" / "raw").glob("*.npz"))})
+            return js({"worlds": live, "runs": runs(self.root), "starts": starts(self.root), "woods": woods(), "histories": laid(self.root), "said": (self.root / "said" / "said.json").exists(), "isles": any((self.root / "islands" / "raw").glob("*.npz"))})
         if path == "/isles":
             from .isles import isles
 

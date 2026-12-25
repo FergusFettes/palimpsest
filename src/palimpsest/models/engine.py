@@ -8,7 +8,6 @@ from __future__ import annotations
 import inspect
 import math
 from collections import deque
-from pathlib import Path
 
 import numpy as np
 from weald.ground.synthetic import MONTH_DAYS

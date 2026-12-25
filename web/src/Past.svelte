@@ -3,7 +3,7 @@
   import Icon from "./Icon.svelte";
   import PastMap from "./PastMap.svelte";
   import { ask } from "./server";
-  import { nation, open, outlines, withToday, type Entry, type Event, type Run } from "./playback";
+  import { local, nation, open, outlines, spots, withToday, type Entry, type Event, type Run } from "./playback";
   import { app } from "./app.svelte";
   import { nav } from "./nav.svelte";
   import { dice, fmt, toRef, words } from "./util";
@@ -21,6 +21,7 @@
   let lines: Awaited<ReturnType<typeof outlines>> | null = $state.raw(null), today: Awaited<ReturnType<typeof nation>> | null = null;
   const VIEWS: [string, string[]][] = [["Trees", ["lead", "landscape"]], ["Cover", ["cover"]], ["Peat", ["peat_depth"]], ["Wetland", ["wetland"]], ["Deer", ["deer"]], ["Height", ["now_elevation"]], ["Rock", ["now_bedrock"]], ["Loose cover", ["now_superficial"]], ["Lie of the land", ["now_habitat"]], ["Rain", ["now_pr"]], ["Warmth", ["now_tas"]]];
   const has = (s: Side, keys: string[]) => keys.find((k) => got[s.run]?.h.layers.some((l) => l.key === k));
+  const wide = $derived(list.filter((x) => !local(x))); // runs that can be the map itself
   const views = $derived(VIEWS.filter(([, keys]) => sides.some((s) => has(s, keys))));
   /** One of the usual views, on every map that has it. */
   const look = (keys: string[]) => Promise.all(sides.map((s, k) => { const key = has(s, keys); return key && change(k, s.run, key); }));
@@ -30,11 +31,33 @@
   const SPEEDS = [2, 4, 8, 16, 30];
   function step(by: number) { playing = false; year = years[Math.max(0, Math.min(years.length - 1, i + by))]; }
 
-  const years = $derived([...new Set(sides.flatMap((s) => got[s.run]?.h.years_bp ?? []))].sort((a, b) => b - a));
+  let tops: string[] = $state([]), deer: Kept[] = $state.raw([]); // runs of small ground laid over every map
+  type Kept = { name: string; box: number[]; cell: number; years: number };
+  const tiles = $derived(tops.flatMap((n) => got[n] ?? []).sort((p, q) => q.h.cell_m - p.h.cell_m || q.h.nx * q.h.ny - p.h.nx * p.h.ny));
+  const grounds = $derived(spots([...list.filter((x) => !sides.some((s) => s.run === x.name)), ...(deer.length ? [{ name: "deer-on-arran", title: "Arran, deer one by one", frames: deer[0].years * 12, box: deer[0].box, cell_m: deer[0].cell, begins: 0, ends: 0, note: `${deer.length} runs, ${deer[0].years} years, no date`, opens: () => nav.land() }] : [])]));
+  async function lay(name: string) {
+    if (tops.includes(name)) tops = tops.filter((n) => n !== name);
+    else {
+      await need(name);
+      const r = got[name];
+      if (!r) return;
+      tops = [...tops, name];
+      playing = false;
+      if (year > r.h.years_bp[0]) year = r.h.years_bp[0]; else if (year < r.h.years_bp.at(-1)!) year = r.h.years_bp.at(-1)!;
+      const k = r.h.cell_m / 1000, wide = r.h.nx * k, high = r.h.ny * k, z = Math.min((innerWidth - 640) / wide, (innerHeight - 260) / high) * 0.8;
+      if (tallness(r) < 0.3) nav.fly({ x: r.h.west / 1000 + wide / 2, y: r.h.north / 1000 - high / 2 - 40 / z, s: z }, 900);
+    }
+    put(address());
+  }
+  /** How much of the window's height a run takes up now. */
+  const tallness = (r: Run) => ((r.h.ny * r.h.cell_m) / 1000) * nav.view.s / innerHeight;
+  const address = () => "#past=" + sides.map((s) => `${s.run}:${s.key}`).join(",") + (tops.length ? "~" + tops.join("~") : "");
+
+  const years = $derived([...new Set([...sides.map((s) => s.run), ...tops].flatMap((n) => got[n]?.h.years_bp ?? []))].sort((a, b) => b - a));
   const solo = $derived(sides.length < 2);
   let diff = $state(false); // the second map shows how far the first is from it
   // where "All of Britain" in a live world comes back to
-  $effect(() => { if (sides.length && years.length) { const to = "#past=" + sides.map((s) => `${s.run}:${s.key}`).join(",") + `@${year}`, t = setTimeout(() => (localStorage["past"] = to), 400); return () => clearTimeout(t); } });
+  $effect(() => { if (sides.length && years.length) { const to = `${address()}@${year}`, t = setTimeout(() => (localStorage["past"] = to), 400); return () => clearTimeout(t); } });
   /** A layer of amounts that both maps have, so that one can be taken from the other: the one on show if it will do. */
   const shared = $derived.by(() => {
     if (sides.length < 2) return null;
@@ -67,12 +90,13 @@
     if (!ls) return;
     const want = key ?? sides[k]?.key;
     sides[k] = { run, key: ls.some((l) => l.key === want) ? want! : ls[0].key };
-    put("#past=" + sides.map((s) => `${s.run}:${s.key}`).join(","));
+    tops = tops.filter((n) => n !== run);
+    put(address());
   }
   async function second() {
     const all = Math.abs(nav.view.s / nav.whole.s - 1) < 0.03, refit = () => all && setTimeout(() => nav.fly(nav.whole, 500), 150); // the whole country stays the whole country
-    if (sides.length > 1) { sides.pop(); refit(); return void put(`#past=${sides[0].run}:${sides[0].key}`); }
-    const s = sides[0], other = list.find((x) => x.name !== s.run)?.name ?? s.run;
+    if (sides.length > 1) { sides.pop(); refit(); return void put(address()); }
+    const s = sides[0], other = wide.find((x) => x.name !== s.run)?.name ?? s.run;
     await change(1, other, other === s.run ? got[s.run].h.layers.find((l) => l.key !== s.key)?.key : s.key);
     refit();
   }
@@ -89,24 +113,27 @@
       if (!stop) requestAnimationFrame(tick);
     };
     requestAnimationFrame(tick);
-    ask<{ histories: Entry[]; worlds: { id: string }[]; said: boolean; isles: boolean }>("/menu").then((m) => { said = m.said; isles = m.isles; nav.known(m.worlds); list = m.histories; if (!list.length) trouble = "No national run is kept here yet."; }).catch((e: Error) => (trouble = e.message));
+    ask<{ histories: Entry[]; worlds: { id: string }[]; said: boolean; isles: boolean }>("/menu").then((m) => { said = m.said; isles = m.isles; if (isles) ask<Kept[]>("/isles").then((d) => (deer = d)).catch(() => {}); nav.known(m.worlds); list = m.histories; if (!list.length) trouble = "No national run is kept here yet."; }).catch((e: Error) => (trouble = e.message));
     return () => (stop = true);
   });
 
   /** Show what an address asks for: #past=run:layer,run:layer@years before 1950. */
   async function show(to: string) {
     try {
-      const [what, when] = decodeURIComponent(to).slice(6).split("@"), asked = what.split(",").map((x) => x.split(":")).filter(([r]) => list.some((l) => l.name === r)).slice(0, 2);
+      const [what, when] = decodeURIComponent(to).slice(6).split("@"), [maps, ...laid] = what.split("~"), asked = maps.split(",").map((x) => x.split(":")).filter(([r]) => list.some((l) => l.name === r)).slice(0, 2);
       if (!asked.length) asked.push([(list.find((x) => x.name === "weald-on-wold") ?? list[0]).name, "lead"]);
       sides.length = Math.min(sides.length, asked.length);
       for (const [k, [r, key]] of asked.entries()) await change(k, r, key);
+      const kept = laid.filter((n) => list.some((l) => l.name === n));
+      await Promise.all(kept.map(need));
+      tops = kept.filter((n) => got[n]);
       const have = [...new Set(sides.flatMap((s) => got[s.run]?.h.years_bp ?? []))];
       if (when) year = +when;
       else if (!have.some((y) => y <= year) || year > Math.max(...have)) year = Math.max(...have) > 6600 ? 6600 : Math.min(...have); // a time with woods in it
       if (!today) { ground().then(async () => { for (const [k, [r, key]] of asked.entries()) if (key?.startsWith("now_")) await change(k, r, key); }).catch((e: Error) => (trouble = `Today's ground could not be read: ${e.message}`)); }
     } catch (e) { trouble = (e as Error).message; }
   }
-  $effect(() => { if (list.length) { const to = nav.wish || localStorage["past"] || ""; untrack(() => show(to)); } });
+  $effect(() => { if (list.length) { const last = localStorage["past"] ?? "", to = !nav.wish || last.startsWith(nav.wish + "@") ? last : nav.wish; untrack(() => show(to)); } });
 
   function pick(e: Event | null) {
     mark = e;
@@ -121,7 +148,7 @@
     if (t.tagName === "SELECT" || (t.tagName === "INPUT" && !slide && t.type !== "checkbox") || e.metaKey || e.ctrlKey || e.altKey || !years.length || !nav.home || nav.moving || nav.covered || document.querySelector("dialog[open]")) return;
     const n = +k, act: Record<string, () => void> = {
       ",": () => step(-1), ".": () => step(1), "<": () => step(-10), ">": () => step(10), "-": () => (speed = SPEEDS[Math.max(0, SPEEDS.indexOf(speed) - 1)]), "=": () => (speed = SPEEDS[Math.min(SPEEDS.length - 1, SPEEDS.indexOf(speed) + 1)]),
-      j: () => next(1), k: () => next(-1), b: () => { const s = sides[which]; change(which, list[(list.findIndex((x) => x.name === s.run) + 1) % list.length].name, s.key); },
+      j: () => next(1), k: () => next(-1), b: () => { const s = sides[which]; change(which, wide[(wide.findIndex((x) => x.name === s.run) + 1) % wide.length].name, s.key); },
       i: () => nav.about(sides[which].run), h: () => (relief = !relief), c: () => (coast = !coast), r: () => (rivers = !rivers), p: () => { if (counted) pins = !pins; }, x: section, v: second, d: differ, e: () => (events = !events), Enter: () => { const s = nav.fresh.find((s) => s.id); if (s) nav.enter(s.id); }, o: () => { if (can) opening = !opening; }, f: () => nav.fly(nav.whole, 600), "?": () => (help = !help),
       Escape: () => { if (help) help = false; else if (opening) opening = false; else if (cutting) cutting = false; else if (pinned) pinned = null; else cut = null; },
     };
@@ -185,7 +212,7 @@
   </div>{/if}
   <div id="pair">
     {#each sides as s, k (k)}
-      {#if got[s.run]}<PastMap {solo} seek={(bp) => { playing = false; year = bp; }} marks={events} reading={!lines} {nums} {ticks} {dock} faults={got[s.run].h.faults} can={(e, n, bp, name) => openBox(s.run, bp, e, n, name)} run={got[s.run]} key={s.key} {list} year={years[i]} {relief} {at} {mark} {pick} hover={(p) => { point = p; if (p) over = k; }} {pinned} pin={(p) => (pinned = p)} {lines} {coast} {rivers} {cut} {cutting} recut={(c) => { cut = c; if (c) cutting = false; }} box={opening ? (e, n, bp) => openBox(s.run, bp, e, n) : null} {pins} first={k && diff ? got[sides[0].run] ?? null : null} change={(r, key) => change(k, r, key)} />{/if}
+      {#if got[s.run]}<PastMap {solo} tops={tiles} {grounds} {lay} need={async (n) => { await need(n); return got[n] ?? null; }} seek={(bp) => { playing = false; year = bp; }} marks={events} reading={!lines} {nums} {ticks} {dock} faults={got[s.run].h.faults} can={(e, n, bp, name) => openBox(s.run, bp, e, n, name)} run={got[s.run]} key={s.key} list={wide.some((x) => x.name === s.run) ? wide : list} year={years[i]} {relief} {at} {mark} {pick} hover={(p) => { point = p; if (p) over = k; }} {pinned} pin={(p) => (pinned = p)} {lines} {coast} {rivers} {cut} {cutting} recut={(c) => { cut = c; if (c) cutting = false; }} box={opening ? (e, n, bp) => openBox(s.run, bp, e, n) : null} {pins} first={k && diff ? got[sides[0].run] ?? null : null} change={(r, key) => change(k, r, key)} />{/if}
     {:else}<p class="p note">{trouble || "Reading the map of Britain…"}</p>{/each}
     {#if trouble && sides.length}<p class="p note">{trouble}</p>{/if}
   </div>

@@ -6,7 +6,7 @@ import inspect
 import numpy as np
 import pytest
 
-from palimpsest.build import build, load, replay
+from palimpsest.build import build, load
 from palimpsest.models.cuts import RAW as FILES
 from palimpsest.models.ground import STORE
 from palimpsest.parts import YEAR

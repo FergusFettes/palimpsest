@@ -261,3 +261,17 @@ def test_island_runs_come_fewest_deer_first_with_every_deer_kept(tmp_path):
     assert np.frombuffer(rest[:12], "<u4").tolist() == [2, 1, 0] and np.frombuffer(rest[48 + 12 + 24 :][:12], "<u2").tolist() == deer.ravel().tolist()
     with pytest.raises(ValueError):
         hub.handle("/isle", {"name": "../1-low-5"})
+
+
+def test_each_kept_run_is_listed_with_its_ground_and_dates(tmp_path):
+    """Expect west, south, east, north in metres, the square, and the first and last date; and new dates once the file is written again."""
+    from palimpsest.history import Writer
+    from palimpsest.server import Hub
+
+    (tmp_path / "histories").mkdir()
+    hub, at = Hub(tmp_path), tmp_path / "histories" / "isle.npz"
+    for years in ([9000, 8900], [9000, 8900, 8800]):
+        with Writer(at, years_bp=years, land=np.ones((len(years), 3, 2), bool), west=1000, north=9000, cell_m=500, title="Isle", credit="c", faults="f") as w:
+            w.layer(np.zeros((len(years), 6), "u1"), key="cover", label="Cover", lo=0, step=1, unit="%", max=100, ramp="green")
+        got = json.loads(hub.handle("/menu", {})[0])["histories"]
+        assert got == [dict(name="isle", title="Isle", frames=len(years), box=[1000, 7500, 2000, 9000], cell_m=500, begins=9000, ends=years[-1])]
