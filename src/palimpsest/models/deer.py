@@ -40,8 +40,18 @@ def _pasture():
 
         def food(self, month, stock):
             f = super().food(month, stock)
+            if self.floor:
+                grown = self.floor.live(month, self.much(month // 12))
+                f = replace(f, **{k: np.concatenate([v, getattr(f, k)[..., BROWSE:]], -1) for k, v in zip(("growth", "loss", "digest"), grown, strict=True)})
             return f if self.browse is None else replace(f, twig=BROWSE)
 
+        def standing(self, month=0):
+            s = super().standing(month)
+            if self.floor:
+                s[..., :BROWSE] = self.floor.held()
+            return s
+
+        floor = None  # weald's ground plants in place of the grass and heather below
         browse = None  # kg dry/ha of cell a year of young trees within reach; without it wights' own under crowns, which is nobody's tree
 
         def lay(self, crowns, air):
@@ -94,12 +104,18 @@ class Deer(Process):
     step, exchange = MONTH, YEAR
     reads = {"cover": "last", "tas": "last"}
 
-    def __init__(self, share, wet, base, treeless, recorded=False, browsing="", held=None, twig_mix=0.6, meets=1, body="working"):
+    def __init__(self, share, wet, base, treeless, recorded=False, browsing="", held=None, twig_mix=0.6, meets=1, body="working", floor="", classes=(), yearly=(), wet_rule=False):
         """browsing: which of wights' tables says what they pick among trees, or nothing for deer that leave trees alone. held: the most deer a km2 left each autumn.
         twig_mix: how much better they fare on twigs with grass. meets: years between tellings of what they took, the mean of those years.
         recorded: some part publishes each year's own warmth as `year_tas`. Without it wights deals the warmth of each month."""
         if recorded:
             self.reads = self.reads | {"year_tas": "last"}
+        self.floor = None  # weald's ground plants, if they are the grass and heather; else wights' stand-in grows them by crown cover alone
+        self.grows = (classes, wet_rule) if floor else None
+        if floor:
+            from .ground import TREE_FIELDS
+
+            self.reads = self.reads | dict.fromkeys((*TREE_FIELDS, *yearly, "floor_light"), "last")
         self.share, self.wet, self.base = share[..., ~treeless], wet[~treeless], base[..., ~treeless]
         self.water = share[..., treeless].sum(-1)
         self.browsing, self.held, self.body = browsing, held, BODIES[body] | {"twig_mix": twig_mix}
@@ -174,12 +190,26 @@ class Deer(Process):
         self.knobs = (dict(key="release", label="Release deer", min=0, max=self.most, step=10, unit="deer"), dict(key="take", label="Take deer away", min=0, max=1, step=0.05, unit="of them"))
         self.values = {"release": 0, "take": 0}
         self.food = _pasture()(self.seed, g.cell_m, self.share, self.wet, self.base, g.land & ~lake, width)
+        if self.grows:
+            from .floor import Floor
+
+            self.floor = self.food.floor = Floor(g, self.grows[0], fields, self.seed, self.grows[1])
+            self.floor.settle()
         self._seen(fields)
         self.herd = Herd(self.food.land, self.food.standing(0), self.seed, species=RED_DEER._replace(**self.body))
+
+    def resettle(self, fields):
+        """The floor under a wood set down since `begin`: its plants have their years again in that wood's light, before any deer."""
+        if self.floor:
+            self._seen(fields)
+            self.floor.settle()
+            self.herd.put_stock(self.food.standing(0))
 
     def _seen(self, fields):
         over = lambda k: np.asarray(fields[k])[self.grid.land].mean(0).astype(float)  # noqa: E731
         crowns, air = np.array(fields["cover"], float), over("tas")
+        if self.floor:
+            self.floor.lay(fields)
         self.food.weather = over("year_tas") if "year_tas" in fields else None
         if not hasattr(self, "crowns") or not (np.array_equal(crowns, self.crowns) and np.array_equal(air, self.air)):
             self.crowns, self.air = crowns, air
@@ -193,6 +223,8 @@ class Deer(Process):
                 self._greet(fields)
             if not h.n:
                 h.month = t + 1
+                if self.floor:
+                    self.floor.live(t, self.food.much(t // YEAR))
                 self._tell(t)
                 if self.browsing and (t + 1) % YEAR == 0:
                     self._part(t)
@@ -202,6 +234,8 @@ class Deer(Process):
 
                 self.culled += len(hold(h, self.held))
             m = h.step(self.food.food(h.month, h.standing))
+            if self.floor:
+                self.floor.put(h.standing)
             if self.browsing:
                 self.eaten += m.eaten[..., BROWSE] / h.ha
                 if (t + 1) % YEAR == 0:
@@ -270,6 +304,7 @@ class Deer(Process):
             del herd["owed"]
         return ({f"herd/{k}": np.array(v) for k, v in herd.items()} | {"crowns": self.crowns, "air": self.air}
                 | ({} if f.age is None else {"age": f.age, "grew": grew, "last": np.array([month, air])})
+                | ({f"floor/{k}": v for k, v in self.floor.keep().items()} if self.floor else {})
                 | ({f"took/{k}": v for k, v in self.took.items()} | {f"loop/{k}": np.array(getattr(self, k)) for k in LOOP} if self.browsing else {}))
 
     def load(self, state):
@@ -283,6 +318,8 @@ class Deer(Process):
             f.browse = self.offer.sum(-1)
         f.lay(self.crowns, self.air)
         self.herd.load({k[5:]: v for k, v in state.items() if k.startswith("herd/")})
+        if self.floor:
+            self.floor.load({k[6:]: np.array(v) for k, v in state.items() if k.startswith("floor/")})
         f.age, f.last = None, None
         if "age" in state:
             f.age = np.array(state["age"])
@@ -291,8 +328,11 @@ class Deer(Process):
 
     def notes(self):
         eat = "They eat young trees" if self.browsing else "They do not eat the trees"
+        food = ("weald's grass, heather and wet ground, grown month by month by light, water and soil, and gone once eaten. Shrubs and herbs of the wood floor are not told apart. Good and bad years differ more than wights measured, as soil water now varies too" if self.grows else
+                "a stand-in, not measured here: grass, heath and wet ground by our soils, less under crowns")
+        bramble = " The rule for young trees counts bramble as twigs, so where bramble is thick even low browsing may be too much." if self.browsing else ""
         kept = "are not hunted" if self.held is None else f"are brought down to {self.held:g} a km² each autumn"
         older = "" if self.body.get("breed") else ". This run's deer are of an older kind, which does so more often and was not measured for these numbers"
-        return [dict(what="Red deer", status="prior", text="wights' deer: each with its own sex, age, weight, fat and calf. Their food is a stand-in, not measured here: grass, heath and wet ground by our soils, less under crowns. "
-                     f"{eat}, {kept} and cannot leave. Left alone, a herd on wights' own test ground settles at some 16 to 31 deer a km², other places will differ, and its numbers change from year to year about three times as much as Rum's did. After a poor summer for grass it can lose most of its deer in one year, at worst nine in ten, which no real herd we know of does{older}. They can also bite off two days' worth of grass in a day, a fault still open. Do not trust the number in any one year. "
+        return [dict(what="Red deer", status="prior", text="wights' deer: each with its own sex, age, weight, fat and calf. Their food is " + food + ". "
+                     f"{eat}, {kept} and cannot leave.{bramble} Left alone, a herd on wights' own test ground settles at some 16 to 31 deer a km², other places will differ, and its numbers change from year to year about three times as much as Rum's did. After a poor summer for grass it can lose most of its deer in one year, at worst nine in ten, which no real herd we know of does{older}. They can also bite off two days' worth of grass in a day, a fault still open. Do not trust the number in any one year. "
                      f"Lakes and sea put them off as fjords did collared Norwegian deer; a river narrower than about half a cell ({self.grid.cell_m / 2:g} m) does not.")]

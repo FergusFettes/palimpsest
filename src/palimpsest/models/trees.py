@@ -85,7 +85,7 @@ class Trees(Process):
     drifts = True
     blows = True
 
-    def __init__(self, classes, model="light", exchange_years=5, precision="float64", seed=None, native=None, yearly=(), wet=False, disturbance="reset", storm_adapt=0.0, browsed=False, past=None):
+    def __init__(self, classes, model="light", exchange_years=5, precision="float64", seed=None, native=None, yearly=(), wet=False, disturbance="reset", storm_adapt=0.0, browsed=False, past=None, lit=False):
         """exchange_years: how often others hear of the trees, where every year is alike. Where years differ they hear each year.
         yearly: the fields of each year's own weather and water, if something publishes them.
         native: a function from species names to how native each is in each cell, or None for a world that is nowhere.
@@ -94,6 +94,7 @@ class Trees(Process):
         storm_adapt: how far trees are used to the wind of their place, 0 to 1. At 0 a gust fells as many on a hilltop as in a sheltered lowland."""
         self.pace = exchange_years * YEAR
         self.exchange = YEAR if yearly or browsed else self.pace
+        self.lit = lit  # tells how much light its floor gets, for plants another part grows there
         self.eaten, self.past = browsed, past  # past: years before 1950, for the notes alone
         self.precision = precision
         self.classes, self.cfg, self.outside = classes, MODELS[model] | {"wet_rule": "limits" if wet else "weald"}, seed or None
@@ -112,13 +113,16 @@ class Trees(Process):
         if browsed:
             self.reads = self.reads | dict.fromkeys(BITES, "last")
             self.writes += YOUNG
+        if lit:
+            self.writes += ("floor_light",)
 
     def start(self, grid, seed):
         self.grid, self.seed = grid, seed
         self.recruits = None
         each = (*grid.shape, len(self.species()))
         young = {k: np.zeros(each if k == "recruits" else (*each, self.cfg["n_bins"])) for k in YOUNG} if self.eaten else {}
-        return young | {k: np.zeros((*grid.shape, len(self.classes)) if k == "crown_cover" else grid.shape) for k in self.writes if k not in YOUNG}
+        out = young | {k: np.zeros((*grid.shape, len(self.classes)) if k == "crown_cover" else grid.shape) for k in self.writes if k not in YOUNG}
+        return out | ({"floor_light": np.ones((*grid.shape, len(self.classes)))} if self.lit else {})  # no tree yet, so all of it
 
     @staticmethod
     def species() -> list[str]:
@@ -275,7 +279,16 @@ class Trees(Process):
         s = self.seen
         out = {"cover": s["cover"], "height": s["height"], "stems": s["stems"], "basal_area": s["ba"].sum(-1)} | ({"crown_cover": self.ground.crowns} if self.ground.yearly else {})
         out |= self._young() if self.eaten else {}
+        out |= {"floor_light": self._floor_light()} if self.lit else {}
         return out | {"cover_needle": s["cover"] * s["needle"], "cover_broad": s["cover"] * (1 - s["needle"])} if self.burns else out
+
+    def _floor_light(self):
+        """Share of open light that reaches the floor of each habitat, by the light rule the trees grow in."""
+        m = self.runner.model
+        with jax.enable_x64(self.precision == "float64"):
+            h, n, pe, _ = m._elements(self.trees, m.live(self.runner.params))
+            floor = get("light", "layered_beer_lambert").fn(m._tau(self.trees, h, n, pe, self.trees["frac"] * m.cell_area))[1]
+        return np.asarray(floor, float)
 
     def _young(self):
         """Stems a hectare of cell by species and size, the mean trunk and height of each size, and last year's recruits."""
