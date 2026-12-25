@@ -115,6 +115,7 @@
  "air": "hadcm3_fine",
  "edges": "/work/weald/bench_box/edges/edges_shore.json",
  "mapground": {
+  "sunshine": true,
   "held": 2,
   "storms": 1
  },

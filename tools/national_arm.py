@@ -56,6 +56,8 @@ def arm(driver: str, choices: dict, own: dict, change: dict | None = None) -> di
     if isinstance(change.get("model"), dict):  # the model block is changed key by key, not thrown away
         change = change | {"model": choices.get("model", {}) | change["model"]}
     out = choices | change | own
+    if out.get("model", {}).get("growth_budget") == "light" and "sunshine" not in out.get("mapground", {}):
+        raise SystemExit("growth_budget light needs mapground's sunshine named: true, each square's own light, or false, one 9.84 MJ for all")
     if odd := sorted(set(out) - keys_read(driver)):
         raise SystemExit(f"the driver does not read {odd}")
     return out
