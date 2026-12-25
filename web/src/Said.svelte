@@ -72,16 +72,16 @@
         </div>
       </div>
       <div class="ask"><input class="txt" type="search" placeholder="Find a word" aria-label="Find a word" bind:value={find} /><label><input type="checkbox" bind:checked={shown} /> Only with pictures</label><small aria-live="polite">{got.length === all.length ? "" : `${many(got.length, "message")}, ${many(sum(got.map((m) => m.n)), "word")}`}</small></div>
-      <nav aria-label="Said to">{#each folk as [k, n] (k)}<button aria-current={who === k} onclick={() => (who = who === k ? "" : k)}>{k}<small class="num">{n}</small></button>{/each}</nav>
+      <nav aria-label="Said to">{#each folk as [k, n] (k)}<button class={{ neon: k === "neon" }} aria-current={who === k} onclick={() => (who = who === k ? "" : k)}>{k}<small class="num">{n}</small></button>{/each}</nav>
       <div class="list">
         {#each listed as d (d.day)}
           <section>
             <h2>{named(d.day, { weekday: "long", day: "numeric", month: "long" })} <small>{many(d.rows.length, "message")}, {many(sum(d.rows.map((m) => m.n)), "word")}</small></h2>
             {#each d.rows as m (m.id)}
-              <div class={["msg", { on: at === m.id }]} id="s-{m.id}">
+              <div class={["msg", { on: at === m.id, neon: m.to === "neon" }]} id="s-{m.id}">
                 <span class="num">{m.time}</span><button onclick={() => (who = who === m.to ? "" : m.to)}>{m.to}</button>
                 <div>
-                  {#each pieces(m.text) as x, k (k)}<p class:quoted={x.quoted}>{#each x.bits as b, j (j)}{#if b.hit}<mark>{b.t}</mark>{:else}{b.t}{/if}{/each}</p>{/each}
+                  {#each pieces(m.text) as x, k (k)}<p class={{ quoted: x.quoted }}>{#each x.bits as b, j (j)}{#if b.hit}<mark>{b.t}</mark>{:else}{b.t}{/if}{/each}</p>{/each}
                   {#if m.pictures.length}<div class="pics">{#each m.pictures as src, k (k)}<img {src} alt="Sent with this message" />{/each}</div>{/if}
                   {#each m.pasted as t, k (k)}<details><summary>Pasted, {many(count(t), "word")}</summary><pre>{t}</pre></details>{/each}
                 </div>
