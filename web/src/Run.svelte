@@ -7,7 +7,7 @@
   import { ask } from "./server";
   import { fmt, words } from "./util";
 
-  type Item = { title: string; text: string; guess: boolean };
+  type Item = { title: string; text: string; guess: boolean; wrong: boolean };
   type Told = { title: string; running: boolean; first: number; last: number; pictures: number; years_bp: number[]; cell_m: number; cells: number; nx: number; ny: number; cell: number[]; faults: string[]; credit: string; made: boolean;
     weald: string | null; wold: string | null; began: string | null; took_s: number | null; draw: number; start: number; end: number; every: number; stands: number; single: boolean; kinds: number | null;
     begins: Item[]; spread: Item[]; seed: Seed | null; ground: Item[]; trees: Item[]; without: string[]; settings: { key: string; what: string; value: string; trees: boolean }[] };
@@ -35,7 +35,7 @@
   function seen() { const top = page.getBoundingClientRect().top + 120, end = page.scrollTop + page.clientHeight > page.scrollHeight - 4; const all = [...page.querySelectorAll<HTMLElement>("section[id]")]; at = (end ? all.at(-1) : all.filter((s) => s.getBoundingClientRect().top <= top).at(-1))?.id.slice(2) ?? parts[0]?.[0] ?? ""; }
 </script>
 
-{#snippet items(rows: Item[])}<div class="facts">{#each rows as r (r.title)}<div><h3>{r.title}{#if r.guess}<em title="No count, or only a weak one, stands behind part of this">partly a guess</em>{/if}</h3><p>{r.text}</p></div>{/each}</div>{/snippet}
+{#snippet items(rows: Item[])}<div class="facts">{#each rows as r (r.title)}<div class={{ wrong: r.wrong }}><h3>{r.title}{#if r.wrong}<em>went wrong in this run</em>{:else if r.guess}<em title="No count, or only a weak one, stands behind part of this">partly a guess</em>{/if}</h3><p>{r.text}</p></div>{/each}</div>{/snippet}
 
 <svelte:window onkeydown={(e) => { if (e.key === "Escape" && !document.querySelector("dialog[open]")) nav.shut(); }} />
 <main id="beast" class="ran" bind:this={page} tabindex="-1" onscroll={seen} aria-label="How this run was made">

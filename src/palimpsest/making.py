@@ -2,8 +2,9 @@
 
 The settings lie beside the run as runs/histories/NAME.made.json: arm (what weald's national driver was given), weald and wold (commits), began,
 took_s, edges (the file of shore dates) and far (seeds in 100,000 that pass 12 km). A run without one is told from its own file alone.
+but: what a run did in place of what its settings ask, {"Bogs": "None, by mistake."}, by the heading it is told under.
 
-python -m palimpsest.making NAME --arm FILE [--weald COMMIT --weald-at FOLDER] [--wold COMMIT] [--edges FILE] [--began TIME] [--took SECONDS] [--to FOLDER]"""
+python -m palimpsest.making NAME --arm FILE [--weald COMMIT --weald-at FOLDER] [--wold COMMIT] [--edges FILE] [--began TIME] [--took SECONDS] [--but HEADING=TEXT] [--to FOLDER]"""
 
 from __future__ import annotations
 
@@ -23,7 +24,7 @@ NEVER = -1e8
 DEATHS = {"background_max_age": "age", "slow_growth_forclim": "years of slow growth", "slow_young": "slow growth when young", "growth_table": "growing too little for their size", "cold_dieback": "hard winters",
           "flood_stress": "standing in water", "shade_young": "shade when young", "shade_light": "shade", "drought_young": "drought when young"}
 WHAT = {  # each key of the arm and of its model block, in a few words
-    "label": "The run's name on the machine that made it", "seed": "Number that starts the chance draws", "years": "Years run", "start": "Years before 1950 at which it begins", "block": "Squares worked together, for memory", "bounds": "Edges of the window, m", "state_copy": "How waiting blocks are kept, for memory",
+    "label": "The run's name on the machine that made it", "seed": "Number that starts the chance draws", "years": "Years run", "start": "Years before 1950 at which it begins", "block": "Squares worked together, for memory", "bounds": "Edges of the window, m", "state_copy": "How waiting blocks are kept, for memory", "checkpoint": "Where its state is kept, to go on from",
     "every": "One square worked in each so many by so many", "N": "Years between meetings of trees and water", "rep": "Single trees, or trees in size classes", "split": "Stands to each kind of ground in a square", "split_ground": "Stands are rich or poor by the share of rich soil", "air": "Past climate used",
     "edges": "File of dates at the shore", "seed_rain": "Seeds a m² a year sown everywhere", "far": "Shape of the far seed curve", "far_q": "Which guess of far seed", "founder": "How a far seed starts", "mapground": "Ground: centuries held, and the seed of the storms", "inputs": "Peat and sea file", "run": "File of grown bogs", "bare": "Squares without a bog file have no peat",
     "water_steps": "Water steps a month", "sweet": "File of rich and poor soil", "sweet_food": "Food in rich soil, 0 to 4", "sour_food": "Food in poor soil, 0 to 4", "rivers": "File of rivers", "deer": "Deer a km², held", "feed": "Frames of an outer run that seed its sides", "seed_file": "Seed arriving from an outer run", "drop": "Trees left out",
@@ -174,8 +175,15 @@ def told(h: History, made: dict | None) -> dict:
     if made is None:
         return out
     a = made["arm"]
-    return out | dict(weald=made.get("weald"), wold=made.get("wold"), began=made.get("began"), took_s=made.get("took_s"), draw=a.get("seed", 0), start=a["start"], end=a["start"] - a["years"], every=a.get("every", 1), stands=a.get("split", 1), single=a.get("rep") == "individuals", kinds=len(made["edges"]["taxa"]) - len(a.get("drop", [])) if made.get("edges") else None,
+    out = out | dict(weald=made.get("weald"), wold=made.get("wold"), began=made.get("began"), took_s=made.get("took_s"), draw=a.get("seed", 0), start=a["start"], end=a["start"] - a["years"], every=a.get("every", 1), stands=a.get("split", 1), single=a.get("rep") == "individuals", kinds=len(made["edges"]["taxa"]) - len(a.get("drop", [])) if made.get("edges") else None,
                       begins=_start(a), spread=_spread(a) if made.get("edges") else [], seed=_seed(h, made) if made.get("edges") else None, ground=_ground(a), trees=_trees(a), without=_without(a), settings=_flat(a))
+    but = dict(made.get("but") or {})
+    for x in (x for part in ("begins", "spread", "ground", "trees") for x in out[part]):
+        x["wrong"] = x["title"] in but
+        x["text"], x["guess"] = but.pop(x["title"], x["text"]), x["guess"] and not x["wrong"]
+    if but:
+        raise ValueError(f"nothing is told under {', '.join(but)}")
+    return out
 
 
 def beside(root: Path, name: str) -> dict | None:
@@ -197,12 +205,13 @@ def main():
     p.add_argument("--edges", type=Path)
     p.add_argument("--weald-at", type=Path)
     p.add_argument("--took", type=int)
+    p.add_argument("--but", action="append", default=[], help="HEADING=what the run did instead")
     p.add_argument("--to", type=Path, default=Path("runs") / FOLDER)
     for k in ("weald", "wold", "began"):
         p.add_argument(f"--{k}")
     o = p.parse_args()
     a = json.loads(o.arm.read_text())
-    made = dict(arm=a, weald=o.weald, wold=o.wold, began=o.began, took_s=o.took, edges=json.loads(o.edges.read_text()) if o.edges else None, far=_far(o.weald_at, o.weald, a.get("far_q")) if o.weald and o.weald_at and a.get("far") else None)
+    made = dict(arm=a, weald=o.weald, wold=o.wold, began=o.began, took_s=o.took, edges=json.loads(o.edges.read_text()) if o.edges else None, far=_far(o.weald_at, o.weald, a.get("far_q")) if o.weald and o.weald_at and a.get("far") else None, but=dict(b.split("=", 1) for b in o.but))
     out = o.to / f"{o.name}.made.json"
     out.write_text(json.dumps(made, indent=1))
     print(out)
