@@ -8,7 +8,7 @@ from weald.run.national import FAR_GROUPS,FAR_MODE,far_kernel,fftconv
 from weald.taxa.library import load
 F,out=Path(sys.argv[1]),sys.argv[2]; B=(160000,602000,240000,690000); A=(185000,619000,207000,653000)
 land=np.nan_to_num(fetch(B,"open",Path(os.environ["WOLD_OUT"])/"natural").fields["land_fraction"].astype(float)); assert land.shape==(88,80),land.shape
-m=np.load(F/"meta.npz"); T=[str(t) for t in m["taxa"]]; fr=sorted(F.glob("frame_*.npz"),reverse=True); bp=np.array([int(p.stem[6:]) for p in fr])
+m=np.load(F/"meta.npz"); T=[str(t) for t in m["taxa"]]; fr=sorted(F.glob("frame_*.npz"),reverse=True); bp=np.array([int(p.stem[6:]) for p in fr]); bp=np.r_[11700,bp[:-1]]  # a record is the mean of the century its frame ends, and the driver holds it from its stamp on: stamped at that century's start
 inn=np.zeros_like(land,bool); a=(slice((B[3]-A[3])//1000,(B[3]-A[1])//1000),slice((A[0]-B[0])//1000,(A[2]-B[0])//1000)); inn[a]=True
 yy,xx=np.arange(88),np.arange(80); mid=(slice(2,None,4),slice(2,None,4)); work=m["land"]>0; use=work&~inn[mid]  # the ring's worked squares are the middles of 4 km blocks
 from scipy.ndimage import distance_transform_edt
