@@ -20,6 +20,7 @@
   "disturbance": "storm+reset",
   "reset_besides_wind": 1200,
   "soil_food": "measured",
+  "resprout": "none",
   "establishment": "counted_young",
   "seeds_end": "low",
   "young_m2": [
