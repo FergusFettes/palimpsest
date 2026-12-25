@@ -30,6 +30,8 @@ WAYS = {
     "more": lambda v: f"{_short(100 * (v - 1))} %",
     "km": lambda v: _short(v / 1000),
     "day": _day,
+    "before": lambda v: _day(v - 1),
+    "half": lambda v: f"{_short(50 * v)} %",
     "months": lambda v: _short(v / 30.4),
     "month": lambda v: f"{100 * (1 - (1 - v) ** 30):.0f} %",  # of a chance a day, over 30 days
     "winter": lambda v: f"{100 * (1 - (1 - v) ** 151):.0f} %",  # December to April
@@ -121,8 +123,11 @@ def profile(name: str = "deer", settings: dict | None = None) -> dict:
         what, _, unit = (x.strip() for x in said.partition(" | "))
         r = {"status": "prior", "read": "none", "cite": [], "how": OWN[k[5:]]} if k.startswith("deer.") else rec["constants"].get(k) or rec["tables"][k]
         cited.update(r["cite"])
+        note = _note(r.get("how") or r.get("what", ""), bool(values[k]))
+        if k == "species.womb_end" and values["species.womb_size"]:  # a fault that womb_size mends
+            note = note.partition("; charged alike")[0]
         rows = {"standin.LOSS": KINDS, "standin.DIGEST": KINDS}.get(k)
-        return {"name": k.partition(".")[2], "value": values[k], "what": what, "unit": unit, "rows": rows, "range": str(r.get("range") or ""), "note": _note(r.get("how") or r.get("what", ""), bool(values[k]))} | _kind(r)
+        return {"name": k.partition(".")[2], "value": values[k], "what": what, "unit": unit, "rows": rows, "range": str(r.get("range") or ""), "note": note} | _kind(r)
 
     def rule(x: dict) -> dict:
         inner, kinds = [], []
@@ -141,7 +146,7 @@ def profile(name: str = "deer", settings: dict | None = None) -> dict:
         parts.append({"key": p["key"], "title": p["title"], "off": "" if on else p["quiet"], "said": p.get("said", ""), "rules": [rule(x) for x in p["rules"] if "when" not in x or now[x["when"]]]})
     used = {n["name"]: n["kind"] for p in parts if not p["off"] for x in p["rules"] for n in x["numbers"]}
     return {
-        "name": page["name"], "latin": page["latin"], "line": page["line"], "switches": page["switches"] if s["body"] == "working" else "", "parts": parts, "never": page["never"], "off": [{"title": k[0].upper() + k[1:], "text": v} for k, v in page["skipped"].items()], "tests": page["tests"],
+        "name": page["name"], "latin": page["latin"], "line": page["line"], "switches": page["switches"] if s["body"] == "working" else "", "parts": parts, "never": page["never"], "off": [{"title": k[0].upper() + k[1:], "text": v} for k, v in page["skipped"].items()] + [{"title": x, "text": "Switched off."} for x in page["plain"]], "tests": page["tests"],
         "kinds": {k: sum(v == k for v in used.values()) for k in ("measured", "published", "adapted", "fitted", "assumed")}, "settings": s,
         "sources": {k: {f: str(sources[k].get(f, "")) for f in ("authors", "year", "title", "link")} for k in sorted(cited)},
     }  # fmt: skip
