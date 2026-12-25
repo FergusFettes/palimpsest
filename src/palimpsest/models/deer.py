@@ -50,7 +50,7 @@ def _pasture():
             p, kept = self.p, (self.age, self.last)
             yearly = np.zeros((4, 4))
             yearly[0, 0], yearly[1, [0, 2]], yearly[2, [0, 2]], yearly[3, [0, 3]] = p.grassland, p.heath, p.wet, p.wood
-            self.yearly = self.cover @ yearly
+            self.yearly, self.over = self.cover @ yearly, self._over(yearly)
             if self.browse is not None:
                 self.yearly[..., BROWSE] = self.browse
             self.wet = self.cover[..., 2] * yearly[2, 0] / np.maximum(self.yearly[..., 0], 1e-9) * p.mire
