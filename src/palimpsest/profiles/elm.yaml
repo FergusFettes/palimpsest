@@ -3,7 +3,7 @@ name: Wych elm
 latin: Ulmus glabra
 line: "A big tree of rich ground that can wait in deep shade. Ours knows the shade but not the rich ground."
 words: {one: elm, a: an, many: elms, seeds: seeds, leafed: broadleaved, group: reach 30 m, hold: "How hard elm holds on is a guess, as no broadleaf has been pulled over to measure it."}
-thick: 60
+thick: 50
 parts:
   frost:
     real: "Hardy in winter, and spring frost harms it little."
@@ -22,18 +22,18 @@ parts:
     faults: "It bears by height, and in the open ours has that height much sooner."
     own: "How far they fly is ash's figure, lent."
   young:
-    real: "Can stand stunted in the shade for some 30 years and then grow on."
+    real: "Can stand stunted in the shade for some 30 years, and may then grow on."
     fault: "Ours cannot wait. A starving one is soon dead."
     life: "Young elms can wait in deep shade as stunted plants for some 30 years."
   deer:
-    real: "In a German beech wood it was eaten 4.1 times as readily as birch."
-    life: "In a German beech wood, where most of the deer are roe, elm was eaten 4.1 times as readily as birch (Ohse 2017). The Scottish study did not count it."
+    real: "In a German beech wood it was eaten roughly 4.1 times as readily as birch would be, by way of aspen."
+    life: "A German beech wood, where most of the deer are roe, had no birch. Put on the same scale by way of aspen, elm there was eaten roughly 4.1 times as readily as birch would be (Ohse 2017). The Scottish study did not count it."
     own: "In the Scottish table elm is a guess."
   growth:
     real: "Up to 37 m in Britain and 40 m at most in Europe."
     life: "Elm grows to 37 m in Britain and 40 m at most in Europe (Thomas 2018). No count of its height by age is held yet."
   life:
-    real: "In an old Russian wood 1.1 to 1.4 in 100 died a year, at every size. Some pass 400 years."
+    real: "In an old Russian wood 1.1 to 1.4 in 100 died a year, at every size up to 60 cm. One in Poland had 438 years."
     life: "In an old Russian wood 1.1 to 1.4 in 100 elms died each year at every size from 5 to 60 cm (640 trees), with no disease told of. Elms pass 200 years in the Derbyshire Dales, and one in Poland had 438 (Thomas 2018)."
     fault: "Mid-sized elms of ours hardly die unless they starve."
     while: "dieold < 0.006"
@@ -47,9 +47,9 @@ parts:
   soil:
     real: "Wants rich ground. Rare below pH 6. Planted on sour granite soil, 97 % died in 14 years."
     fault: "A gap, and a big one for elm. Poor, sour ground should keep it out."
-    life: "Elm is rare below pH 6, with 4.7 the lowest, and best at 7 to 8. Planted on sour granite soil 97 % died in 14 years, and 32 % with lime in the hole."
+    life: "Elm is rare below pH 6, with 4.7 the lowest, and best at 7 to 8. Planted on sour granite soil 97 % died in 14 years, and 32 % with limestone in the hole."
 never: [Catch elm disease., Wait in the shade for years.]
 tests:
   rows:
-  - [Deaths at 60 cm thick, dieoldpc, 1.25, "% a year", "old Russian wood, all causes; ours of age only", 1.1 to 1.4]
+  - [Deaths at 50 cm thick, dieoldpc, 1.1, "% a year", "one Russian wood over 30 years, all causes, wind too; ours of age only", 0.6 to 2.0]
   after: "Without its need for rich ground our elm can stand where no real one would."

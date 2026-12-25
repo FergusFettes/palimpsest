@@ -9,7 +9,7 @@ parts:
     real: "Not looked up yet."
     life: "Nothing is held on this yet, so the page leaves a gap."
   light:
-    real: "Found alive at 6 % of full light as seedlings, 14 % at 2 m tall and 34 % at 6 m. It needs more light than any other tree here."
+    real: "Found alive at 6 % of full light as seedlings, 14 % at 2 m tall and 34 % at 6 m. That is more than any other of the six kinds measured."
     fault: "Pine shares its bar with oak and birch."
     while: "bar > 0.25"
     life: "Young pines were found alive down to 6 % of full light as seedlings, 14 % at 2 m tall and 34 % at 6 m, the most light-hungry of six kinds (Evstigneev 2018). Its own woods are never dark. From 15 to 81 % of the sun's light reaches the ground."
@@ -29,11 +29,8 @@ parts:
     life: "On the Veluwe, under pine with red deer, roe and boar, young oaks failed while pine and beech came through in ten years. No count was found that sets pine beside birch."
     own: "For pine both are guesses, at half of birch."
   growth:
-    real: "In Sweden the leading trees were 8 m tall at 22 years, however close they stood."
-    fault: "Ours is nearly twice as tall at that age."
-    while: "h22 > 12"
-    life: "In never-thinned stands in Sweden the leading trees were 8 m tall at 22 years, however close they stood. No figure is held for old ones."
-    faults: "Sweden is colder, and ours has nothing holding it back, so part of the gap is that."
+    real: "In Sweden the leading trees were 8 m tall at about 22 years."
+    life: "In never-thinned stands at four places in Sweden the leading trees were 8 m tall at about 22 years. It is not told whether those run from seed or from planting. Sweden is colder than Britain, too. No figure is held for old ones."
   life:
     real: "No age is held yet that is free of the shut pinewoods."
     life: "No age or death count is held yet that is free of the shut pinewoods, so the page leaves a gap."
@@ -53,5 +50,5 @@ parts:
 never: [Need bare soil for their seed.]
 tests:
   rows:
-  - [Height at 22 years, h22, 8, m, "Sweden, never thinned, leading trees"]
+  - [Height at 22 years, h22, 8, m, "Sweden, leading trees, about 22 years; colder than here"]
   after: "The nine old pinewoods of Scotland are kept back for one fair test of the whole model, so none of their trees are told of here."

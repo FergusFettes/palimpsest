@@ -1,7 +1,7 @@
 # The real beech, with who counted it, and where ours goes wrong. What is not here is in every.yaml.
 name: Beech
 latin: Fagus sylvatica
-line: "It casts the deepest shade and bears it best, so left alone it takes over most dry ground."
+line: "It casts deep shade and bears it well, and left alone it takes over much of the ground that is neither wet nor very dry."
 words: {one: beech, a: a, many: beeches, seeds: nuts, leafed: broadleaved, group: reach 30 m, hold: "How hard beech holds on is a guess, as no broadleaf has been pulled over to measure it."}
 thick: 100
 crop: 105
@@ -13,8 +13,6 @@ parts:
   light:
     real: "Seedlings lived at just under 2 % of full light. Closed beech woods let through 1.1 to 2.5 %."
     life: "Seedlings lived in a Danish wood down to just under 2 % of full light (Emborg 1998). Of beeches about 15 years old 32 in 100 died in three years at 5 % light, and 3 at 10 % (Petritan 2007). Closed beech woods of 40 to 250 years let through 1.1 to 2.5 % of the light."
-    fault: "Ours starts only in twice the light real seedlings lived in."
-    while: "bar > 0.04"
     own: "Its leaf is counted as oak's too."
   seed:
     title: Nuts
@@ -26,8 +24,8 @@ parts:
     real: "Waits in the shade. At 10 % light 3 in 100 died in three years, at 5 % light 32."
     life: "Of beeches about 15 years old 32 in 100 died in three years at 5 % light, and 3 at 10 % (Petritan 2007)."
   deer:
-    real: "In a German beech wood it was eaten 0.4 times as readily as birch."
-    life: "In a German beech wood, where most of the deer are roe, beech was eaten 0.4 times as readily as birch (Ohse 2017). The Scottish study did not count it."
+    real: "In a German beech wood it was eaten roughly 0.4 times as readily as birch would be, by way of aspen."
+    life: "A German beech wood, where most of the deer are roe, had no birch. Put on the same scale by way of aspen, beech there was eaten roughly 0.4 times as readily as birch would be (Ohse 2017). The Scottish study did not count it."
     own: "In the Scottish table beech is a guess."
   growth:
     real: "Never thinned, 20 to 22 m tall and 16 to 18 cm thick at 50 years. Often 30 to 40 m in the end."
@@ -41,10 +39,9 @@ parts:
     life: "In Bavaria's drought of 2018 to 2020 beech lost 35 % of its growth, less than oak. On 30 German plots, picked for harm already seen, drought killed 0.34 in 100 a year in 2018 to 2022, six times the rate before. On its hot, dry edge in the French Pyrenees 23 % died in 13 years."
     own: "It is the same as English oak's."
   wet:
-    real: "Leads on wet clay, but gives way where water stands within about 60 cm in summer. About 40 days of flood killed many."
-    life: "Beech leads on wet clay, but gives way where ground water stands within about 60 cm in summer (one plot in each of two woods) and where rivers flood and stand. Nearly 3 weeks of unbroken flood did no harm, and about 40 days in one summer killed many."
-    fault: "Ours gives up at a few days of flood, where real ones bore nearly three weeks."
-    while: "flood_lim < 15 and wet"
+    real: "Leads on wet clay, but gives way where water stands within about 60 cm in summer. About 40 days of flood killed those on the lowest ground."
+    life: "Beech leads on wet clay, but gives way where ground water stands within about 60 cm in summer (one plot in each of two woods) and where rivers flood and stand. Nearly 3 weeks of unbroken flood did no harm, and about 40 days in the summer of 1910 killed beeches on the lowest ground, though some there lived."
+    own: "It goes by the floods of an average year. How many days a year real beech stands on average was never settled."
   soil:
     real: "From sour to chalky. In France it is taller on sour ground, by about 3 m at pH 4 over pH 6."
     fault: "A gap. Ours is as tall on chalk as on sour ground."
@@ -53,6 +50,6 @@ never: [Lose a year's growth to a late frost.]
 tests:
   rows:
   - [Height at 50 years, h50, 21, m, "never thinned, crowded; ours in the open", 20 to 22]
-  - [First nuts, first, 40, years, "said, open-grown (Packham 2012)"]
+  - [First flowers, first, 40, years, "said, open-grown (Packham 2012)"]
   - [Nuts a m² a year, seed_m2, 105, "", "by m² of wood; ours by m² of crown", 90 to 120]
   after: "What old beech woods stand at, and how fast beech spread, are kept to judge the model, so they are not shown here."

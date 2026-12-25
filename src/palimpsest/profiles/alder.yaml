@@ -12,7 +12,7 @@ parts:
   light:
     real: "Judged to need about 5 % of full light in its first year, and 20 % to go on living."
     life: "A seedling is judged to need about 5 % of full light in its first year and 20 % to go on living (McVean 1956), and a later review bears that out (Claessens 2010)."
-    fault: "Ours starts in deeper shade than a real one can live in."
+    fault: "Ours starts in deeper shade than a real one is judged to live in."
     while: "bar < 0.15"
   seed:
     real: "A tree sheds some 240,000 seeds in a middling year, by a rough estimate. They are said to float for up to a year."

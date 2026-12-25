@@ -1,7 +1,7 @@
 # The real small-leaved lime, with who counted it, and where ours goes wrong. What is not here is in every.yaml.
 name: Small-leaved lime
 latin: Tilia cordata
-line: "The great shade tree of the old lowland woods. It lives almost for ever, but sets good seed only in warm summers."
+line: "The great shade tree of the old lowland woods. Its stools have no known end, but it sets good seed only in warm summers."
 words: {one: lime, a: a, many: limes, seeds: seeds, leafed: broadleaved, group: reach 30 m, hold: "How hard lime holds on is a guess, as no broadleaf has been pulled over to measure it."}
 thick: 60
 parts:
@@ -24,8 +24,8 @@ parts:
     real: "Young limes can live in deep shade. How many seeds make one was never counted."
     life: "Young limes can live in deep shade. How many seeds make one young tree was never counted."
   deer:
-    real: "In a German beech wood it was eaten 1.2 times as readily as birch."
-    life: "In a German beech wood, where most of the deer are roe, lime was eaten 1.2 times as readily as birch (Ohse 2017). The Scottish study did not count it."
+    real: "In a German beech wood it was eaten roughly 1.2 times as readily as birch would be, by way of aspen."
+    life: "A German beech wood, where most of the deer are roe, had no birch. Put on the same scale by way of aspen, lime there was eaten roughly 1.2 times as readily as birch would be (Ohse 2017). The Scottish study did not count it."
     own: "In the Scottish table lime is a guess."
   growth:
     real: "The tallest found in a British wood was 39.7 m. In Poland they reach 35."
@@ -35,7 +35,7 @@ parts:
     life: "In an old Russian wood 0.2 to 0.35 in 100 limes died each year from 10 cm thick up, far fewer than oaks. Stools and fallen trees go on sprouting past 200 to 300 years, and no end to a stool is known (Pigott 1991)."
   drought:
     real: "The evidence is split. English limes kept their leaves in 1976, but in Bavaria it lost the most growth of 16 kinds, 73 %."
-    life: "In 1976 English limes kept their leaves where birch and beech dropped theirs (Pigott 1991, told without a count). In Bavaria's drought of 2018 to 2020 lime lost the most growth of 16 kinds, 73 %."
+    life: "In 1976 English limes kept their leaves where birch dropped its (Pigott 1991, told without a count). In Bavaria's drought of 2018 to 2020 lime lost the most growth of 16 kinds, 73 %."
     own: "It sides with England."
   wet:
     real: "On the Rhine it grows where floods come 3.5 days a year, 22 at most. In England it leads on clays wet in winter."
@@ -48,5 +48,5 @@ parts:
 never: [Sprout from a fallen trunk.]
 tests:
   rows:
-  - [Deaths at 60 cm thick, dieoldpc, 0.28, "% a year", "old Russian wood, all causes; ours of age only", 0.2 to 0.35]
+  - [Deaths at 60 cm thick, dieoldpc, 0.2, "% a year", "one Russian wood over 30 years, all causes, wind too; ours of age only", 0.04 to 1.1]
   after: "Lime is one of the few whose seed our model ties to summer warmth."

@@ -254,7 +254,7 @@ parts:
     rules: [food on small trees]
     numbers: {browse.REACH: "how high it bites | m", browse.CROWN: "share of a small tree's height with leaves", browse.DRY: "dry share of a leaf", browse.LEAF: "leaf on a 1 cm stem, fresh | kg", browse.LEAF_SIZE: "power of the diameter", browse.TWIG: "new wood for each kg of leaf | kg", browse.BITE: "share a mouth can get at", browse.SEEDLING_LEAF: "on a seedling, dry | kg"}
   - title: Which trees are bitten
-    text: How much browse is eaten comes from the herd, day by day. In December it is shared out among the trees by what stood there and by taste. There are two tables of taste, from two studies that disagree. One is from Scottish birchwoods, one from a German beech wood where most of the deer are roe. In the Scottish one only birch, rowan, aspen, willow and oak were counted; the rest are guesses.
+    text: How much browse is eaten comes from the herd, day by day. In December it is shared out among the trees by what stood there and by taste. There are two tables of taste, from two studies that disagree. One is from Scottish birchwoods, one from a German beech wood where most of the deer are roe. That wood had no birch, so it was put on the same scale by way of aspen. In the Scottish one only birch, rowan, aspen, willow and oak were counted; the rest are guesses.
     math: |
       share bitten of a tree = 1 − exp(−taste × pressure), pressure set so that it adds up to what was eaten
     rules: [who is bitten]

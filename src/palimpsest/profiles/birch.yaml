@@ -16,7 +16,7 @@ parts:
     faults: "So ours cannot tell the two apart by light."
   seed:
     real: "Flowers at 5 to 10 years. About 900 seeds make one young tree on bare soil, and next to none on old turf."
-    life: "Birch flowers at 5 to 10 years. On bare soil about 900 seeds make one young tree, from 70 to 9,000 by the place. On old turf next to none come up (Atkinson 1992)."
+    life: "Birch flowers at 5 to 10 years (Atkinson 1992). On bare soil about 900 seeds make one young tree, from 70 to 9,000 by the place. On old turf next to none come up."
     fault: "Ours bears years too late."
     while: "first > 15"
     own: "They land on turf as well as on bare soil."
