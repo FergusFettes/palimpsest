@@ -172,6 +172,8 @@ class Hub:
         if what == "hurry":
             s.hurry = True  # without the lock, which the packet holds
             return js({"ok": True})
+        if what == "why":
+            return js(s.why(int(q["who"]), int(q["month"])))
         if what == "save":
             return js(s.save(self.root, str(q.get("name", ""))))
         if what == "keep-start":

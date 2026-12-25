@@ -3,6 +3,8 @@ asked to browse, they eat the young trees too, by wights' docs/loop.md."""
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 import numpy as np
 
 from ..parts import MONTH, YEAR, Process
@@ -15,13 +17,12 @@ WADE = 0.5  # share of a cell under water from which it is water to a deer
 KIND = ("hinds", "stags", "calves")
 CHOICES = ("scottish", "hainich")  # what deer pick among trees: two studies that disagree
 BODIES = {"default": dict(newborn=0.004, frail=0.0015), "working": dict(breed=1.0, build=0.08, womb_size=0.75)}  # wights' own as it stood when runs were first saved, and the one it asks to be counted by: at their limit one crashes in 7 years of 100, the other in 4
+MEMORY = 200e6  # bytes of past months kept for telling why a deer went where it did
 OCTOBER = 9  # after it a held herd is brought down to its number
 BROWSE = 3  # the food that is young trees
 
 
 def _pasture():
-    from dataclasses import replace
-
     from wights.herd import Land
     from wights.reluctance import WATER
     from wights.standin import AIR_SD, GROW, SHELTER, Square, Supply
@@ -125,6 +126,7 @@ class Deer(Process):
             self.exchange, self.writes = meets * YEAR, BITES
             self.reads = self.reads | dict.fromkeys(YOUNG, "last")
         self.filming, self._film = False, []
+        self.kept, self.ended = {}, {}  # while filmed: by month, what it takes to live it over; by animal, its last day and what it died of
         self.births = self.deaths = 0  # since the last film
         self.culled = 0  # taken in autumn from a held herd since this world was opened
         self.years, self._year = {}, [0, 0, None]  # by year, for the page: how many, born, died, and the mean fat of the leanest month
@@ -233,7 +235,13 @@ class Deer(Process):
                 from wights import hold
 
                 self.culled += len(hold(h, self.held))
-            m = h.step(self.food.food(h.month, h.standing))
+            food = self.food.food(h.month, h.standing)
+            before = self._before(food) if self.filming and (t + 1) % SEASON == 0 else None
+            m = h.step(food)
+            if before:
+                self._keep(t, (*before, h.digest()))
+            if self.filming:
+                self.ended |= {int(who): (int(day), int(cause)) for day, who, cause in m.deaths[:, :3]}
             if self.floor:
                 self.floor.put(h.standing)
             if self.browsing:
@@ -250,6 +258,39 @@ class Deer(Process):
             self._tell(t)
             if self.filming and (t + 1) % SEASON == 0:
                 self._film.append((t + 1, self.places()))
+
+    def _before(self, food):
+        """Copies of the herd, its food and its land as a month begins. `lay` gives the land a new shelter and never changes the old one."""
+        copies = {k: v.copy() for k, v in vars(food).items() if isinstance(v, np.ndarray)}
+        return {k: np.array(v) for k, v in self.herd.state().items()}, replace(food, **copies), replace(self.herd.land)
+
+    def _keep(self, t, month):
+        self.kept[t] = month
+        size = sum(v.nbytes for part in (month[0], vars(month[1])) for v in part.values() if isinstance(v, np.ndarray))
+        while len(self.kept) > max(4, MEMORY // size):
+            del self.kept[next(iter(self.kept))]
+
+    def why(self, who: int, t: int) -> dict:
+        """What one animal weighed each day of month t, by living that month over; changes nothing."""
+        from wights.engine import CAUSES
+
+        out = {}
+        if who in self.ended:
+            day, cause = self.ended[who]
+            out["ended"] = {"day": day, "cause": CAUSES[cause]}
+        month = self.kept.get(t)
+        if month is None:
+            return out | {"none": "too long ago" if self.kept and t < next(iter(self.kept)) else "not kept"}
+        state, food, land, after = month
+        try:
+            diary = self.herd.retell(state, food, who, land, after).diary
+        except ValueError:
+            return out | {"none": "not known"}
+        at = np.flatnonzero(state["ident"] == who)
+        if at.size:
+            i = at[0]
+            out |= {"home": [float(state["hx"][i]), float(state["hy"][i])], "born": int(state["born"][i])}
+        return out | {"day": diary.day, "days": [diary.on(d) for d in range(len(diary.days))]}
 
     def _tell(self, t):
         """Close the books of a year with its last month."""
