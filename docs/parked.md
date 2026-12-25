@@ -37,3 +37,4 @@ Looked at and left alone, 24 December 2026:
 
 - **wold copies to take** (wold-engine, 2026-12-25): next time `provenance/walk.py` or `cards.py` is touched, take wold main's: READ also allows own, standard and data; `cards(build=True)` and `cards --build` run the building part of every check with the test halves shut and no look counted.
 - wold's `held_up` takes `gradient=0.5` (d7a098c, off by default): water let down at half its weight. Better on till (0.44 for a measured 0.45), worse on mudstone. A gale trial on till runs both.
+- When weald's pin moves to one that has `Config.browse`: a test that it is `off` wherever our own deer browse. Set together, weald multiplies its own bite on seedlings into ours. Today's pin (1ac7753) has no such setting.
