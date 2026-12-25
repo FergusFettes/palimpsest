@@ -1,4 +1,5 @@
 import json
+import subprocess
 import sys
 from pathlib import Path
 
@@ -68,3 +69,16 @@ def test_the_candidates_name_neither_bogs_nor_a_drought_end():
     for f in (Path(__file__).parents[1] / "tools" / "choices").glob("*.json"):
         a = json.loads(f.read_text())
         assert "run" not in a and "drought_end" not in a["model"], f.name
+
+
+def test_the_drought_end_goes_beside_a_change_of_the_model_not_in_its_place(tmp_path):
+    (tmp_path / "d.py").write_text('arm["model"], arm.get("run"), arm.get("label")')
+    (tmp_path / "c.json").write_text('{"model": {"drought_form": "line"}}')
+    tool = Path(__file__).parents[1] / "tools" / "national_arm.py"
+    def say(*more):
+        return subprocess.run([sys.executable, tool, tmp_path / "d.py", tmp_path / "c.json", '{"label": "x"}', '{"model": {"k": 1}}', *more], capture_output=True, text=True)
+    out = say("--drought=hard", "--bogs=usual")
+    assert out.returncode == 0, out.stderr
+    m = json.loads(out.stdout)
+    assert m["model"]["drought_end"] == "hard" and m["model"]["k"] == 1 and m["run"] == BOGS["usual"]
+    assert say("--drought=", "--bogs=usual").returncode and say("--drought=hard", "--bogs=").returncode

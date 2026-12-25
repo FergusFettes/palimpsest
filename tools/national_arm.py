@@ -69,8 +69,11 @@ if __name__ == "__main__":
         print(json.dumps(new))
         sys.exit(0)
     word = sys.argv.pop()[7:] if sys.argv[-1].startswith("--bogs=") else None
+    end = sys.argv.pop()[10:] if sys.argv[-1].startswith("--drought=") else ""
     path, choices, own, *change = sys.argv[1:]
     was, change = json.loads(Path(choices).read_text()), json.loads(change[0]) if change and change[0] else {}
+    if end:
+        change = change | {"model": change.get("model", {}) | {"drought_end": end}}
     change = change if word is None else with_bogs(was, change, word)
     new = by_the_year(arm(Path(path).read_text(), was, json.loads(own), change))
     named_end(new)
