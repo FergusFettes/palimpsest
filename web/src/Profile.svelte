@@ -1,10 +1,13 @@
 <script lang="ts">
   // What an animal is and does: every rule that moves it, in words, with the numbers it runs on and where they came from.
   import { app } from "./app.svelte";
+  import Curve from "./Curve.svelte";
+  import type { Chart, Knob } from "./Curve.svelte";
   import Icon from "./Icon.svelte";
   import { nav } from "./nav.svelte";
   import { ask } from "./server";
-  import { cap } from "./util";
+  import { untrack } from "svelte";
+  import { cap, date } from "./util";
 
   type Value = number | boolean | number[] | number[][] | Record<string, number>;
   type From = { name: string; note: string; kind: string; read: string; cite: string[] };
@@ -22,6 +25,16 @@
     fitted: ["#c98a2b", "moved until the herds came out like a record"], assumed: ["#b0134f", "nobody has measured it, or no source was noted"],
   };
   const READ: Record<string, string> = { source: "", secondhand: ", as another quotes it", unread: ", abstract only" }, MARK: Record<string, string> = { hit: "Close", near: "Low", miss: "Off" };
+  let deer = $state<Record<string, number>>({}), curves = $state.raw<{ knobs: Knob[]; charts: Chart[] } | null>(null), busy = false, again = false;
+  const knobs = $derived(curves?.knobs ?? []), HELD = ["kg", "fat", "day", "crowd"]; // the rest are set on their own chart
+  /** One request at a time, and the last thing asked for always answered. */
+  async function draw() {
+    if (busy) { again = true; return; }
+    busy = true;
+    try { do { again = false; curves = await ask("/curves", { settings: here ?? {}, deer }); } while (again); } catch (e) { trouble = (e as Error).message; } finally { busy = false; }
+  }
+  function turn(key: string, v: number) { deer[key] = v; draw(); }
+  $effect(() => { void here; untrack(draw); });
   let p = $state.raw<Told | null>(null), trouble = $state(""), all = $state(false), at = $state(""), page: HTMLElement;
   const here = $derived(!nav.home && app.W ? app.W.settings : null), count = $derived(p ? Object.values(p.kinds).reduce((a, b) => a + b, 0) : 0);
   $effect(() => { ask<Told>("/profile", { name: who, settings: here ?? {} }).then((r) => (p = r)).catch((e) => (trouble = e.message)); });
@@ -49,6 +62,13 @@
     <label><input type="checkbox" bind:checked={all} /> Show all numbers</label>
     <button class="b sm" onclick={() => nav.shut()}>Close <kbd>Esc</kbd></button>
   </header>
+  {#if knobs.length}
+    <div class="try"><b>Try a deer</b>
+      {#each knobs.filter((k) => HELD.includes(k.key)) as k (k.key)}{let v = $derived(deer[k.key] ?? k.value)}
+        <label>{k.name}<input type="range" min={k.min} max={k.max} step={k.step} value={v} oninput={(e) => turn(k.key, +e.currentTarget.value)}><output>{k.key === "day" ? date(v) : `${v}${k.unit ? ` ${k.unit}` : ""}`}</output></label>
+      {/each}
+    </div>
+  {/if}
   {#if p}
     <div class="body">
       <nav aria-label="On this page">
@@ -69,7 +89,10 @@
             {#each s.rules as r (r.title)}
               <article>
                 <div class="say"><h3>{r.title}</h3><p>{r.text}</p>{#if r.note}<p>{r.note}</p>{/if}{#if r.fault}<p class="flag"><b>Known fault.</b> {r.fault}</p>{/if}</div>
-                {#if r.math}<pre>{r.math}</pre>{/if}
+                <div class="show">
+                  {#if r.math}<pre>{r.math}</pre>{/if}
+                  {#each curves?.charts.filter((c) => c.rule === r.title) ?? [] as c (c.rule)}<Curve {c} knob={knobs.find((k) => k.key === c.over)!} at={deer[c.over] ?? knobs.find((k) => k.key === c.over)!.value} set={(v) => turn(c.over, v)} />{/each}
+                </div>
                 {#if r.numbers.length || r.inner.length || r.from.length}
                   <details open={all}>
                     <summary>{#if r.numbers.length}{r.numbers.length} number{r.numbers.length > 1 ? "s" : ""}{#each tally(r) as [k, n] (k)}<span class="kd"><i style:background={KINDS[k][0]}></i>{n} {k}</span>{/each}{:else}Where it comes from{/if}</summary>

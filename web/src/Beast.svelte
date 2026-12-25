@@ -4,12 +4,11 @@
   import { herder as h } from "./herder.svelte";
   import { nav } from "./nav.svelte";
   import type { Tried } from "./types";
-  import { fmt, MONTH } from "./util";
+  import { date, fmt } from "./util";
 
-  const LONG = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31], KIND = ["Hind", "Stag", "Calf"];
+  const KIND = ["Hind", "Stag", "Calf"];
   const DIED: Record<string, string> = { accident: "by chance or in its first winter", newborn: "soon after birth", hunger: "of hunger", left: "left the map for good", drowned: "drowned" };
   const BAD: Record<string, string> = { "water refused": "would not cross the water", "over the water from its mother": "over the water from its mother" };
-  const date = (day: number) => { let d = day % 365, m = 0; while (d >= LONG[m]) d -= LONG[m++]; return `${d + 1} ${MONTH[m]}`; };
   const c = $derived(h.chosen!), t = $derived(h.told), day = $derived(h.day), W = $derived(app.W!);
   const km = (a: number, b: number) => (Math.hypot((a % W.nx) - (b % W.nx), Math.floor(a / W.nx) - Math.floor(b / W.nx)) * W.cell_m) / 1000;
   const away = (k: number) => (k ? `${fmt(k, k < 10 ? 1 : 0)} km` : "here");

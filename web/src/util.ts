@@ -14,3 +14,6 @@ export function toRef(e: number, n: number) {
 }
 /** A year before 1950 as a date. */
 export const words = (bp: number) => { const y = 1950 - bp; return y > 0 ? `AD ${y}` : `${fmt(1 - y)} BC`; };
+const LONG = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+/** A day counted from the first of January of any year, as a date. */
+export const date = (day: number) => { let d = day % 365, m = 0; while (d >= LONG[m]) d -= LONG[m++]; return `${d + 1} ${MONTH[m]}`; };
