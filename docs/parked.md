@@ -36,3 +36,4 @@ Looked at and left alone, 24 December 2026:
   - In shade (hazel-in-shade-1.md): five living hazels in an old Italian forest stood at 2.6 % of usable light, with as many stems as in the sun and a fifth of the crown. Shade cuts crown and growth first; a stopping light above 2.6 % is too high, and the true one is not found, so any figure is marked a guess. Do not open Wohlgemuth & Kramer 2015 table 2 or arXiv 2612.23307: they may judge later.
 
 - **wold copies to take** (wold-engine, 2026-12-25): next time `provenance/walk.py` or `cards.py` is touched, take wold main's: READ also allows own, standard and data; `cards(build=True)` and `cards --build` run the building part of every check with the test halves shut and no look counted.
+- wold's `held_up` takes `gradient=0.5` (d7a098c, off by default): water let down at half its weight. Better on till (0.44 for a measured 0.45), worse on mudstone. A gale trial on till runs both.
