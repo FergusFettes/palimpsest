@@ -14,7 +14,7 @@
 
   type Num = { name: string; value: number; what: string; unit: string; kind: string; who: string; note: string };
   type Part = Box & { life: string; text: string; note: string; math: string; faults: string; numbers: Num[]; charts: Plotted[] };
-  type Told = { name: string; latin: string; line: string; old: boolean; parts: Part[]; never: string[]; off: { title: string; text: string }[]; tests: { text: string; rows: [string, string, string, string, string, string][]; after: string }; kinds: Record<string, number> };
+  type Told = { name: string; latin: string; many: string; line: string; old: boolean; parts: Part[]; never: string[]; off: { title: string; text: string }[]; tests: { text: string; rows: [string, string, string, string, string, string][]; after: string }; kinds: Record<string, number> };
   let { who }: { who: string } = $props();
   const KINDS: Record<string, [string, string, string]> = {
     counted: ["#1f5a4c", "Counted", "someone measured it, in the field or in a trial"], model: ["#7a93a0", "Another model's", "taken over from another forest model"],
@@ -44,7 +44,7 @@
       <nav aria-label="On this page">
         {#each p.parts as s (s.key)}<button aria-current={at === s.key} onclick={() => go(s.key)}>{s.title}</button>{/each}
         <button aria-current={at === "never"} onclick={() => go("never")}>What it never does</button>
-        <button aria-current={at === "tests"} onclick={() => go("tests")}>Against real {who}s</button>
+        <button aria-current={at === "tests"} onclick={() => go("tests")}>Against real {p.many}</button>
       </nav>
       <div class="told">
         <p class="lead">{p.line}</p>
@@ -57,7 +57,7 @@
           <section id="p-{s.key}">
             <h2>{s.title}</h2>
             <article>
-              <div class="say"><h4>Real {who}s</h4><p>{s.life}</p><h4>Ours</h4><p>{s.text}</p>{#if s.note}<p>{s.note}</p>{/if}{#if s.fault}<p class="flag"><b>Known fault.</b> {s.fault}{#if s.faults}{" "}{s.faults}{/if}</p>{/if}</div>
+              <div class="say"><h4>Real {p.many}</h4><p>{s.life}</p><h4>Ours</h4><p>{s.text}</p>{#if s.note}<p>{s.note}</p>{/if}{#if s.fault}<p class="flag"><b>Known fault.</b> {s.fault}{#if s.faults}{" "}{s.faults}{/if}</p>{/if}</div>
               <div class="show">{#each s.charts as c (c.title)}<Plot {c} one={who} />{/each}{#if s.math}<pre>{s.math}</pre>{/if}</div>
               {#if s.numbers.length}
                 <details open={all}>
@@ -72,13 +72,13 @@
         {/each}
         <section id="p-never">
           <h2>What it never does</h2>
-          <p>Real {who}s do these. Ours does not.</p>
+          <p>Real {p.many} do these. Ours does not.</p>
           <ul>{#each p.never as t (t)}<li>{t}</li>{/each}</ul>
           <h3>Written, but not used here</h3>
           <dl>{#each p.off as o (o.title)}<dt>{o.title}</dt><dd>{o.text}</dd>{/each}</dl>
         </section>
         <section id="p-tests">
-          <h2>Against real {who}s</h2>
+          <h2>Against real {p.many}</h2>
           <p>{p.tests.text}</p>
           <table class="tests"><thead><tr><th>What</th><th>Ours</th><th>Real</th><th>From</th><th></th></tr></thead><tbody>{#each p.tests.rows as [what, ours, real, unit, from, mark] (what)}<tr><td><b>{what}</b></td><td>{ours} {unit}</td><td>{real} {unit}</td><td>{from}</td><td class={mark}>{MARK[mark]}</td></tr>{/each}</tbody></table>
           <p>{p.tests.after}</p>

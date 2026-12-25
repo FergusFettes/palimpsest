@@ -1,0 +1,63 @@
+# The real hazel, with who counted it, and where ours goes wrong. What is not here is in every.yaml.
+name: Hazel
+latin: Corylus avellana
+line: "A bush of many stems that renews itself from the foot. Ours is grown by the same rules as the tall trees, and that is where most of its faults come from."
+words: {one: hazel, a: a, many: hazels, seeds: nuts, leafed: broadleaved, group: stay under 30 m, hold: "How hard hazel holds on is a guess, as no broadleaf has been pulled over to measure it."}
+thick: 20
+crop: 24
+parts:
+  frost:
+    real: "Bears our winters. Its sleeping catkins can be harmed at about −15 °C."
+    life: "Hazel bears frost, and −15 °C can harm the sleeping catkins, by what a review tells (Hicks 2022). Nobody is named as having counted it."
+  light:
+    real: "Bushes lived in an old wood at about 2.6 % of full light, with a fifth of the crown they have in the sun."
+    fault: "Hazels live in far deeper shade than ours can start in."
+    while: "bar > 0.1"
+    life: "In an old Italian wood bushes lived at about 2.6 % of full light, with a fifth of the crown they have in the sun. That is five bushes, picked alive. In shade it bears far less, with up to three times more female flowers in full sun (Hicks 2022, told without a count)."
+    faults: "That does not show it can start there from seed."
+    own: "Its leaf is counted as beech's and oak's."
+  seed:
+    title: Nuts
+    real: "7 nuts a m² a year in Derbyshire, 24 in Finland. Mice carry them 10 to 20 m."
+    fault: "Far too many, about {crop_over} times Finland's."
+    while: "crop_over > 3"
+    life: "Hazel dropped 7 nuts a m² a year in Derbyshire. In Finland it was 24, from 3 to 68 by the year. Mice carry them 10 to 20 m, at most about 30."
+    own: "How early it bears is a guess."
+  young:
+    real: "Mostly no seedling at all. New stems come from the foot of the old bush."
+    fault: "Ours come only from nuts."
+    life: "A hazel bush goes on by new stems from its foot. No count was found of how many nuts make one bush."
+  deer:
+    real: "No count was found that sets hazel beside birch."
+    life: "No count was found that sets hazel beside birch, so its place in either table is a guess."
+    own: "For hazel both are guesses."
+  growth:
+    real: "A bush 5 to 6 m high, at most about 13. In an old Swedish wood each crown covered 15 m²."
+    fault: "Ours is one trunk, and thickens like a tree."
+    life: "Hazel is 5 to 6 m high and at most about 13. A Swedish wood left alone since 1923 had 406 bushes a hectare, with crowns of 15 m² on average."
+    faults: "A real bush shares its wood among many thin stems."
+    own: "The crown it grows to in our world, 15 m² for a grown one, is close to the Swedish bushes."
+  life:
+    real: "A stem lives some 15 to 50 years. The bush goes on, for hundreds of years by some accounts."
+    fault: "Ours dies for good with its one trunk."
+    life: "A stem lives some 15 to 50 years and the bush puts up new ones. Several hundred years is told for a bush, and over 1,000 is claimed, but not counted."
+    faults: "weald can grow trees again from the stump, but that is switched off here."
+  drought:
+    real: "Said to need summers without hard drought. Nobody has counted it."
+    life: "Hazel is said to need summers without hard drought (Hicks 2022). No count was found."
+    own: "It puts hazel among the hardier ones, against what is told."
+  wet:
+    real: "On the Rhine it grows where floods come 3.5 days a year, and lived through 22 in one. By 59 days some were dead."
+    life: "On the upper Rhine it grows where floods come about 3.5 days in an average year, and it lived through 22 in one year (Dister 1983). In trials none died up to 28 days, and some had by 59."
+    own: "The 3.5 days is given to the model, so it is no test of it."
+  soil:
+    real: "Sour to chalky. In France it is commonest from pH 5.2 and best near 6.8."
+    fault: "A gap. Sour, poor ground should hold it back."
+    life: "Hazel grows from below pH 4 to 8. In France it is commonest from 5.2 up, and best near 6.8."
+never: [Grow more than one stem., Put up new stems from the foot.]
+tests:
+  rows:
+  - [Nuts a m² a year, seed_m2, 24, "", "Finland, by m² of ground; ours by m² of crown", 7 to 24]
+  - [Height at 40 years, h40, 5.5, m, "usual height of a grown bush", 5 to 6]
+  - [Mean carry of a nut, carry, 15, m, "mice", 10 to 20]
+  after: "Hazel is the tree our rules fit worst, because it lives as a bush. Growth from the stump is written in weald and waits to be switched on."

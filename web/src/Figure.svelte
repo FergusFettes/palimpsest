@@ -1,5 +1,5 @@
 <script lang="ts" module>
-  export type Box = { key: string; title: string; spot: string; side: string; real: string; ours: string; fault: string };
+  export type Box = { key: string; title: string; spot: string; real: string; ours: string; fault: string };
 </script>
 
 <script lang="ts">
