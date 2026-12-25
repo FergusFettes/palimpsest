@@ -77,3 +77,13 @@ def test_trees_do_not_feel_whose_floor_the_deer_eat_when_none_are_there():
         w.advance(10 * YEAR)
     A, B = (part(w, "trees").trees for w in (a, b))
     assert all(np.array_equal(A[k], B[k]) for k in A)
+
+
+def test_the_first_deer_find_the_floor_of_the_wood_that_was_set_down():
+    wood = {"time": 0, "area": {"shape": "all"}, "how": {"mode": "replace", "amount": {"cover": 60}, "mix": [{"what": "oak", "share": 1, "ages": [80, 120]}]}}
+    bare, w = build(ISLAND | dict(deer=0)), build(ISLAND | dict(deer=0, start=[wood]))
+    first = standing(w)
+    assert first[0] < 0.6 * standing(bare)[0]
+    np.testing.assert_allclose(part(w, "deer").herd.standing[w.grid.land].mean(0)[:3], first, rtol=1e-3, atol=1e-3)
+    w.advance(3 * YEAR)
+    assert abs(standing(w)[:2] / first[:2] - 1).max() < 0.35

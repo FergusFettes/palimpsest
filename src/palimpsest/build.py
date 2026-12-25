@@ -260,6 +260,8 @@ def build(given: dict | None = None, fresh: bool = True) -> World:
         go_on(w, s["grown"])
     for p in s["start"]:
         w.paint(Paint.from_dict(p), record=False)
+    if s["floor"] and fresh and (s["opened"] or s["grown"] or s["start"]):
+        parts[-1].resettle({k: w.board.now(k) for k in parts[-1].reads})
     if s["deer"] > 0:
         parts[-1].turn("release", s["deer"])
     return w
