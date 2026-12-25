@@ -60,7 +60,7 @@
     catch (e) { trouble = (e as Error).message; }
   }
   async function ground() { today = await nation(); got = Object.fromEntries(Object.entries(got).map(([k, r]) => [k, withToday(r, today!)])); lines = await outlines(); }
-  const put = (to: string) => { if (nav.home && !nav.who) history.replaceState(null, "", to); };
+  const put = (to: string) => { if (nav.home && !nav.covered) history.replaceState(null, "", to); };
   async function change(k: number, run: string, key?: string) {
     await need(run);
     const ls = got[run]?.h.layers;
@@ -114,15 +114,15 @@
   }
   function toggle() { if (!playing && i === years.length - 1) year = years[0]; playing = !playing; }
   function section() { if (cut) { cut = null; cutting = false; } else { cutting = !cutting; opening = false; playing = false; } }
-  const KEYS: [string, string][] = [["space", "Play or pause"], [", .", "One picture back or on. Arrows do the same; with shift, ten"], ["- =", "Play slower or faster"], ["1 to 9", "The layers with those numbers"], ["j k", "Next or last layer, on the map under the pointer"], ["b", "Next run, on that map"],
+  const KEYS: [string, string][] = [["space", "Play or pause"], [", .", "One picture back or on. Arrows do the same; with shift, ten"], ["- =", "Play slower or faster"], ["1 to 9", "The layers with those numbers"], ["j k", "Next or last layer, on the map under the pointer"], ["b i", "Next run, on that map; how that run was made"],
     ["h c r p e", "Relief, today's coast, rivers, pollen, events"], ["x", "Cross-section: draw a line, or click for 60 km west to east. Its ends can be dragged"], ["v d", "Two maps or one; difference between them"], ["o", "Open a place as a live world"], ["enter", "Go to the place that is ready"], ["f", "Fit the whole map"], ["click", "Keep a place: its trees, ground and climate, with its own history below. Again, or Esc, lets go"], ["?", "This list"]];
   function keys(e: KeyboardEvent) {
     const t = e.target as HTMLInputElement, k = e.key, slide = t.tagName === "INPUT" && t.type === "range";
-    if (t.tagName === "SELECT" || (t.tagName === "INPUT" && !slide && t.type !== "checkbox") || e.metaKey || e.ctrlKey || e.altKey || !years.length || !nav.home || nav.moving || nav.who || document.querySelector("dialog[open]")) return;
+    if (t.tagName === "SELECT" || (t.tagName === "INPUT" && !slide && t.type !== "checkbox") || e.metaKey || e.ctrlKey || e.altKey || !years.length || !nav.home || nav.moving || nav.covered || document.querySelector("dialog[open]")) return;
     const n = +k, act: Record<string, () => void> = {
       ",": () => step(-1), ".": () => step(1), "<": () => step(-10), ">": () => step(10), "-": () => (speed = SPEEDS[Math.max(0, SPEEDS.indexOf(speed) - 1)]), "=": () => (speed = SPEEDS[Math.min(SPEEDS.length - 1, SPEEDS.indexOf(speed) + 1)]),
       j: () => next(1), k: () => next(-1), b: () => { const s = sides[which]; change(which, list[(list.findIndex((x) => x.name === s.run) + 1) % list.length].name, s.key); },
-      h: () => (relief = !relief), c: () => (coast = !coast), r: () => (rivers = !rivers), p: () => { if (counted) pins = !pins; }, x: section, v: second, d: differ, e: () => (events = !events), Enter: () => { const s = nav.fresh.find((s) => s.id); if (s) nav.enter(s.id); }, o: () => { if (can) opening = !opening; }, f: () => nav.fly(nav.whole, 600), "?": () => (help = !help),
+      i: () => nav.about(sides[which].run), h: () => (relief = !relief), c: () => (coast = !coast), r: () => (rivers = !rivers), p: () => { if (counted) pins = !pins; }, x: section, v: second, d: differ, e: () => (events = !events), Enter: () => { const s = nav.fresh.find((s) => s.id); if (s) nav.enter(s.id); }, o: () => { if (can) opening = !opening; }, f: () => nav.fly(nav.whole, 600), "?": () => (help = !help),
       Escape: () => { if (help) help = false; else if (opening) opening = false; else if (cutting) cutting = false; else if (pinned) pinned = null; else cut = null; },
     };
     act["+"] = act["="]; act["_"] = act["-"];
@@ -175,7 +175,7 @@
   </div>
 {/snippet}
 
-<main id="home" class={{ away: !nav.home, moving: nav.moving }} inert={!nav.home || nav.moving || !!nav.who}>
+<main id="home" class={{ away: !nav.home, moving: nav.moving }} inert={!nav.home || nav.moving || nav.covered}>
   {#if !solo}<div id="look">
     {#each views as [name, keys], k (name)}<button class="b sm" aria-pressed={sides.some((s) => keys.includes(s.key))} title={k < 9 ? `Key ${k + 1}` : ""} onclick={() => look(keys)}>{name}</button>{/each}
     <span></span>{@render ticks()}

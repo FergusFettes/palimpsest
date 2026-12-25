@@ -97,6 +97,12 @@ class Hub:
             if self.britain is None:
                 self.britain = pack(*overview())
             return self.britain, "bin"
+        if path == "/run-told":
+            from .making import beside, told
+
+            if q.get("name") not in [x["name"] for x in histories(self.root)]:
+                raise ValueError("no such history")
+            return js(told(self.history(q["name"])["run"], beside(self.root, q["name"])))
         if path in ("/nation", "/nation-layer"):
             from .nation import britain
             from .session import pack
