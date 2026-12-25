@@ -32,6 +32,7 @@ HEIGHT = dict(establishment="weald", gdd_scale="forclim", growth_state="height",
 MODELS = {"light": dict(n_bins=10, bin_move="mean"), "shared": dict(n_bins=20), "full": dict(n_bins=40), "height": dict(n_bins=20) | HEIGHT}
 CROWNS = {k: dict(crowns=k, leaf_crown=(("hazel", 16.6),)) for k in ("counted", "crowded")}  # weald's counted crowns, hazel's leaf spread over its counted stool crown as weald's hazel bench has it
 PLANTED_PER_HA = 2500.0
+REACH = 1500.0  # m seed falls within, whatever the size of the cells: a wood must not spread by its squares
 MOST_STEMS_HA = 10_000.0  # young trees have small crowns: without a limit, 80% cover of seedlings is a million stems
 NEEDLES = ("pine", "juniper", "yew")
 FALLEN_PER = 2.0  # stems per ha a century to one step of the map of storm-felled trees
@@ -148,7 +149,7 @@ class Trees(Process):
     def begin(self, fields):
         self.ground = BoardGround(self.grid, self.kinds, fields, self.stands)
         self.runner = make(recipe.load("forclim-like"), self.ground, dtype=self.precision, observe="stand", seed_rain=0.0, **({"chunk": 1} if self.ground.yearly else {}),
-                           dispersal="two_dt", support_m=max(300.0, 1.5 * self.grid.cell_m), disturbance=self.disturbance, **self.wind, **self.cfg)
+                           dispersal="two_dt", support_m=REACH, disturbance=self.disturbance, **self.wind, **self.cfg)
         self.taxa = list(self.runner.lib.names)
         self.native = self.native and self.native(self.taxa)
         self.usual = drift.usual(self.taxa, "" if self.native is None else "today")
