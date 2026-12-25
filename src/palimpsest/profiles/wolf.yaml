@@ -1,0 +1,133 @@
+# What the wolf page says. {name} is filled from rule below or worked out in wolf.py; |way as in trees.py.
+name: Wolf
+latin: Canis lupus
+many: wolves
+icon: wolf
+where: In no world yet
+lead: "Wolves here are counted by the pack. Each pack has its ground, a pair, their young and what they need to eat. Once a month it takes deer from those living on its ground."
+flag: "Wolves are switched off everywhere. In their first test they died out or left no deer, and what they do in the model cannot be trusted yet. This page tells how they are built so far."
+label: "Two wolves with their pups, and a red deer hind beyond them"
+scale: ["To scale: two wolves, two pups of some two months and a hind", "Each cell is 1 cm"]
+note: "None of these walk about in a world yet."
+# wights' own numbers, copied from its code at this commit; tests/test_wolf_profile.py holds them to it once our wights has wolves.
+commit: 4e0d55b
+rule:
+  ground: {value: 200.0, range: 120 to 350, what: "ground of a pack | km²", kind: adapted, who: "Jędrzejewski 2007", note: "abstract only, with the German range of 100 to 350"}
+  eats: {value: 3.3, range: 2.4 to 5, what: "deer a grown wolf wants | kg a day", kind: adapted, who: "Smith 2004", note: "elk in Yellowstone in winter, abstract only"}
+  half: {value: 0.7, range: 0.2 to 1.5, what: "deer at which it gets half of that | a km²", kind: adapted, who: "Hebblewhite 2013", note: "from how many wolves lived on how many elk in Banff, which is not the same thing"}
+  edible: {value: 0.7, range: "", what: "share of a deer that is eaten", kind: assumed, who: "", note: ""}
+  calf: {value: 3.5, range: 2 to 6, what: "a calf's odds, a deer in its prime 1", kind: adapted, who: "Smith 2004", note: "elk, with their share of the herd assumed"}
+  old: {value: 3.5, range: 1.5 to 6, what: "the odds of one of ten years or more", kind: adapted, who: "Smith 2004", note: "elk; the number itself is assumed"}
+  thin: {value: 3.0, range: 1 to 8, what: "odds of one with no fat, beside one in good order", kind: assumed, who: "", note: ""}
+  litter: {value: 5.1, range: 4 to 6, what: "pups in May", kind: published, who: "Nowak and Mysłajek 2016", note: "western Poland, abstract only"}
+  pups_live: {value: 0.5, range: 0.3 to 0.7, what: "of them alive at the end of November, if fed", kind: published, who: "Nowak and Mysłajek 2016", note: "western Poland, abstract only"}
+  lives: {value: 0.8, range: 0.67 to 0.90, what: "a grown wolf's chance of a year, if fed", kind: adapted, who: "Marucco 2009", note: "the western Alps, and two studies in Minnesota"}
+  leaves: {value: 0.5, range: 0.3 to 0.8, what: "of the young that leave after their first winter", kind: assumed, who: "", note: ""}
+  OLD_AT: {value: 10, range: "", what: "age from which a deer is old | years", kind: assumed, who: "", note: ""}
+  FAT: {value: 0.1, range: "", what: "fat share of a deer in good order", kind: assumed, who: "", note: ""}
+  WORST: {value: 0.25, range: "", what: "least fed that deaths are reckoned from", kind: assumed, who: "", note: ""}
+  FOUND: {value: 2, range: "", what: "wolves that make a new pack", kind: assumed, who: "", note: ""}
+few: {ground: 350.0, eats: 2.4, half: 1.5}
+most: {ground: 120.0, eats: 5.0, half: 0.2}
+pup_eats: [0, 0, 0, 0, 0, 0.2, 0.4, 0.6, 0.8, 1.0, 1.0, 1.0]
+parts:
+- key: pack
+  title: The pack
+  spot: mate
+  real: "A family: two parents and their young of the last two or three years. In Germany usually 5 to 10 wolves."
+  ours: "A pair, last year's young and this year's pups, as three counts. No wolf has a name, a sex or a rank."
+  life: "A pack is a family, the two parents and their young of the last two or three years. In Germany it is usually 5 to 10 wolves, but the same family can be 10 to 15 at one time and 3 or 4 at another. The strict ranks once told of came from wolves kept in pens; free packs have no such rivalry (DBBW, the German wolf centre)."
+  text: "A pack is three counts: the grown, those born last year and those born this year. Fed all year, it would go from about {spring|n} wolves in April to {may|n} in May, and be down to {december|n} by the end of December."
+  charts: [year]
+  numbers: [FOUND]
+- key: ground
+  title: Its ground
+  spot: legs
+  real: "100 to 350 km² in central Europe, less where prey is thick. In Białowieża they walked 22 to 28 km a day."
+  ours: "{ground|n} km² to each pack, always the same. The pack does not move about on it."
+  life: "Each pair holds its own ground against other grown wolves. In central Europe it is commonly 100 to 350 km², larger where prey is thin (DBBW). In Białowieża wolves with collars walked 22 km a day if female and 28 if male, along winding ways."
+  text: "The land is cut into grounds of about {ground|n} km², all alike, each with room for one pack. A deer belongs to the pack whose middle is nearest. Beside empty ground a pack hunts out to 1.4 times its own radius. A map smaller than one ground feeds only that share of a pack."
+  numbers: [ground]
+- key: hunt
+  title: Finding deer
+  spot: head
+  real: "In Germany roe, boar, red and fallow deer are over 90 % of what they eat."
+  ours: "Only red deer. The fewer there are, the less it finds: half its wants at {half} a km²."
+  fault: "It goes on finding deer when hardly any are left."
+  life: "Wolves in central Europe live mainly on roe deer, red deer and wild boar. In Germany those and fallow deer make up over 90 % of their prey (Leibniz-IZW). Where one kind gets scarce there is another."
+  text: "A grown wolf wants {eats} kg of deer a day. How much of that a pack finds depends only on how many red deer live on its ground. There is no chase, no snow and no bad luck, and no other prey to turn to. If it is never short, a pack takes about {deer_year|n} deer of 70 kg in a year."
+  faults: "The {half} is a guess, taken from how many wolves lived on how many elk. In the test it decided nearly everything: at one end of its range deer hardly noticed the wolves, at the other none were left."
+  math: |
+    finds = wants × D / (D + half),  D red deer a km² of its ground
+    wants = (grown + last year's + share × pups) × eats × days in the month
+  charts: [find]
+  numbers: [eats, half, edible]
+- key: choose
+  title: Which deer it takes
+  spot: hind
+  real: "In Yellowstone, 43 of 100 elk killed in winter were calves. Cows killed were 14 years old on average, those shot 6."
+  ours: "Drawn by lot. A calf, or a deer of ten or more, is {calf} times as likely as one in its prime."
+  life: "Wolves test many animals and take the weak. In Yellowstone 43 of 100 elk killed in winter were calves, and the cows they killed were 14 years old on average, where those shot by hunters were 6 (Smith and others 2004). Our numbers were set from this, so a match would prove nothing."
+  text: "Deer are drawn one after another from those that live on the pack's ground until it has its meat. A calf, or a deer of ten years or more, is {calf} times as likely to be drawn as one in its prime. One with no fat left is {thin} times as likely as the same deer in good order. They are gone before the herd feeds that month."
+  math: |
+    odds = age × thin ^ (1 − fat share / {FAT})
+    age: calf {calf}, ten years or more {old}, else 1
+  charts: [pick]
+  numbers: [calf, old, thin, OLD_AT, FAT]
+- key: hunger
+  title: Its body and hunger
+  spot: body
+  real: "In Germany grown females weigh 25 to 35 kg and males 33 to 43."
+  ours: "It has no weight. How well a pack was fed this month sets how likely each of its wolves is to die."
+  life: "Grown females in Germany weigh 25 to 35 kg and males 33 to 43 (DBBW). They can gorge on a kill and then go days without."
+  text: "A wolf here has no weight and no fat. A pack only remembers meat it has eaten ahead. The share of its wants that it got this month makes every risk of death greater, down to a quarter fed. Hunger from an earlier month is forgotten."
+  math: |
+    chance of a month = lives ^ (1 / (12 × fed)),  fed no lower than {WORST}
+  charts: [die]
+  numbers: [WORST]
+- key: pups
+  title: Pups
+  spot: pup
+  real: "Born in late April or early May, usually 4 to 6. At six or seven months they are nearly full size."
+  ours: "About {litter} in May to every pair, however hungry. Fed, half are alive at the end of November."
+  fault: "From January to March they are given nothing to eat."
+  life: "Wolves mate in late winter and carry for about 63 days. Usually 4 to 6 pups are born in late April or early May. After six or seven months they are almost as large as their parents and run with the pack (DBBW)."
+  text: "In May each pack with two grown wolves has pups, about {litter} on average, by chance. How well it ate does not matter. The pups want no meat in May, a fifth of a grown wolf's share in June, and all of it from October."
+  faults: "The table of what they eat stops at December. From January to March pups that are nearly grown ask for no meat, so packs want too little in late winter. Found while this page was made."
+  charts: [want]
+  numbers: [litter, pups_live]
+- key: leave
+  title: Leaving home
+  spot: pup2
+  real: "They leave at 10 to 22 months. One went 829 km in a straight line, from Switzerland."
+  ours: "{leaves|0} go in their first April, the rest a year later. How far is not told."
+  life: "Most leave at 10 to 22 months to look for a mate and ground of their own; a few stay four or five years (DBBW). One young male from Switzerland ended 829 km away in a straight line, having walked 1,927 (KORA)."
+  text: "Each April {leaves|0} of the young leave, and all of those a year older, but for any needed to fill a broken pair. Two leavers are enough to settle empty ground anywhere on the map. On an island nobody else comes. Elsewhere a pair from outside takes any empty ground each spring."
+  numbers: [leaves]
+- key: death
+  title: How it dies
+  spot: coat
+  real: "In Germany 88 of 100 grown wolves live through a year, and 75 of 100 young. Three in four found dead were hit by cars."
+  ours: "By lot: {lives|0} of the grown live through a year if fed. No people, no fights, no illness."
+  life: "In Germany, where they may not be hunted, 88 of 100 grown wolves and 75 of 100 young ones live through a year; it is 78 in packs nobody hunts in the USA and 82 in the Alps. Half of all are dead by about three years. Of a thousand found dead three in four were hit by cars. One in Saxony reached 13, which is very rare (Leibniz-IZW, DBBW)."
+  text: "A fed wolf lives through a year {lives|0} of the time, whatever its age. At half fed it is {half_fed|0}. There is no old age. No wolf is shot or run over, none fights and none falls ill."
+  numbers: [lives]
+never:
+- Chase, or fail to catch what it finds.
+- Frighten deer, which may keep them off young trees without killing any.
+- Eat roe deer, boar, hares or beavers.
+- Leave a carcass for foxes, ravens or bears.
+- Fight another pack or hold its border.
+- Know its own kin, or have a sex.
+- Meet people.
+tests:
+  heads: [What, What was expected, What happened]
+  title: The first test
+  text: "Run by wights on 25 December 2026, on two pieces of Britain with wild wood and no people. What was expected was written down first. The long runs were called off because wolves died out on Arran in every try."
+  rows:
+  - [Deer in Breckland with wolves, "40 to 70 % as many as without", "about 20 %", miss]
+  - [Wolves on Arran, "dying out in one try of three", "gone within 8 to 11 years, in all three", miss]
+  - ["The numbers that take fewest deer", "75 to 95 % of the deer left", "no difference to be seen", miss]
+  - ["The numbers that take most", "10 to 40 % of the deer left", "no deer left by year 12", miss]
+  - ["Fewer hungry winters, more young trees", "both", "not reached", none]
+  after: "The main fault found lies with the deer. When few and with food to spare, a herd in these woods grows by only 7 to 12 % a year, because grown hinds starve in March. The wolves took 16 to 35 %. No herd of ours can bear that, so wights will not tune the wolves until its deer grow as real ones do. A mistake that let packs count as fed after killing every deer has been mended since. Two studies of what real wolves do to red deer are kept unopened, to judge ours once it is ready."

@@ -3,12 +3,12 @@ import { dice, Sheet } from "./figure";
 import type { Picture } from "./figure";
 
 export const FINE = 56;
-type Dot = [number, number, number]; // x, y up from the ground, half thickness; metres, facing left, forefeet at 0
+export type Dot = [number, number, number]; // x, y up from the ground, half thickness; metres, facing left, forefeet at 0
 const COAT = ["#3d2417", "#5c3620", "#7d4a2b", "#9a6039", "#b57a4b", "#cc9966"], NECK = ["#2c1b13", "#442a1c", "#5d3b27", "#765037", "#8d6748", "#a37d5b"], FAR = ["#24160f", "#331f15", "#452a1b", "#573623", "#69442d", "#7a5237"],
   BELLY = ["#7a5434", "#8d6642", "#a07a52", "#b08b62", "#bd9a70", "#c8a77e"], PALE = ["#8d7455", "#a88d69", "#c4aa83", "#d8c19b", "#e8d6b5", "#f3e7cd"], HORN = ["#4a3b2c", "#6a563f", "#8b7354", "#a98f6b", "#c8b08a", "#e6d6b4"], HOOF = ["#17110d", "#221912", "#2e231a", "#3a2d22", "#48392c", "#574737"];
 
 /** A limb through its dots, thick as they say, each cell shaded by how it faces the light. */
-function flesh(s: Sheet, ox: number, foot: number, k: number, dots: Dot[], ink: string[], roll: () => number, flip = 1, shift = 0) {
+export function flesh(s: Sheet, ox: number, foot: number, k: number, dots: Dot[], ink: string[], roll: () => number, flip = 1, shift = 0) {
   const near = new Map<number, [number, number, number]>(); // cell: how far out of the limb (0 to 1), and which way
   for (let i = 0; i + 1 < dots.length; i++) {
     const [ax, ay, ar] = dots[i], [bx, by, br] = dots[i + 1], steps = Math.max(2, Math.ceil(Math.hypot(bx - ax, by - ay) * k * 2));
@@ -28,8 +28,8 @@ function flesh(s: Sheet, ox: number, foot: number, k: number, dots: Dot[], ink: 
 
 type Beast = { high: number; antlers: boolean; mane: number; head: "up" | "down"; calf?: boolean };
 /** One deer; its spots are in metres of a grown stag, scaled by how high it stands. */
-function deer(s: Sheet, ox: number, foot: number, b: Beast, roll: () => number, flip = 1) {
-  const k = (FINE * b.high) / 1.22, slim = b.antlers ? 1 : 0.86, leg = b.calf ? 1.12 : 1;
+export function deer(s: Sheet, ox: number, foot: number, b: Beast, roll: () => number, flip = 1, fine = FINE) {
+  const k = (fine * b.high) / 1.22, slim = b.antlers ? 1 : 0.86, leg = b.calf ? 1.12 : 1;
   const put = (dots: Dot[], ink = COAT, shift = 0) => flesh(s, ox, foot, k, dots.map(([x, y, r]) => [x, y, r * slim]), ink, roll, flip, shift);
   const fore = (x: number, ink: string[]) => { put([[x + 0.06, 0.78, 0.12], [x + 0.03, 0.55, 0.062 * leg], [x + 0.02, 0.4, 0.05 * leg], [x + 0.02, 0.36, 0.045 * leg], [x + 0.01, 0.12, 0.03 * leg], [x, 0.07, 0.036 * leg]], ink); put([[x, 0.05, 0.036], [x - 0.03, 0.015, 0.04]], HOOF); };
   const hind = (x: number, ink: string[]) => { put([[x - 0.02, 0.84, 0.18], [x - 0.05, 0.64, 0.12], [x + 0.08, 0.48, 0.062 * leg], [x + 0.11, 0.42, 0.05 * leg], [x + 0.05, 0.14, 0.034 * leg], [x + 0.03, 0.07, 0.038 * leg]], ink); put([[x + 0.03, 0.05, 0.036], [x, 0.015, 0.04]], HOOF); };
@@ -65,7 +65,7 @@ function deer(s: Sheet, ox: number, foot: number, b: Beast, roll: () => number, 
 }
 
 /** A tussock of grass or a sprig of heather. */
-function plant(s: Sheet, x: number, g: number, high: number, ink: string[], roll: () => number, tip = "") {
+export function plant(s: Sheet, x: number, g: number, high: number, ink: string[], roll: () => number, tip = "") {
   for (let i = 0; i < 9; i++) { const lean = (roll() - 0.5) * 0.9, n = high * (0.5 + 0.5 * roll()), c = ink[Math.floor(roll() * ink.length)]; for (let j = 0; j < n; j++) s.set(x + (i - 4) * 0.8 + lean * j, g - j, tip && j > n * 0.55 ? tip : c); }
 }
 

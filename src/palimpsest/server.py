@@ -136,8 +136,11 @@ class Hub:
         if path == "/profile":
             from .profiles import profile
             from .profiles.trees import TREES, tree
+            from .profiles.wolf import wolf
 
             name = str(q.get("name", "deer"))
+            if name == "wolf":
+                return js(wolf())
             return js((tree if name in TREES else profile)(name, q.get("settings")))
         if path == "/curves":
             from .profiles import _values, world
