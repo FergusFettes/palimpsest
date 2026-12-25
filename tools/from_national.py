@@ -1,5 +1,5 @@
 """A national run's frames (weald's wold_national) as a history the viewer opens, whatever its square size.
-uv run --no-sync python tools/from_national.py FRAMES_DIR OUT.npz TITLE FAULTS"""
+uv run --no-sync python tools/from_national.py FRAMES_DIR OUT.npz TITLE FAULTS [CREDIT]"""
 import sys
 from pathlib import Path
 
@@ -33,10 +33,10 @@ class Frames:
         return (self[i] for i in range(len(self)))
 
 
-def write(folder: Path, out: Path, title: str, faults: str):
+def write(folder: Path, out: Path, title: str, faults: str, more: str = ""):
     fr = Frames(folder)
     km, nt, nk = fr.cell_m / 1000, len(fr), len(fr.taxa)
-    credit = f"weald on wold ({folder.name})" + (f", one square worked in each {km:.0f} by {km:.0f} km" if km > 1 else "")
+    credit = f"weald on wold ({folder.name})" + (f", one square worked in each {km:.0f} by {km:.0f} km" if km > 1 else "") + (f". {more}" if more else "")
     with Writer(out, years_bp=fr.years, land=np.broadcast_to(fr.land, (nt, *fr.land.shape)), west=fr.west, north=fr.north,
                 cell_m=fr.cell_m, elevation=None, title=title, credit=credit, faults=faults) as w:
         lead, cover = np.zeros((nt, len(w.cell)), "u1"), np.zeros((nt, len(w.cell)), "u1")
@@ -60,4 +60,4 @@ def write(folder: Path, out: Path, title: str, faults: str):
 
 
 if __name__ == "__main__":
-    print("%d squares, %d arrivals, %d losses and returns" % write(Path(sys.argv[1]).expanduser(), Path(sys.argv[2]).expanduser(), sys.argv[3], sys.argv[4]))
+    print("%d squares, %d arrivals, %d losses and returns" % write(Path(sys.argv[1]).expanduser(), Path(sys.argv[2]).expanduser(), *sys.argv[3:6]))
