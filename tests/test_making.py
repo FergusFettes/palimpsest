@@ -63,3 +63,10 @@ def test_settings_are_kept_beside_the_run(run, tmp_path, monkeypatch):
     assert made["arm"] == ARM and made["took_s"] == 60
     rows = told(run, made)["settings"]
     assert len(rows) == len(ARM) and all(r["what"] for r in rows) and all(WHAT.values())
+
+
+def test_what_went_wrong_is_told_in_place_of_what_was_asked(run):
+    d = told(run, dict(arm=ARM, edges=EDGES, but={"Bogs": "None, by mistake."}))
+    assert [(r["title"], r["text"], r["guess"]) for r in d["ground"] if r["wrong"]] == [("Bogs", "None, by mistake.", False)]
+    with pytest.raises(ValueError, match="Bog"):
+        told(run, dict(arm=ARM, edges=EDGES, but={"Bog": "a heading that is not there"}))
