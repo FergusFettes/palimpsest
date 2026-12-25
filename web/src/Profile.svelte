@@ -45,7 +45,7 @@
 <main id="beast" bind:this={page} tabindex="-1" onscroll={seen} aria-label="How red deer work">
   <header>
     <Icon name="deer" /><h1>{p?.name ?? "Red deer"}</h1><em>{p?.latin ?? ""}</em>
-    <span>{here ? `As they are in ${here.name ?? "this world"}` : "As a new world has them"}</span>
+    <span>{here ? `As they are in ${here.name || "this world"}` : "As a new world has them"}</span>
     <label><input type="checkbox" bind:checked={all} /> Show all numbers</label>
     <button class="b sm" onclick={() => nav.shut()}>Close <kbd>Esc</kbd></button>
   </header>
