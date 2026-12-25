@@ -5,12 +5,14 @@
   import Page from "./Page.svelte";
   import Past from "./Past.svelte";
   import Profile from "./Profile.svelte";
+  import Tree from "./Tree.svelte";
+  import { cap } from "./util";
   import Worlds from "./Worlds.svelte";
 
   onMount(() => nav.route(true));
   $effect(() => {
     const ready = nav.fresh.filter((s) => s.id);
-    document.title = nav.who ? "Red deer" : ready.length ? `${ready[0].name} is ready` : !nav.home && app.W ? `${app.W.settings.name ?? "palimpsest"}, ${app.tell(app.year)}` : "palimpsest";
+    document.title = nav.who ? (nav.who === "deer" ? "Red deer" : cap(nav.who)) : ready.length ? `${ready[0].name} is ready` : !nav.home && app.W ? `${app.W.settings.name ?? "palimpsest"}, ${app.tell(app.year)}` : "palimpsest";
   });
   /** After a mouse click the keys go back to the map, so space plays rather than pressing the last button again. */
   function release(e: MouseEvent) {
@@ -24,4 +26,4 @@
 <Past />
 {#if app.message}<div id="say" class="p" role="status">{app.message}</div>{/if}
 <Worlds />
-{#if nav.who}<Profile who={nav.who} />{/if}
+{#if nav.who === "deer"}<Profile who={nav.who} />{:else if nav.who}{#key nav.who}<Tree who={nav.who} />{/key}{/if}

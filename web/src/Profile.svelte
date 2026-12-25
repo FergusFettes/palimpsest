@@ -8,6 +8,7 @@
   import { ask } from "./server";
   import { untrack } from "svelte";
   import { cap, date } from "./util";
+  import Who from "./Who.svelte";
 
   type Value = number | boolean | number[] | number[][] | Record<string, number>;
   type From = { name: string; note: string; kind: string; read: string; cite: string[] };
@@ -57,7 +58,7 @@
 <svelte:window onkeydown={(e) => { if (e.key === "Escape" && !document.querySelector("dialog[open]")) nav.shut(); }} />
 <main id="beast" bind:this={page} tabindex="-1" onscroll={seen} aria-label="How red deer work">
   <header>
-    <Icon name="deer" /><h1>{p?.name ?? "Red deer"}</h1><em>{p?.latin ?? ""}</em>
+    <Icon name="deer" /><h1>{p?.name ?? "Red deer"}</h1><em>{p?.latin ?? ""}</em><Who {who} />
     <span>{here ? `As they are in ${here.name || "this world"}` : "As a new world has them"}</span>
     <label><input type="checkbox" bind:checked={all} /> Show all numbers</label>
     <button class="b sm" onclick={() => nav.shut()}>Close <kbd>Esc</kbd></button>

@@ -155,6 +155,7 @@
     <button class="ib" title="Keys (?)" aria-label="Keys" aria-pressed={help} onclick={() => (help = !help)}><Icon name="info" /></button>
     <button class="ib" title="Full screen" aria-label="Full screen" onclick={() => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen())}><Icon name="full" /></button>
     <button class="ib" title="Red deer: how they work" aria-label="Red deer: how they work" onclick={() => nav.tell("deer")}><Icon name="deer" /></button>
+    <button class="ib" title="Trees: how they work" aria-label="Trees: how they work" onclick={() => nav.tell("oak")}><Icon name="tree" /></button>
     <button class="ib" title="Worlds and saved runs" aria-label="Worlds and saved runs" onclick={() => (app.worlds = true)}><Icon name="globe" /></button>
   </div>
 {/snippet}

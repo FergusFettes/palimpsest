@@ -1,0 +1,174 @@
+# What the oak page says. {name} is filled from weald's code as our worlds run it, so a number of the model's is never written here; numbers of real oaks are, with who counted them.
+# parts: spot is a place on the drawing, side the edge its box stands at. real and ours are the box; then come life (real oaks), text (ours), numbers and charts.
+# A text may be a list: the first whose `when` holds is shown. A fault is shown only while its `while` holds.
+name: Oak
+latin: Quercus robur and petraea
+line: English and sessile oak, taken as one kind. The page sets what is known of real oaks beside what ours do in this model, and says where the two part.
+parts:
+- key: frost
+  title: Frost and warmth
+  spot: top
+  side: left
+  real: New shoots die at about −3 °C, and grow again. Grown trees are badly hurt only near −30.
+  ours: No young oak where the coldest month averages under {tcmin_est} °C. Growth slows in cool places.
+  life: New spring shoots die at about −3 °C and the tree puts out more. Grown trees are badly hurt only near −30 °C (Jones 1959, citing others). April frosts go with poor acorn years. There were 5.5 frosty days in the low years and 2.6 in the high ones (Crawley and Long).
+  text: Ours feels the average of the coldest month, not a night. No young oak comes in where that is under {tcmin_est} °C, and grown ones die off fast under {tcmin_surv}. Lowland Britain is far warmer than that, so there it is summer warmth that counts. Under {kddmin94|n} degree-days it does not grow at all, and above that it grows faster the warmer it is. A late frost does nothing to it.
+  math: |
+    warmth = 1 − exp(−0.0013 × (degree-days − kddmin94))
+    degree-days add up how far each day is over 5.5 °C
+  numbers: {tcmin_est: "coldest month in which young ones can start | °C", tcmin_surv: "coldest month grown ones live through | °C", twmin_est: "warmest month needed | °C", kddmin94: "warmth under which it does not grow | degree-days", rates.GDD_K: "how fast warmth tells, the same for every tree"}
+  chart: warmth
+- key: light
+  title: Light and shade
+  spot: leaves
+  side: left
+  real: Seedlings hang on at 1 % of full light, 2 m saplings at 4.5 %. That is barely living.
+  ours: No young oak starts under {bar|%} of full light, and none grows under {dark|0}.
+  fault: The bar is far above where young oaks are found alive.
+  while: bar > 0.15
+  life: Young English oaks were found alive down to about 1 % of full light as seedlings, 4.5 % at 2 m tall and 10 % at 6 m, so they need more as they grow (Evstigneev 2018). In Wales 72 of 100 sessile seedlings lived in 85 % light, and 16 to 32 in 15 to 31 % (Shaw 1974, second hand).
+  text: Light falls through the crowns layer by layer, each metre of leaves taking its share. A young oak starts only where {bar|%} of full light reaches the ground. A growing tree goes by the light at its own top, and one that gets under {dark|0} stops. In {half|0} of full light ours grows half as fast as in the open. Its own shade is that of its leaves, by the thickness of the trunk, and is lent by beech and oak together.
+  math: |
+    light at a height = exp(−0.25 × leaf above it ÷ ground)
+    leaf of a tree (both sides) = fol_c2 × fol94_a1 × trunk^fol94_a2
+    young ones start where light on the ground ≥ 0.1 × kly94 − 0.4
+  faults: The bar puts oak with pine and birch, the sun trees. Counts and other scales both put it well below them. A saplings' slope would fit better than a bar.
+  numbers: {kly94: "young ones' need for light, 1 to 9", kla94: "grown trees' need for light, 1 to 9", shade_tol: "how much shade it bears, 0 to 1; shapes how tall it grows for its trunk", fol94_a1: "leaf on a trunk of 1 cm | kg", fol94_a2: "how leaf rises with the trunk", fol_c2: "leaf surface in a kg | m²"}
+  chart: light
+- key: acorns
+  title: Acorns
+  spot: limb
+  side: left
+  real: First at 35 to 40 years in the open. About 13 a m² a year, most of them in a few big years.
+  ours: From {first} years in the open, {seed_m2} a m² of crown, every year alike.
+  fault: About {crop_over} times too many, and too early.
+  while: crop_over > 3
+  life: First acorns come at 35 to 40 years in the open and 40 to 50 in a wood. A Surrey wood dropped 13 a m² a year over 13 years, but 30 to 60 in its three good years. Of 100 acorns fallen in a Welsh wood, about one was a seedling next June. Jays carry and bury them.
+  text: Ours bears once it is {h_mat} m tall, which takes {first} years in the open, and then drops {seed_m2} acorns a year for each m² of its crown. They land {carry} m away on average and at most {support} m, as jays carried those of other oaks in Spain. There are no good and bad years. Past two or three acorns a m² more make no difference, so the wrong crop matters mostly far from the parents.
+  math: |
+    share landing past a distance r = 1 ÷ (1 + r² ÷ disp_m²), cut off at the farthest
+    chance that seed is enough = 1 − exp(−acorns a m²)
+  numbers: {seed_m2: "acorns a m² of crown | a year", maturity_yr: "age whose height sets when it bears | years", canopy_yr: "years to 15 m, used for that height | years", tw_seed: "summer warmth needed to bear | °C", disp_m: "how far acorns go; the mean is 1.57 times this | m", a_adult: "crown of a grown tree | m²", rates.SEED_HALF: "seed at which most of the ground is served | a m²"}
+  chart: carry
+- key: young
+  title: Young oaks
+  spot: young
+  side: right
+  real: 1.3 m tall in about 6 years in the open, 10 in a gap. In closed wood almost none get there.
+  ours: Appear at 1.3 m, at most {enter} a hectare a year, straight from seed.
+  life: Unbrowsed and in the open, about half to two thirds of seedlings live, and they reach 1.3 m in about 6 years on fair ground and 8 or more on a poor Welsh hill. In a gap in a wood it takes about 10. In a closed wood about 1 in 5 is left after 3 to 8 years, 20 cm tall and no longer climbing. No one has counted the whole way from acorn to breast height.
+  text: Our oaks skip their first years. Where there is seed, light, warmth and water enough, up to {enter} a hectare appear each year, already 1.3 m tall. From then on a tree that grows less than {rates.SLOW_DD|mm} mm a year for {rates.SLOW_YEARS} years running is starving. While its trunk is under {rates.SAPLING_D} cm, {rates.STRESS_P_SAPLING|%} of such trees die each year. After that it is {rates.STRESS_P_MEASURED|%}. The first figure is lent by birch and fir, the second by beech.
+  math: |
+    young trees a year = most × enough seed × (light ≥ bar) × warm, dry and wet enough
+  numbers: {rates.EST94_P: "chance that a year is good for young trees", rates.EST94_NR: "young trees in a good year | a m²", rates.SLOW_DD: "growth that counts as starving | cm a year", rates.SLOW_YEARS: "years of it before trees die", rates.STRESS_P_SAPLING: "starving saplings that die | a year", rates.STRESS_P_MEASURED: "larger starving trees that die | a year", rates.SAPLING_D: "trunk up to which it is a sapling | cm"}
+- key: deer
+  title: Deer
+  spot: deer
+  side: right
+  real: One Scottish count has oak eaten a little less than birch. A German one has it eaten far more.
+  ours:
+  - {when: browsing, say: "Eaten {taste} times as readily as birch, up to {reach} m."}
+  - {say: "The deer in this world leave trees alone."}
+  life: Two studies disagree. In Scottish birchwoods oak was eaten 0.8 times as readily as birch. In a German beech wood, where most of the deer are roe, it was 5.2 times.
+  text:
+  - {when: browsing, say: "Deer reach up to {reach} m. Here oak is eaten {taste} times as readily as birch. A bitten tree loses that share of its year's growth, and some of those bitten bare die."}
+  - {say: "This world was made with deer that leave trees alone, or with no deer. In a world with browsing on, either taste can be chosen."}
+- key: growth
+  title: Trunk and height
+  spot: trunk
+  side: right
+  real: In the open about 16 cm thick at 20 years and 32 at 40. Over 27 m tall is not common.
+  ours: "{d20} cm thick at 20 years, {d40} at 40. {h40} m tall by then, and never over {h_max}."
+  fault: Our open oaks thicken about twice too fast.
+  while: d40 > 45
+  life: Open-grown oaks on a good British site are about 16 cm thick at 20 years, 32 at 40 and 64 at 80, worked out from ring widths (White 1998). At Tintern, oaks freed from their neighbours at 21 years were 30 cm at 44 and 41 cm at 58 (Kerr 1996). In British woods over 27 m tall is not common and over 33 m rare. The greatest recorded was about 40 m (Jones 1959).
+  text: Ours adds trunk first and height follows. With every need met it adds up to {peak} cm of trunk a year, a figure set for all tall trees alike. In shade it grows taller for its trunk. Light, warmth, drought and wet ground each cut growth, and the cuts are multiplied and then softened by a square root. The charts show an oak in the open with nothing holding it back, which is about how it does on good lowland ground.
+  math: |
+    trunk a year = kG × D × (1 − H ÷ h_max) ÷ (2H + slope × D) × R
+    R = √(light × warmth × drought × wet)
+  faults: The peak growth is another model's and was not set from oak. Freed oaks in Britain put on 8 to 9 mm a year.
+  numbers: {h_max: "greatest height | m"}
+  extra: [{name: KG_PEAK, what: "most trunk added in a year by any tall tree | cm", value: peak, src: huber2019projections}]
+  chart: [trunk, height]
+- key: life
+  title: How it dies
+  spot: bark
+  side: right
+  real: Of oaks over 200 years old, about 1 in 100 dies each year.
+  ours:
+  - {when: storm, say: "Of trees 1 m thick, {die100|%} a year die of age, and gales take more."}
+  - {when: reset, say: "Of trees 1 m thick, {die100|%} a year die of age. Also, all ground is wiped once in {config.disturbance_interval} years."}
+  - {say: "Of trees 1 m thick, {die100|%} a year die of age."}
+  life: Oaks averaging over 200 years die at about 1 in 100 a year (977 trees in four counts, 0.5 to 2; Drobyshev 2008). In a closed Russian wood young oaks of 10 to 20 cm died at 6.4 % a year, as lime and elm closed over them. The oldest with counted rings is at least 930 years. Old oaks felled in the New Forest were 200 to 250. No count was found of oaks killed by drought alone.
+  text:
+  - {when: storm, say: "The thicker the trunk, the likelier death from age, whatever the years. A gale fells a tree when it pulls harder on the crown than the roots can hold. How hard oak holds on is a guess, as no broadleaf has been pulled over to measure it."}
+  - {when: reset, say: "The thicker the trunk, the likelier death from age, whatever the years. In this world storms and fires are not shown one by one. Any stand is wiped clean by chance, once in {config.disturbance_interval} years on average. Oak depends on that. In our test woods with no clearings it kept 0 to 1 % of the crowns once other trees closed in."}
+  - {say: "The thicker the trunk, the likelier death from age, whatever the years. Starving trees die sooner (see Young oaks)."}
+  note:
+  - {when: fire, say: "Fires kill by scorched crown and thin bark. The numbers for that are for broadleaved trees at large."}
+  math: |
+    chance a year = 0.1 × (trunk ÷ d_max)^2.3
+  numbers: {d_max: "greatest trunk | cm", config.disturbance_interval: "mean years between wipings | years"}
+  chart: death
+- key: drought
+  title: Drought
+  spot: deep
+  side: right
+  real: Loses about 40 % of its growth in a hard drought, and drinks again within days of rain.
+  ours: Grows less as summers dry. Nothing starts or grows once a quarter of the water it wants is missing.
+  life: With all rain kept off, sessile oaks in Lorraine drank freely until about 100 mm was gone from the soil, then cut back, at worst to 30 % of what watered trees used. They recovered within days of watering (Bréda 1993). In Bavaria's drought of 2018 to 2020 English oak lost about 40 % of its growth, sessile 45 and beech 35.
+  text:
+  - {when: wet, say: "Ours goes by one number for the year, the share of the water it wants that the soil could not give. Growth falls as that rises, and stops at {kdrtol|%}. No young ones start past it either. The number is one expert's judgement, for English oak. The same expert gives sessile oak 33 %. Roots do not come into it. Deep ones are no help here."}
+  - {say: "Ours goes by one number for the year, the share of the water it wants that the soil could not give. Growth falls as that rises, and stops at {kdrtol|%}. No young ones start past it either. The number is one expert's judgement, for English oak. The same expert gives sessile oak 33 %. Roots do not come into it. Deep ones are no help here. This world has the same weather every year, so there are no drought years."}
+  math: |
+    drought = 1 − (share of water missing ÷ kdrtol), and 0 past it
+  numbers: {kdrtol: "missing water at which it stops | share of what it wants"}
+  chart: drought
+- key: wet
+  title: Wet ground
+  spot: water
+  side: left
+  real: Grown English oaks lived through 217 days of flood in one year. Young ones that go right under die.
+  ours:
+  - {when: wet, say: "No young oak where water stands within 30 cm for more than {wet_days} days of summer."}
+  - {say: "Grows at {wl_tol|%} on ground called fully wet. Which ground is wet is set by its kind."}
+  fault: Far too strict on young oaks. In a test 18 of 19 lived through 120 days.
+  while: wet_days < 60 and wet
+  life: Grown English oaks on the upper Rhine lived through 217 days of flood in one year. The lowest ones stand where water covers the ground about 97 days in an average year (Dister 1983). In a trial 18 of 19 one-year-old English oaks lived through 120 days under 10 cm of water (Frye 1992). Young trees that go wholly under usually die. Sessile oak keeps to drained ground, by what foresters say.
+  text:
+  - {when: wet, say: "Ours counts the summer months with water within 30 cm of the surface, and days of flood. Over {wet_days} days of the first or {flood_lim} of the second, no young oak starts. As the model works by whole months, a single wet month is enough. Past the limit grown trees die too, up to {rates.WET_HAZARD|h} a year when it is far past, a rate counted on alders drowned by beavers."}
+  - {say: "In this world each kind of ground has a fixed wetness. On ground called fully wet oak grows at {wl_tol|%}. Floods of {rates.FLOOD_FULL} days a year or more kill {flooded|%} of oaks a year. This is the simpler rule. Real places use one that follows the water month by month."}
+  faults: The limit comes from a general score for standing in water, not from oak itself.
+  numbers: {wl_tol: "how well it stands in water, 0 to 1", flood_lim: "flood it is found under in an average year | days", rates.WET_HAZARD: "deaths when far past the limit | a year"}
+- key: soil
+  title: Soil
+  spot: roots
+  side: left
+  real: English oak likes heavy, rich ground, sessile sour and sandy. Both shun thin chalk.
+  ours: Any soil will do. Rich, poor, chalk or bog make no difference to it.
+  fault: A gap. Bog and thin chalk should hold it back.
+  life: English oak favours heavy, moist, richer ground and sessile sour, sandy ground. Both live on nearly anything but thin chalk. That is foresters' judgement. Measured, sessile oak in north France is tallest at 100 years near pH 5 (26 m), 25 m at pH 4 and 18.5 m at pH 7.
+  text: How rich or sour the soil is does nothing to our oak. weald has a rule for it, still switched off. Trees on deep, unfed bog are held back in our worlds only by a share for each kind, and oak has none, though the foresters' guide calls such ground unfit for it. Only water keeps it off.
+never:
+- Have good and bad acorn years.
+- Grow again from its stump. weald can do this, but it is switched off here.
+- Come into leaf, colour or lose its leaves.
+- Lose shoots to a late frost, or leaves to caterpillars or mildew.
+- Differ between English and sessile oak.
+skipped:
+  Soil food: Growth by how rich the soil is. Written, not switched on yet.
+  Counted acorns: The Surrey crop of 13 a m² and counts of acorns for each young tree. Being tried.
+  Slope for saplings: Growth in shade fitted to measured saplings, in place of the curve above. Being tried.
+tests:
+  text: Our numbers are read from the model as it runs now. An open-grown oak, with nothing holding it back.
+  rows:
+  - [Trunk at 40 years, d40, 32, cm, White 1998]
+  - [Height at 41 years, h41, 14.3, m, "Kerr 1996, freed at 21"]
+  - [First acorns, first, 37.5, years, "foresters, open-grown", 35 to 40]
+  - [Acorns a m² a year, seed_m2, 13, "", "Surrey, 13 years"]
+  - [Deaths of old oaks 1 m thick, die100pc, 1.0, "% a year", "Drobyshev 2008", 0.5 to 2]
+  after: Whether our oak holds its place in a wood is not settled. In closed woods it barely holds, whichever way we run them, and old closed woods in Poland and Russia raise almost no young oak either. What kept it in lowland Britain is the open question.
+# weald's traits of an oak that nothing in our worlds reads.
+unused: [kligha, cast, lc, max_age, gdd5min_est, alpha_min, ntol, est_max, soil_yr, root_depth, ellenberg_r, kddmin, cpa_a1, cpa_b1, cpa_a2, cpa_b2, fol_a1max, fol_a1min, fol_a2, fol_c1, tcmax_est, sat_lim, root_beta, sat_growth, sat_lim_repeated, very_poor_esc, shade_score, poor_peat_entry]
+floods: {rates.FLOOD_FULL: "flood at which harm is full | days a year", rates.FLOOD_HAZARD: "deaths then, of a tree that bears no water | a year"}
+fires: {fire_f: "how high a fire of a strength scorches", bark_slope: "bark for each cm of trunk | cm", bark_0: "bark of the thinnest trunk | cm"}
