@@ -7,7 +7,7 @@ Fire, native ranges, seed from outside and boxes opened from a history. Made by 
 |  | measured | published | adapted | assumed | all |
 |---|---|---|---|---|---|
 | rules | 0 | 3 | 6 | 6 | 15 |
-| tables | 2 | 8 | 3 | 18 | 31 |
+| tables | 2 | 8 | 3 | 19 | 32 |
 
 ## Rules
 
@@ -64,3 +64,4 @@ Fire, native ranges, seed from outside and boxes opened from a history. Made by 
 | `models.zoom.LEAST` | share of full growth under which a species is given no ground | 0.1 | assumed |  |
 | `models.zoom.MOST` | most a species' stems are scaled up at once | 8.0 | assumed |  |
 | `models.zoom.RIM` | coarse cells around a box that send seed | 3 | assumed |  |
+| `models.zoom.ANY` | m; cells a box is read in where it does not follow the squares of its history | 1000 | assumed |  |

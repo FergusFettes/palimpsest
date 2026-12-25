@@ -17,6 +17,17 @@ SETTLE = 150  # years an opened box grows its own sizes and places before it is 
 MOST = 8.0  # times a species' stems may be scaled up at once
 LEAST = 0.1  # of full growth, under which a species is given no ground
 RIM = 3  # coarse cells around the box that send seed
+ANY = 1000  # m, the coarse cells of a box that does not follow the squares of its history
+
+
+def step(h, box) -> float:
+    """Metres of the coarse cells a box is read in: the history's own where the box follows them, else ANY, each cell taking the square its middle falls in."""
+    c, (x0, y0, x1, y1) = h.head["cell_m"], box
+    if not any(v % c for v in (x0 - h.head["west"], h.head["north"] - y1, x1 - x0, y1 - y0)):
+        return c
+    if (x1 - x0) % ANY or (y1 - y0) % ANY:
+        raise ValueError(f"the box must be a whole number of {ANY} m cells across and up")
+    return ANY
 
 
 def crowns(h, bp: int, box, taxa, rim: int = 0) -> np.ndarray:
@@ -24,16 +35,16 @@ def crowns(h, bp: int, box, taxa, rim: int = 0) -> np.ndarray:
     at = np.flatnonzero(np.asarray(h.years) == bp)
     if not at.size:
         raise ValueError(f"this history has no map of {bp} years before 1950")
-    c, (x0, y0, x1, y1) = h.head["cell_m"], box
-    if any(v % c for v in (x0 - h.head["west"], h.head["north"] - y1, x1 - x0, y1 - y0)):
-        raise ValueError(f"the box must follow the history's cells of {c} m")
-    r0, r1, c0, c1 = (int(v // c) for v in (h.head["north"] - y1, h.head["north"] - y0, x0 - h.head["west"], x1 - h.head["west"]))
-    layers, out = {x["key"]: x for x in h.head["layers"]}, np.zeros((r1 - r0 + 2 * rim, c1 - c0 + 2 * rim, len(taxa)))
+    c, (x0, y0, x1, y1), m = step(h, box), box, h.head["cell_m"]
+    up, across = h.head["north"] - y1 + c * (np.arange(-rim, (y1 - y0) // c + rim) + 0.5), x0 - h.head["west"] + c * (np.arange(-rim, (x1 - x0) // c + rim) + 0.5)
+    r, k = (np.floor(v / m).astype(int) for v in (up, across))  # the square of the map each middle falls in
+    on = ((r >= 0) & (r < h.head["ny"]))[:, None] & ((k >= 0) & (k < h.head["nx"]))
+    layers, out = {x["key"]: x for x in h.head["layers"]}, np.zeros((*on.shape, len(taxa)))
     for i, t in enumerate(taxa):
         if x := layers.get(f"crown_{t}"):
             a = np.zeros(h.head["ny"] * h.head["nx"])
             a[h.cell] = x["lo"] + x["step"] * h.layer(x["key"])[at[0]].astype(float)
-            out[..., i] = np.pad(a.reshape(h.head["ny"], -1), rim)[r0 : r1 + 2 * rim, c0 : c1 + 2 * rim]
+            out[..., i] = np.where(on, a.reshape(h.head["ny"], -1)[np.ix_(r.clip(0, h.head["ny"] - 1), k.clip(0, h.head["nx"] - 1))], 0.0)
     return out
 
 
@@ -58,7 +69,7 @@ def back_to(coarse_m2, have_m2) -> np.ndarray:
 
 def seed_around(h, bp: int, box, taxa, shape, cell_m: float, disp_m, seed_m2) -> np.ndarray:
     """Seeds per m² a year, (ny, nx, species), from the coarse cells around the box."""
-    return ring(shape, cell_m, crowns(h, bp, box, taxa, RIM), h.head["cell_m"], disp_m, seed_m2)
+    return ring(shape, cell_m, crowns(h, bp, box, taxa, RIM), step(h, box), disp_m, seed_m2)
 
 
 def void(h, want) -> np.ndarray:
@@ -77,7 +88,7 @@ def begin(world, trees, s: dict, build) -> None:
     if not (path := history.ROOT / history.FOLDER / f"{name}.npz").exists():
         raise ValueError(f"the history {name} is not on this disk")
     h, box, taxa, cell = history.History(path), s["box"], trees.taxa, s["size"]
-    coarse, ha = h.head["cell_m"], (h.head["cell_m"] / 100) ** 2
+    coarse, ha = step(h, box), (step(h, box) / 100) ** 2
     if not any(x["key"].startswith("crown_") for x in h.head["layers"]):
         raise ValueError(f"{h.head['title']} holds no crowns by species, so it cannot be opened")
     want = crowns(h, bp, box, taxa)
@@ -90,7 +101,7 @@ def begin(world, trees, s: dict, build) -> None:
     crown, lost = share_out(want * ha, area, np.where(fit >= LEAST, fit, 0))
     bad = void(h, (want, taxa))
     trees.opened = dict(label=s["opened"].get("label"), title=h.head["title"], bp=bp, coarse=coarse, grown=SETTLE, lost=float(lost.sum() / (want.sum() * ha)), void=int(bad.sum()), of=int(bad.size), why=h.head.get("void", {}).get("text", ""))
-    trees.void = bad.repeat(coarse // cell, 0).repeat(coarse // cell, 1)
+    trees.void = bad.repeat(int(coarse // cell), 0).repeat(int(coarse // cell), 1)
     trees.surround(around)
     if s["drift"]:
         trees.drift(s["drift"])
