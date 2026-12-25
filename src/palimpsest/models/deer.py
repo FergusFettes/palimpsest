@@ -32,6 +32,8 @@ def _pasture():
 
         def __init__(self, seed, cell_m, share, wet, base, walkable, width):
             self.p, self.seed, self.weather, self.age, self.last = Supply(chill=0.0), seed, None, None, None
+            if on := [k for k in ("bare", "berry", "stand", "patch", "thick") if getattr(self.p, k)]:
+                raise NotImplementedError(f"wights' {', '.join(on)}: `lay` and `_ungrazed` here are our own and do not follow it")
             w, b = np.clip(wet, 0, 1), np.clip(base, 0, 1)
             self.open = np.stack([(share * v).sum(-1) for v in ((1 - w) * b, (1 - w) * (1 - b), w)], -1)
             self.land = Land(cell_m, np.zeros(walkable.shape), walkable, wet=width, water=WATER._replace(round_m=ROUND_M))
@@ -50,7 +52,7 @@ def _pasture():
             p, kept = self.p, (self.age, self.last)
             yearly = np.zeros((4, 4))
             yearly[0, 0], yearly[1, [0, 2]], yearly[2, [0, 2]], yearly[3, [0, 3]] = p.grassland, p.heath, p.wet, p.wood
-            self.yearly = self.cover @ yearly
+            self.yearly, self.over = self.cover @ yearly, self._over(yearly)
             if self.browse is not None:
                 self.yearly[..., BROWSE] = self.browse
             self.wet = self.cover[..., 2] * yearly[2, 0] / np.maximum(self.yearly[..., 0], 1e-9) * p.mire
