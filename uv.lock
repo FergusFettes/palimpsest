@@ -555,7 +555,7 @@ requires-dist = [
     { name = "numpy", specifier = ">=2.5.5" },
     { name = "pyyaml", specifier = ">=6.0.5" },
     { name = "weald", git = "ssh://git@github.com/FergusFettes/weald?rev=4bd8eb659937ffa8611f7324604850236f7efb6b" },
-    { name = "wights", git = "ssh://git@github.com/FergusFettes/wights?rev=28da68790d2848c3514df86d5f0d36063d5a1f65" },
+    { name = "wights", git = "ssh://git@github.com/FergusFettes/wights?rev=f14f3f49e14239b6526acad9e2961361401b4899" },
     { name = "wold", git = "ssh://git@github.com/FergusFettes/wold?rev=d7a098cdd0e787bf6fd05cff3146ffcb50b54748" },
 ]
 
@@ -1134,7 +1134,7 @@ dependencies = [
 [[package]]
 name = "wights"
 version = "0.1.0"
-source = { git = "ssh://git@github.com/FergusFettes/wights?rev=28da68790d2848c3514df86d5f0d36063d5a1f65#28da68790d2848c3514df86d5f0d36063d5a1f65" }
+source = { git = "ssh://git@github.com/FergusFettes/wights?rev=f14f3f49e14239b6526acad9e2961361401b4899#f14f3f49e14239b6526acad9e2961361401b4899" }
 dependencies = [
     { name = "numba" },
     { name = "numpy" },
