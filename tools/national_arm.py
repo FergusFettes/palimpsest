@@ -28,6 +28,25 @@ def one_year_deaths(arm: dict) -> bool:
     return "growth_table" in model.get("mortality", ()) and not model.get("growth_mean")
 
 
+BOGS = {"usual": "peat-nation-68f4a91/nation-washes-3.0-lakes.npz", "working": "bogs-in-parts-68f4a91/sixteenth-warmth.npz"}  # the two bounds of peat in wet ground: usual the wet one, working the dry
+
+
+def with_bogs(choices: dict, change: dict, word: str) -> dict:
+    """The change with the bog file the word names. Refused: a choices file or a change that names another, and none named at all."""
+    if word not in BOGS:
+        raise SystemExit("name the bogs: BOGS=usual (the wet bound) or BOGS=working (the dry bound); show both")
+    for where, d in (("the choices file", choices), ("EXTRA", change)):
+        if d.get("run", BOGS[word]) != BOGS[word]:
+            raise SystemExit(f"BOGS={word} is {BOGS[word]}, but {where} names {d['run']}")
+    return change | {"run": BOGS[word]}
+
+
+def named_end(new: dict) -> None:
+    m = new.get("model", {})
+    if m.get("drought_form") == "line" and m.get("drought_end") not in ("kind", "hard"):
+        raise SystemExit("the drought line has two ends and no middle: DROUGHT=hard or DROUGHT=kind")
+
+
 def arm(driver: str, choices: dict, own: dict, change: dict | None = None) -> dict:
     change = change or {}
     if odd := sorted(set(own) - OWN):
@@ -49,9 +68,12 @@ if __name__ == "__main__":
             print("LABEL IT: grown trees die too fast in it", file=sys.stderr)
         print(json.dumps(new))
         sys.exit(0)
+    word = sys.argv.pop()[7:] if sys.argv[-1].startswith("--bogs=") else None
     path, choices, own, *change = sys.argv[1:]
     was, change = json.loads(Path(choices).read_text()), json.loads(change[0]) if change and change[0] else {}
+    change = change if word is None else with_bogs(was, change, word)
     new = by_the_year(arm(Path(path).read_text(), was, json.loads(own), change))
+    named_end(new)
     for k in sorted(new):
         print(f"  {k}: {json.dumps(new[k])}" + (f"   CHANGED from {json.dumps(was.get(k))}" if k in change else "   climate yearly by default" if k == "model" and "climate" not in was.get("model", {}) else ""), file=sys.stderr)
     if one_year_deaths(new):

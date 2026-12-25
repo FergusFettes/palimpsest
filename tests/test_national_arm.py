@@ -1,10 +1,11 @@
+import json
 import sys
 from pathlib import Path
 
 import pytest
 
 sys.path.insert(0, str(Path(__file__).parents[1] / "tools"))
-from national_arm import arm, by_the_year, keys_read, one_year_deaths  # noqa: E402
+from national_arm import BOGS, arm, by_the_year, keys_read, named_end, one_year_deaths, with_bogs  # noqa: E402
 
 DRIVER = 'years = arm.get("years", 20)\nx = arm["far"]\nif "deer" in arm and "sweet" not in arm: pass\nn = arm.get(\'label\')\n'
 
@@ -46,3 +47,24 @@ def test_deaths_by_slow_growth_are_read_on_ten_years():
         assert new["model"]["growth_mean"] == 10 and not one_year_deaths(new)
         assert one_year_deaths(by_the_year(form | {"model": model | {"growth_mean": 0}}))
     assert "growth_mean" not in by_the_year({"seed": 1})["model"]
+
+
+def test_each_word_for_bogs_names_its_own_file_and_a_choices_file_that_disagrees_is_refused():
+    assert with_bogs({}, {}, "usual")["run"] != with_bogs({}, {}, "working")["run"]
+    assert with_bogs({"run": BOGS["usual"]}, {"N": 25}, "usual") == {"N": 25, "run": BOGS["usual"]}
+    for choices, change, word in (({"run": BOGS["working"]}, {}, "usual"), ({}, {"run": BOGS["usual"]}, "working"), ({}, {}, "")):
+        with pytest.raises(SystemExit):
+            with_bogs(choices, change, word)
+
+
+def test_the_drought_line_is_refused_without_a_named_end():
+    named_end({"model": {"drought_form": "line", "drought_end": "hard"}})
+    named_end({"model": {}})
+    with pytest.raises(SystemExit):
+        named_end({"model": {"drought_form": "line"}})
+
+
+def test_the_candidates_name_neither_bogs_nor_a_drought_end():
+    for f in (Path(__file__).parents[1] / "tools" / "choices").glob("*.json"):
+        a = json.loads(f.read_text())
+        assert "run" not in a and "drought_end" not in a["model"], f.name
