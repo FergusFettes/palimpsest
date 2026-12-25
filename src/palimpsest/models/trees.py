@@ -121,7 +121,8 @@ class Trees(Process):
         self.recruits = None
         each = (*grid.shape, len(self.species()))
         young = {k: np.zeros(each if k == "recruits" else (*each, self.cfg["n_bins"])) for k in YOUNG} if self.eaten else {}
-        return young | {k: np.zeros((*grid.shape, len(self.classes)) if k in ("crown_cover", "floor_light") else grid.shape) for k in self.writes if k not in YOUNG}
+        out = young | {k: np.zeros((*grid.shape, len(self.classes)) if k == "crown_cover" else grid.shape) for k in self.writes if k not in YOUNG}
+        return out | ({"floor_light": np.ones((*grid.shape, len(self.classes)))} if self.lit else {})  # no tree yet, so all of it
 
     @staticmethod
     def species() -> list[str]:

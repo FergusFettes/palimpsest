@@ -39,7 +39,6 @@ def _pasture():
         def food(self, month, stock):
             f = super().food(month, stock)
             if self.floor:
-                self.floor.put(stock)
                 grown = self.floor.live(month, self.much(month // 12))
                 f = replace(f, **{k: np.concatenate([v, getattr(f, k)[..., BROWSE:]], -1) for k, v in zip(("growth", "loss", "digest"), grown, strict=True)})
             return f if self.browse is None else replace(f, twig=BROWSE)
@@ -226,6 +225,8 @@ class Deer(Process):
 
                 self.culled += len(hold(h, self.held))
             m = h.step(self.food.food(h.month, h.standing))
+            if self.floor:
+                self.floor.put(h.standing)
             if self.browsing:
                 self.eaten += m.eaten[..., BROWSE] / h.ha
                 if (t + 1) % YEAR == 0:
@@ -318,8 +319,11 @@ class Deer(Process):
 
     def notes(self):
         eat = "They eat young trees" if self.browsing else "They do not eat the trees"
+        food = ("weald's grass, heather and wet ground, grown month by month by light, water and soil, and gone once eaten. Shrubs and herbs of the wood floor are not told apart" if self.grows else
+                "a stand-in, not measured here: grass, heath and wet ground by our soils, less under crowns")
+        bramble = " The rule for young trees counts bramble as twigs, so where bramble is thick even low browsing may be too much." if self.browsing else ""
         kept = "are not hunted" if self.held is None else f"are brought down to {self.held:g} a km² each autumn"
         older = "" if self.body.get("breed") else ". This run's deer are of an older kind, which does so more often and was not measured for these numbers"
-        return [dict(what="Red deer", status="prior", text="wights' deer: each with its own sex, age, weight, fat and calf. Their food is a stand-in, not measured here: grass, heath and wet ground by our soils, less under crowns. "
-                     f"{eat}, {kept} and cannot leave. Left alone, a herd on wights' own test ground settles at some 16 to 31 deer a km², other places will differ, and its numbers change from year to year about three times as much as Rum's did. After a poor summer for grass it can lose most of its deer in one year, at worst nine in ten, which no real herd we know of does{older}. They can also bite off two days' worth of grass in a day, a fault still open. Do not trust the number in any one year. "
+        return [dict(what="Red deer", status="prior", text="wights' deer: each with its own sex, age, weight, fat and calf. Their food is " + food + ". "
+                     f"{eat}, {kept} and cannot leave.{bramble} Left alone, a herd on wights' own test ground settles at some 16 to 31 deer a km², other places will differ, and its numbers change from year to year about three times as much as Rum's did. After a poor summer for grass it can lose most of its deer in one year, at worst nine in ten, which no real herd we know of does{older}. They can also bite off two days' worth of grass in a day, a fault still open. Do not trust the number in any one year. "
                      f"Lakes and sea put them off as fjords did collared Norwegian deer; a river narrower than about half a cell ({self.grid.cell_m / 2:g} m) does not.")]

@@ -26,38 +26,37 @@ def run(years, **more):
     return w, np.array(out)
 
 
-def test_ten_years_of_heavy_deer_then_none_the_floor_falls_and_comes_back():
-    many = round(25 * KM2)
-    alone = run(30, deer=0)[1]
-    w, bitten = run(10, deer=many, held=25)
-    assert (bitten[9, [0, 2]] < 0.9 * alone[9, [0, 2]]).all()
-    w.act("deer", "take", 1.0) if hasattr(w, "act") else part(w, "deer").turn("take", 1.0)
-    assert part(w, "deer").herd.n == 0
-    for y in range(11, 31):
+def test_ten_years_of_heavy_deer_then_none_the_grass_falls_and_comes_back():
+    alone = run(20, deer=0)[1]
+    w, bitten = run(10, deer=1400, held=40)
+    assert (bitten[1:, :2] < 0.85 * alone[1:10, :2]).all()  # heather gains a little, as deer take the grass beside it
+    part(w, "deer").turn("take", 1.0)
+    back = []
+    for y in range(11, 21):
         w.advance(y * YEAR)
-    assert np.allclose(standing(w), alone[29], rtol=0.05)
+        back.append(standing(w))
+    share = np.array(back) / alone[10:]
+    assert (np.diff(share[:, 0]) > -1e-3).all() and np.allclose(share[-1], 1, atol=0.01)
 
 
 def test_what_is_eaten_is_gone_from_the_floor_and_only_once():
-    """Each month the herd's own books and weald's plants must agree: what stood, and grew, less what was lost and eaten, is what weald is handed next."""
+    """Month by month: what stood, and grew, less what was lost and eaten, is what weald's plants hold next, and what the herd says stands."""
     w = build(ISLAND | dict(deer=round(15 * KM2)))
     w.advance(YEAR)
     d = part(w, "deer")
     h, f = d.herd, d.food
     for _ in range(12):
-        was = h.standing[..., :3].copy()
+        was = d.floor.held()
+        assert np.allclose(was, h.standing[..., :3], atol=0.01)
         food = f.food(h.month, h.standing)
-        assert np.allclose(d.floor.put(h.standing) or d.floor.held(), was, atol=0.01)
-        d.floor.live(h.month, f.much(h.month // 12))
         m = h.step(food)
-        grown = was + food.growth[..., :3]
-        lost = grown * food.loss[..., :3]
-        lost[..., 1] = was[..., 1] * food.loss[..., 1]
+        d.floor.put(h.standing)
         eaten = m.eaten[..., :3] / h.ha
-        left = h.standing[..., :3]
-        assert eaten.sum() > 0 and (eaten <= grown + 0.01).all() and np.isfinite(left).all()
-        live = [0, 2]
-        assert (left[..., live] <= (grown - eaten)[..., live] + 0.01).all()
+        left, live, most = d.floor.held(), [0, 2], was + food.growth[..., :3]
+        least = most * (1 - food.loss[..., :3]) - eaten
+        most[..., 1] += most[..., 0]  # live grass that withers is dead grass
+        assert eaten.sum() > 0 and (left <= most - eaten + 0.02).all()  # gone
+        assert (left[..., live] >= least[..., live] - 0.02).all()  # and once
 
 
 def test_a_world_with_weald_s_floor_is_kept_and_goes_on_the_same(tmp_path):
