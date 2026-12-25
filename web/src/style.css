@@ -197,5 +197,5 @@ dialog>header{display:flex;justify-content:space-between;align-items:center;padd
 @media(max-width:900px){#beast .body{grid-template-columns:1fr}#beast nav{display:none}#beast article{grid-template-columns:1fr}#beast header span{display:none}}
 /* one deer and its day */
 #stand.one{max-height:calc(100vh - 120px);overflow:auto;scrollbar-width:thin;padding-bottom:10px}#stand.one>:not(header){margin-left:12px;margin-right:12px}#stand.one h4{margin-top:12px;margin-bottom:4px}#stand.one p{margin-top:8px;margin-bottom:0}#stand.one small{display:block;margin-top:4px}
-.one .when{display:flex;gap:4px;margin-top:10px}.one .when .b{flex:1}.one .day{display:flex;align-items:center;gap:6px;margin-top:10px}.one .day input{flex:1;min-width:0}.one .day b{min-width:94px;text-align:right}
+.one .when{display:flex;gap:4px;margin-top:10px}.one .when .b{flex:1}.one .when .b[aria-pressed=true]{background:var(--ink);color:var(--sheet)}.one .day{display:flex;align-items:center;gap:6px;margin-top:10px}.one .day input{flex:1;min-width:0}.one .day b{min-width:94px;text-align:right}
 .tried{width:calc(100% - 24px)}.tried td,.tried th{padding:2px 4px}.tried .on td{background:#b0134f1a}.tried .off td{color:var(--mute)}

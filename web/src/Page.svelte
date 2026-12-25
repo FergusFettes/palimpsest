@@ -68,7 +68,7 @@
   {#if app.tool === "paint"}<Paint keep={() => (keeping = true)} />{:else if app.tool === "seed"}<Seed />{:else if herder.chosen}<Beast />{:else if app.split ? app.table || app.pick : app.left}<Stand />{:else if !app.split}<button class="p fold l" title="Show what grows here (h)" onclick={() => (app.left = true)}>What grows here</button>{/if}
   {#if app.split}<Split />{:else if app.right}<Layers />{:else}<button class="p fold r" title="Show the map layers (h)" onclick={() => (app.right = true)}>Layers</button>{/if}
   {#if app.climate}<Climate />{/if}
-  {#if !app.split && (side ? app.right : app.left)}<Key l={app.layer!} aside={side} />{/if}
+  {#if !app.split && !herder.chosen && (side ? app.right : app.left)}<Key l={app.layer!} aside={side} />{/if}
   <Dock {side} />
 {/if}
 <Time about={() => (about = true)} save={() => (saving = true)} />

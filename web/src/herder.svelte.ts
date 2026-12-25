@@ -127,7 +127,7 @@ class Herder {
     this.shot = i; this.#of = app.F;
     this.#slow = true;
     app.part = (i + 1) / n;
-    const mark = ++this.#asked, last = this.told?.days ? this.at : 99, seen = [0, 1, 2].find((k) => this.#shots[i].has(c.who * 4 + k));
+    const mark = ++this.#asked, last = this.told?.days && this.at < this.told.days.length - 1 ? this.at : 99, seen = [0, 1, 2].find((k) => this.#shots[i].has(c.who * 4 + k));
     this.here = seen !== undefined;
     if (seen !== undefined && seen !== c.kind) this.chosen = { who: c.who, kind: seen };
     this.told = null; this.asking = true;

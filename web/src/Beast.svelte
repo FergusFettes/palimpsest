@@ -32,14 +32,14 @@
     const one = `${day.first === day.start ? "It stayed where it woke" : `It went ${away(km(day.start, day.first))}`}${over(day.first_choice, day.first)}.`;
     return `${one} ${day.how === "topped up at a second" ? `Then it topped up ${away(km(day.first, day.second))} on.` : "It stayed there all day."}`;
   });
-  const books = $derived(!day ? [] : ([["Eaten", day.eaten], ["Milk drunk", day.milk], ["Staying alive", -day.upkeep], ["Cold", -day.cold], ["Walking", -day.walk], ["Carrying a calf", -day.womb], ["Giving milk", -day.suckling], ["Lost in laying down fat", -day.lost]] as [string, number][]).filter((b) => Math.abs(b[1]) >= 0.05));
+  const books = $derived(!day ? [] : ([["Eaten", day.eaten], ["Milk drunk", day.milk], ["Staying alive", -day.upkeep], ["Cold", -day.cold], ["Walking", -day.walk], ["Carrying a calf", -day.womb], ["Giving milk", -day.suckling], [day.lost > 0 ? "Lost in laying down fat" : "Its own fat goes further than food", -day.lost]] as [string, number][]).filter((b) => Math.abs(b[1]) >= 0.05));
 </script>
 
 {#snippet places(rows: Tried[], from: number, won: number)}
   <table class="tried"><thead><tr><th></th><th>Away</th><th>Food</th><th>Cold</th><th>Walk</th><th>Luck</th><th>Score</th></tr></thead><tbody>
-    {#each rows as r, i (i)}
+    {#each rows.filter((r) => r.why !== "the first place itself") as r, i (i)}
       <tr class={{ on: r.cell === won && r.why === "weighed", off: r.score === null }}><td><b>{h.letters.get(r.cell) ?? "–"}</b></td><td class="n">{r.why === "off the map" ? "" : away(km(from, r.cell))}</td>
-        {#if r.score === null || r.why !== "weighed" && r.why !== "the first place itself"}<td colspan="5">{BAD[r.why] ?? r.why}</td>{:else}<td class="n">{signed(r.food)}</td><td class="n">{signed(r.cold)}</td><td class="n">{signed(r.walk)}</td><td class="n">{signed(r.luck)}</td><td class="n"><b>{signed(r.score)}</b></td>{/if}</tr>
+        {#if r.score === null || r.why !== "weighed"}<td colspan="5">{BAD[r.why] ?? r.why}</td>{:else}<td class="n">{signed(r.food)}</td><td class="n">{signed(r.cold)}</td><td class="n">{signed(r.walk)}</td><td class="n">{signed(r.luck)}</td><td class="n"><b>{signed(r.score)}</b></td>{/if}</tr>
     {/each}
   </tbody></table>
 {/snippet}
