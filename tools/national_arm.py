@@ -13,6 +13,11 @@ def keys_read(driver: str) -> set[str]:
     return set(re.findall(r"""\barm(?:\.get\(|\[)["'](\w+)["']""", driver)) | set(re.findall(r"""["'](\w+)["'] (?:not )?in arm\b""", driver))
 
 
+def by_the_year(arm: dict) -> dict:
+    """The driver deals a new weather every year, so frost and lime's seed are read on 20-year means, as their limits were drawn, unless the run names its climate itself."""
+    return arm | {"model": {"climate": "yearly"} | arm.get("model", {})}
+
+
 def arm(driver: str, choices: dict, own: dict, change: dict | None = None) -> dict:
     change = change or {}
     if odd := sorted(set(own) - OWN):
@@ -28,9 +33,12 @@ def arm(driver: str, choices: dict, own: dict, change: dict | None = None) -> di
 
 
 if __name__ == "__main__":
+    if sys.argv[1:2] == ["--by-the-year"]:  # an arm written by hand, on stdin
+        print(json.dumps(by_the_year(json.load(sys.stdin))))
+        sys.exit(0)
     path, choices, own, *change = sys.argv[1:]
     was, change = json.loads(Path(choices).read_text()), json.loads(change[0]) if change and change[0] else {}
-    new = arm(Path(path).read_text(), was, json.loads(own), change)
+    new = by_the_year(arm(Path(path).read_text(), was, json.loads(own), change))
     for k in sorted(new):
-        print(f"  {k}: {json.dumps(new[k])}" + (f"   CHANGED from {json.dumps(was.get(k))}" if k in change else ""), file=sys.stderr)
+        print(f"  {k}: {json.dumps(new[k])}" + (f"   CHANGED from {json.dumps(was.get(k))}" if k in change else "   climate yearly by default" if k == "model" and "climate" not in was.get("model", {}) else ""), file=sys.stderr)
     print(json.dumps(new))

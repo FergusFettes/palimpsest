@@ -4,7 +4,7 @@ from pathlib import Path
 import pytest
 
 sys.path.insert(0, str(Path(__file__).parents[1] / "tools"))
-from national_arm import arm, keys_read  # noqa: E402
+from national_arm import arm, by_the_year, keys_read  # noqa: E402
 
 DRIVER = 'years = arm.get("years", 20)\nx = arm["far"]\nif "deer" in arm and "sweet" not in arm: pass\nn = arm.get(\'label\')\n'
 
@@ -31,3 +31,9 @@ def test_a_wrong_key_is_refused(choices, own, change, said):
 def test_one_key_of_the_model_block_changes_alone():
     got = arm(DRIVER + 'arm.get("model")', {"model": {"a": 1, "b": 2}}, {}, {"model": {"b": 3}})
     assert got["model"] == {"a": 1, "b": 3}
+
+
+def test_a_run_reads_frost_on_twenty_years_unless_it_names_its_climate():
+    assert by_the_year({"seed": 1})["model"] == {"climate": "yearly"}
+    kept = by_the_year({"model": {"climate": "average", "slots": 8}})["model"]
+    assert kept == {"climate": "average", "slots": 8}
