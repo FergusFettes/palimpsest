@@ -115,3 +115,9 @@ def test_what_deer_that_browse_may_be_told():
     for bad in (dict(browsing="welsh"), dict(held=-1), dict(meets=0), dict(browsing="", meets=5), dict(deer=-1), dict(body="lean")):
         with pytest.raises(ValueError):
             build(ISLAND | bad)
+
+
+def test_weald_bites_nothing_of_its_own_where_our_deer_browse():
+    """weald can browse for itself and would multiply its bite on seedlings into ours."""
+    w = build(ISLAND | dict(deer=4))
+    assert part(w, "trees").runner.model.cfg.browse == "off"
