@@ -7,7 +7,7 @@
   import Section from "./Section.svelte";
   import Strip from "./Strip.svelte";
   import Through from "./Through.svelte";
-  import { DIFF, draw, drawLess, floor, layer, less, line as history, means, read, type Entry, type Event, type Run } from "./playback";
+  import { DIFF, draw, drawLess, floor, layer, less, line as history, means, oldAt, oldLand, oldPicture, read, type Entry, type Event, type Run } from "./playback";
   import { RAMPS } from "./ramps";
   import { fmt, sum, toRef, words } from "./util";
 
@@ -90,6 +90,9 @@
   });
   const shown = $derived(own ?? line), whose = $derived(own ? "this place" : !line.length ? "" : thin ? "the strip" : run.over); // run.over comes with the line
 
+  let old = $state.raw<Awaited<ReturnType<typeof oldLand>>>(null); // land the run leaves out, laid faintly under it
+  $effect(() => { oldLand().then((o) => (old = o)).catch(() => {}); });
+  const outside = $derived(!!old && !!at && ready && !spot && oldAt(old, year, at.e, at.n));
   let pic: HTMLCanvasElement | null = null, img: ImageData | null = null;
   $effect(() => {
     if (!w || !h) return;
@@ -103,7 +106,7 @@
     pic.getContext("2d")!.putImageData(img!, 0, 0);
     show();
   });
-  $effect(() => { void [view.x, view.y, view.s, lines, coast, rivers]; show(); });
+  $effect(() => { void [view.x, view.y, view.s, lines, coast, rivers, old, year, relief]; show(); });
   function show() {
     if (!pic || !canvas || !w) return;
     const d = devicePixelRatio, W = Math.round(w * d), K = Math.round(h * d), g = canvas.getContext("2d")!;
@@ -112,6 +115,7 @@
     g.clearRect(0, 0, w, h);
     g.imageSmoothingEnabled = view.s * km * d < 1; // whole cells, unless one is smaller than a pixel
     g.imageSmoothingQuality = "high";
+    if (old) { const o = old.h, s = o.cell_m / 1000; g.imageSmoothingEnabled = view.s * s * d < 1; g.drawImage(oldPicture(old, year, relief), w / 2 + (o.west / 1000 - view.x) * view.s, h / 2 + (view.y - o.north / 1000) * view.s, o.nx * s * view.s, o.ny * s * view.s); g.imageSmoothingEnabled = view.s * km * d < 1; }
     g.drawImage(pic, w / 2 + (H.west / 1000 - view.x) * view.s, h / 2 + (view.y - H.north / 1000) * view.s, H.nx * km * view.s, H.ny * km * view.s);
     if (!lines) return;
     g.save();
@@ -239,7 +243,7 @@
   {#if cut}<div class="slice" bind:offsetHeight={foot}><Section {run} {cut} {frame} {at} {hover} {colour} close={() => recut(null)} /></div>{/if}
   {#snippet legend()}
     <div class="key">
-      <div class="row"><b>{more ? `${a.label}: left less right` : a.label}</b><span>{more ? under : spot && at ? `${at.e >= 0 && at.n >= 0 && at.e < 700 && at.n < 1300 ? toRef((at.e / 10) | 0, (at.n / 10) | 0) + ", " : ""}${spot.text}` : ""}</span></div>
+      <div class="row"><b>{more ? `${a.label}: left less right` : a.label}</b><span>{more ? under : spot && at ? `${at.e >= 0 && at.n >= 0 && at.e < 700 && at.n < 1300 ? toRef((at.e / 10) | 0, (at.n / 10) | 0) + ", " : ""}${spot.text}` : outside ? "Land then, not in this run" : ""}</span></div>
       {#if a.labels}<div class="kinds">{#each a.labels as l, k (l)}<span><i style:background={a.colours![k]}></i>{l}</span>{/each}</div>
       {:else if more}<div class="bar" style:background={DIFF}></div><div class="row"><small>Right has {fmt(most)} more</small><small>{gap === null ? "" : `On average ${signed(gap)}`}</small><small>Left has {fmt(most)} {a.unit} more</small></div><small>Grey: only one of them has land there.</small>
       {:else}<div class="bar" style:background="linear-gradient(90deg,{RAMPS[a.ramp]})"></div><div class="row"><small>{ready ? fmt(floor(a, data!), floor(a, data!) % 1 ? 1 : 0) : ""}</small><small>{a.max} {a.unit} or more</small></div>{/if}
