@@ -112,7 +112,8 @@ def futures():
         for d in DEER:
             out.append(f"| {b} | {k} | {d} | " + " | ".join(f"{mean(b, k, d, q):.1f}" for q in (near, far, near & ~bog[b], far & ~bog[b], near & by & ~bog[b], far & by & ~bog[b])) + " |")
     gap = mean("dry", "none", 5, near) - mean("dry", "none", 5, far)
-    out += ["", f"At 5 deer, dry, none on bog: a gap of {gap:.0f} points; forecast {GAP} at most: {'held' if abs(gap) <= GAP else 'MISSED'}. Of the ground near the edge {(by & near).sum() / near.sum():.0%} lies within 500 m of today's wood, of the rest {(by & far).sum() / far.sum():.0%}.", "",
+    out += ["", f"At 5 deer, dry, none on bog: a gap of {gap:.0f} points; forecast {GAP} at most: {'held' if abs(gap) <= GAP else 'MISSED'}. Of the ground near the edge {(by & near).sum() / near.sum():.0%} lies within 500 m of today's wood, of the rest {(by & far).sum() / far.sum():.0%}.",
+            "Why it stays (edge.py): the ground near the edge is lower (median 432 m against 516), less of it bog (19 % against 45) and nearer to wood that seeds (0.5 km against 0.8). Matched for height and that distance, off bog, 21 % is wooded near and 12 % far, 9 points; with the assumed wood of the first go 29 and 14. What makes the last 9 is not found.", "",
             "## By height, % wooded, for whether the hill needs a tree line", "", "| bog | trees on bog | deer | under 300 m | 300 to 450 | 450 to 600 |", "|" + "---|" * 6]
     h = some["height"]
     for b, k in arms:
