@@ -8,7 +8,7 @@ import numpy as np
 from weald.run import recipe
 from weald.run.runner import make
 
-from .trees import BoardGround
+from .trees import REACH, BoardGround
 
 SETTLE = 30  # years the plants have had before the first deer, wights' own
 EATEN = ("grass", "wet_grass"), ("dwarf_shrub",)  # what makes up a deer's grass, live and dead, and its heather; bracken is not eaten
@@ -16,12 +16,15 @@ WORTH_DEAD, WORTH_HEATHER, WORTH_GRASS = 0.3, 0.45, 0.45  # digestible share whe
 
 
 class Floor:
-    def __init__(self, grid, classes, fields, seed, wet):
-        self.ground, self.seed = BoardGround(grid, classes, fields), seed
-        self.runner = make(recipe.load("forclim-like"), self.ground, seed_rain=0.0, dispersal="two_dt", support_m=max(300.0, 1.5 * grid.cell_m), disturbance="reset", n_bins=10,
-                           bin_move="mean", wet_rule="limits" if wet else "weald", ground_layer="simple", ground_step="months", ground_fields=("live", "growth", "cover"))
+    def __init__(self, grid, classes, fields, seed, wet, bramble=False, stands=1):
+        """bramble: it grows among them. It is not eaten and takes no light from young trees; its cover alone is told."""
+        self.ground, self.seed = BoardGround(grid, classes, fields, stands), seed
+        self.runner = make(recipe.load("forclim-like"), self.ground, seed_rain=0.0, **({"chunk": 1} if self.ground.yearly else {}), dispersal="two_dt", support_m=REACH, disturbance="reset", n_bins=10,
+                           bin_move="mean", wet_rule="limits" if wet else "weald", ground_layer="simple", **({"ground_kinds": "ground5"} if bramble else {}), ground_step="months", ground_fields=("live", "growth", "cover"))
         names = list(self.runner.model.gl_names)
         self.grass, self.heather = ([names.index(k) for k in kinds] for kinds in EATEN)
+        self.bramble = names.index("bramble") if bramble else None
+        self.thorns = None  # the bramble cover of each stand, by month of the year
         self.state = self.runner.init_state(-SETTLE)
         self.lay(fields)
 
@@ -33,12 +36,15 @@ class Floor:
     def lay(self, fields):
         """The ground and the light of the trees as last told."""
         self.ground.lay(fields)
-        self.frac = np.asarray(fields["site_fraction"], float)
+        self.frac = np.asarray(self.ground.now["site_fraction"], float)
         self.state = self.state | {"frac": jnp.asarray(self.frac), "gl_floor": jnp.asarray(np.asarray(fields["floor_light"], float))}
         self.runner._gm_f = (None,)  # weald keeps a year's fields; these may be new
 
     def _month(self, y, m, much):
         self.state, table = self.runner.ground_month(self.state, m, y, seed=self.seed, much=much)
+        if self.bramble is not None:
+            self.thorns = np.zeros((12, *self.frac.shape)) if self.thorns is None else self.thorns
+            self.thorns[m] = np.clip(np.asarray(table["cover"], float)[..., self.bramble], 0, 1)
         return table
 
     def _cells(self, x):
