@@ -1,9 +1,9 @@
 """Rannoch from today's cover under a held number of deer (tree-lib reports/rannoch-futures.md).
 uv run --no-sync python tools/rannoch/futures.py check SEED [YEARS] [GROWN]     wights' 138 again on our trees: no bog, our own wild wood where the map has wood, its seed; deer 0, 2, 5, 10
 uv run --no-sync python tools/rannoch/futures.py run SEED dry|wet [YEARS]       from the map's kinds of wood, on one bound of bog
-BOGWOOD=thin: pine and birch live on bog at a tenth of their growth, A GUESS (weald's wet_slope hard, wet_slope_guess 0.1); unless given no tree lives on it. WIND=1: weald's shares of growth by warmth and wind, no floor.
+BOGWOOD=thin: pine and birch live on bog at a tenth of their growth, A GUESS (weald's wet_slope hard, wet_slope_guess 0.1); unless given no tree lives on it. Weald's tree line stands always: tallest height by exposure, growth by warmth and wind with no floor.
 PACE=12: years from seed to 1.3 m where nothing bites, 6 unless given. HARD=1: birch, willow, aspen and juniper die in shade by weald's hard pair. DEER="0 2": these numbers alone.
-To {check,run2}/SEED[-BOG][-thin][-wind][-paceN][-hard]-DEER.npz; run/ holds the first go, whose seed from past the edge was assumed"""
+To {check,run3}/SEED[-BOG][-thin][-paceN][-hard]-DEER.npz; run/ and run2/ hold earlier goes: no tree line, and in run/ seed from past the edge was assumed"""
 
 import json
 import os
@@ -26,7 +26,7 @@ WOOD = {"broadleaf": [("birch", 5, (10, 80)), ("rowan", 2, (10, 60)), ("willow",
         "native_planted": [("pine", 1, (10, 40)), ("birch", 1, (10, 40))], "plantation": [("pine", 1, (15, 50))]}  # which trees and ages, and how thick: ours, for the map tells none
 COVER = 70  # % under crowns
 DEER = tuple(float(v) for v in os.environ.get("DEER", "0 2 5 10").split())
-THIN, WIND = os.environ.get("BOGWOOD", "") == "thin", bool(os.environ.get("WIND"))
+THIN = os.environ.get("BOGWOOD", "") == "thin"
 PACE, HARD = float(os.environ.get("PACE", 6)), bool(os.environ.get("HARD"))
 STEP = 5  # years between the frames kept
 REACH = 1.0  # times weald's distance of near seed
@@ -70,16 +70,16 @@ def outside(trees, crown):
     return out
 
 
-def windy():
-    """Give weald the DAMS score of each hectare, as its own Rannoch runs had it (weald 6bb47df; Quine & White 1993, zone 5, shelter to 2 km)."""
-    with np.load(HOME / "dams.npz") as z:
-        dams = z["dams"]
+def tree_line():
+    """Weald's tree line, and the exposure of each hectare it stands on, both as in its own Rannoch runs (weald 896f684; dams.py: windiness by Quine & White 1993, share of the zone's growth by Worrell 1987)."""
+    rules.TODAY |= {"exposure_height": True, "esc_climate": True, "esc_floor": False}
+    with np.load(HOME / "exposure.npz") as z:
+        by_cell = {k: z[k] for k in ("dams", "gyc_share")}
     was = rules.BoardGround.forcing
 
     def forcing(self, years):
         out = was(self, years)
-        out["dams"] = np.broadcast_to(dams, (len(years), *dams.shape))
-        return out
+        return out | {k: np.broadcast_to(v, (len(years), *v.shape)) for k, v in by_cell.items()}
 
     rules.BoardGround.forcing = forcing
 
@@ -150,7 +150,7 @@ def one(box, seed, bog, start, held, years):
     g = part(w, "ground")
     f = g.publish()
     return dict(years=np.arange(0, years + 1, STEP), taxa=np.array(trees.taxa), open=open_, wood=kept, bog=g.bog.on if g.bog else np.zeros_like(open_), height=f["elevation"], slope=g.steepness(),
-                head=json.dumps(dict(seed=seed, bog=bog, held=held, pace=PACE, hard=HARD, thin=THIN, wind=WIND, start=told, label=g.bog.label if g.bog else "", versions={k: str(v)[:12] for k, v in w.settings["versions"].items()}))) \
+                head=json.dumps(dict(seed=seed, bog=bog, held=held, pace=PACE, hard=HARD, thin=THIN, tree_line=True, start=told, label=g.bog.label if g.bog else "", versions={k: str(v)[:12] for k, v in w.settings["versions"].items()}))) \
         | {k: np.stack([r[k] for r in rows]).astype("f4") for k in rows[0]}
 
 
@@ -162,17 +162,16 @@ def main(what, seed, *more):
         rules.TODAY["young_shade_light"] = (0.30, 3.0)
     if THIN:
         rules.TODAY |= {"wet_slope": "hard", "wet_slope_guess": 0.1}
-    if WIND:
-        rules.TODAY |= {"esc_climate": True, "esc_floor": False}
-        windy()
+    if not check:
+        tree_line()
     t0, seed, check = time.time(), int(seed), what == "check"
     box, bog, more = (CHECK, "", more) if check else (BOX, more[0], more[1:])
     years, grown = int(more[0]) if more else 100, int(more[1]) if len(more) > 1 else 600
-    out = HOME / ("run2" if what == "run" else what)
+    out = HOME / ("run3" if what == "run" else what)
     out.mkdir(parents=True, exist_ok=True)
     start = begun(box, seed, bog, grown if check else 0)
     print(f"{what} {seed} {bog}: start in {time.time() - t0:.0f} s; {start[2].sum()} open cells, {start[3].sum()} of wood; {start[-1]}", flush=True)
-    name = "-".join([str(seed), *([bog] if bog else []), *(["thin"] if THIN else []), *(["wind"] if WIND else []), *([f"pace{PACE:g}"] if PACE != 6 else []), *(["hard"] if HARD else [])])
+    name = "-".join([str(seed), *([bog] if bog else []), *(["thin"] if THIN else []), *([f"pace{PACE:g}"] if PACE != 6 else []), *(["hard"] if HARD else [])])
     for held in DEER:
         r = one(box, seed, bog, start, held, years)
         part_ = out / f".{name}-{held:g}.part.npz"

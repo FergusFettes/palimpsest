@@ -10,7 +10,8 @@ import time
 import numpy as np
 
 SEED = 20261226
-NAMES = ("deer", "seedling_years", "growth", "seed_reach", "bog_wet", "bog_trees", "wind", "hard_shade", "hainich", "one_day")
+NAMES = ("deer", "seedling_years", "growth", "seed_reach", "bog_wet", "bog_trees", "hard_shade", "hainich", "one_day")
+N = len(NAMES)
 KINDS = {"bog_trees": (0.0, 0.1, 0.3)}  # share of growth pine and birch keep on bog; 0: no tree lives there
 
 
@@ -25,7 +26,7 @@ def draw(i):
     v["seedling_years"] = 6 + 12 * v["seedling_years"]
     v["growth"], v["seed_reach"] = 0.7 * 2 ** v["growth"], 0.5 * 4 ** v["seed_reach"]
     v["bog_trees"] = KINDS["bog_trees"][int(3 * v["bog_trees"])]
-    return v | {k: int(v[k] >= 0.5) for k in ("bog_wet", "wind", "hard_shade", "hainich", "one_day")}
+    return v | {k: int(v[k] >= 0.5) for k in ("bog_wet", "hard_shade", "hainich", "one_day")}
 
 
 def lay(v):
@@ -40,14 +41,12 @@ def lay(v):
 
     browse.SEEDLING_YEARS = v["seedling_years"]
     F.PACE, F.PICK, F.REACH = v["seedling_years"], ("scottish", "hainich")[v["hainich"]], v["seed_reach"]
-    F.HARD, F.THIN, F.WIND = bool(v["hard_shade"]), bool(v["bog_trees"]), bool(v["wind"])
+    F.HARD, F.THIN = bool(v["hard_shade"]), bool(v["bog_trees"])
     if v["hard_shade"]:
         rules.TODAY["young_shade_light"] = (0.30, 3.0)
     if v["bog_trees"]:
         rules.TODAY |= {"wet_slope": "hard", "wet_slope_guess": v["bog_trees"]}
-    if v["wind"]:
-        rules.TODAY |= {"esc_climate": True, "esc_floor": False}
-        F.windy()
+    F.tree_line()
     deer.BODIES["working"] |= {"one_day": v["one_day"]}
     if v["seed_reach"] != 1:
         make = rules.make
@@ -90,7 +89,7 @@ def one(i, v=None, years=100, to="what"):
     small = {k: r[k] for k in ("taxa", "open", "wood", "bog", "height")} | {"years": r["years"][keep], "deer": r["deer"], "cover": r["cover"][keep].astype("f2"), "tall": r["tall"][keep].astype("f4"), "head": json.dumps(head)}
     np.savez_compressed(out / f".{i}.part.npz", **small)
     (out / f".{i}.part.npz").rename(out / f"{i}.npz")
-    o = r["open"] & (r["height"] < 600)
+    o = r["open"]
     print(f"{i}: {json.dumps(v)} wooded {100 * (r['cover'][-1][o] >= 0.2).mean():.1f} stood {r['deer'][-10:].mean():.1f}; {t1 - t0:.0f} + {time.time() - t1:.0f} s", flush=True)
 
 
@@ -134,22 +133,22 @@ class Curve:
 
 def unit(v):
     """A draw's guesses, each on 0 to 1."""
-    return [v["deer"] / 18, (v["seedling_years"] - 6) / 12, np.log2(v["growth"] / 0.7), np.log(v["seed_reach"] / 0.5) / np.log(4), v["bog_wet"], {0.0: 0.0, 0.1: 0.5, 0.3: 1.0}[v["bog_trees"]], v["wind"], v["hard_shade"], v["hainich"], v["one_day"]]
+    return [v["deer"] / 18, (v["seedling_years"] - 6) / 12, np.log2(v["growth"] / 0.7), np.log(v["seed_reach"] / 0.5) / np.log(4), v["bog_wet"], {0.0: 0.0, 0.1: 0.5, 0.3: 1.0}[v["bog_trees"]], v["hard_shade"], v["hainich"], v["one_day"]]
 
 
 def owed(curve, low, high, noise, n=8192):
     """Share of the spread each guess owes with all it does together with others, and alone, among draws whose deer lie from low to high."""
     from scipy.stats import qmc
 
-    u = qmc.Sobol(2 * len(NAMES), scramble=True, rng=np.random.default_rng(5)).random(n)
+    u = qmc.Sobol(2 * N, scramble=True, rng=np.random.default_rng(5)).random(n)
 
     def real(u):
         u = u.copy()
         u[:, 0] = (low + (high - low) * u[:, 0]) / 18
-        u[:, 4:] = np.where(np.arange(4, 10) == 5, np.floor(3 * u[:, 4:]) / 2, u[:, 4:] >= 0.5)
+        u[:, 4:] = np.where(np.arange(4, N) == 5, np.floor(3 * u[:, 4:]) / 2, u[:, 4:] >= 0.5)
         return u
 
-    a, b = real(u[:, :10]), real(u[:, 10:])
+    a, b = real(u[:, :N]), real(u[:, N:])
     share = lambda x: 100 * np.sin(np.clip(curve(x), 0, np.pi / 2)) ** 2  # noqa: E731
     fa, fb = share(a), share(b)
     whole = np.var(np.r_[fa, fb]) + noise
@@ -167,7 +166,7 @@ def read(folder):
     for p in sorted(folder.glob("[0-9]*.npz"), key=lambda p: int(p.stem)):
         with np.load(p) as z:
             head = json.loads(str(z["head"]))
-            o, w = z["open"] & (z["height"] < 600), z["wood"] & (z["height"] < 600)
+            o, w = z["open"], z["wood"]
             out.append(head["draw"] | dict(n=head["n"], wooded=100 * (z["cover"][-1][o] >= 0.2).mean(), at50=100 * (z["cover"][2][o] >= 0.2).mean(), stems=float(z["tall"][-1][o].sum(-1).mean()),
                                            kept=100 * (z["cover"][-1][w] >= 0.2).mean(), stood=float(z["deer"][-10:].mean())))
     return out
@@ -185,12 +184,12 @@ def tell():
     miss = y - back(curve.unseen())
     r2 = 1 - (miss**2).mean() / y.var()
     out = ["# What matters at Rannoch", "", f"{len(runs)} runs, a seed each. The fitted curve foretells a run it has not seen to {np.sqrt((miss**2).mean()):.1f} points, {r2:.3f} of the spread (mark 0.85: {'met' if r2 >= 0.85 else 'MISSED'}).", "",
-           "## Wooded share of open ground below 600 m, by deer, over all our guesses", "", "| deer | middle | nine runs in ten | runs within 10 % of it | under 5 % wooded |", "|" + "---|" * 5]
+           "## Wooded share of open ground, by deer, over all our guesses", "", "| deer | middle | nine runs in ten | runs within 10 % of it | under 5 % wooded |", "|" + "---|" * 5]
     rng, m = np.random.default_rng(6), 20000
     for d in (0, 1, 2, 3, 4, 5, 7, 10, 12, 17):
-        u = rng.random((m, 10))
+        u = rng.random((m, N))
         u[:, 0] = d / 18
-        u[:, 4:] = np.where(np.arange(4, 10) == 5, np.floor(3 * u[:, 4:]) / 2, u[:, 4:] >= 0.5)
+        u[:, 4:] = np.where(np.arange(4, N) == 5, np.floor(3 * u[:, 4:]) / 2, u[:, 4:] >= 0.5)
         mean = curve(u)
         v = back(mean + rng.choice(np.arcsin(np.sqrt(y / 100)) - curve.unseen(), m))
         lo, mid, hi = np.percentile(v, [5, 50, 95])
@@ -204,9 +203,9 @@ def tell():
     for i, k in enumerate(NAMES[1:], 1):
         row = []
         for d in (0, 2, 5, 10):
-            u = np.random.default_rng(7).random((6000, 10))
+            u = np.random.default_rng(7).random((6000, N))
             u[:, 0] = d / 18
-            u[:, 4:] = np.where(np.arange(4, 10) == 5, np.floor(3 * u[:, 4:]) / 2, u[:, 4:] >= 0.5)
+            u[:, 4:] = np.where(np.arange(4, N) == 5, np.floor(3 * u[:, 4:]) / 2, u[:, 4:] >= 0.5)
             a, b = u.copy(), u.copy()
             a[:, i], b[:, i] = 0, 1
             row.append(f"{back(curve(b)).mean() - back(curve(a)).mean():+.0f}")

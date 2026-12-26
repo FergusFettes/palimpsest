@@ -1,4 +1,4 @@
-"""DAMS (Quine & White 1993) and AT5 on Rannoch's 100 m cells: weald's script of 26 Dec 2026 (its 6bb47df), kept as it ran. Its result, dams.npz, is sha 78a926b568c3."""
+"""DAMS (Quine & White 1993) and AT5 on Rannoch's 100 m cells. Saves dams.npz."""
 import numpy as np
 from palimpsest.build import build
 w = build(dict(world="place", box=[253000, 749000, 264000, 760000], size=100, name="Rannoch", precision="float32", seed=1, bog="dry", deer=-1))
@@ -41,3 +41,14 @@ for b in (300, 500, 650, 750, 900):
     q = lambda a: round(float(np.median(a[s])), 1)
     print(f"{b} m: AT5 field (wold gdd5) {q(gdd5)}, plain monthly sum {q(at5_month)}, ForClim 1994 {q(forclim)} | DAMS {q(dams)} (topex {q(topex)}, elev {q(elev_s)}, topex score {q(topex_s)}, aspect+funnel {q(aspect + funnel)}) 10-90% {np.percentile(dams[s], [10, 90]).round(1).tolist()}")
 np.savez("dams.npz", dams=dams.astype("f4"), at5=gdd5.astype("f4"), elev=E.astype("f4"), topex=topex.astype("f4"))
+# Worrell's share: aspect from the ground's slope (down-slope bearing), flat (under 2 degrees) none; hilltop where topex under 5
+gy, gx = np.gradient(E, cell)
+slope = np.degrees(np.arctan(np.hypot(gx, gy)))
+bearing = (np.degrees(np.arctan2(-gx, gy)) + 360) % 360  # rows run north to south: down-slope bearing from north, clockwise
+from weald.processes import rates as R
+ZONE_GYC = 15.0  # Worrell Fig. 3 at Rannoch: between zones 4 and 5 (GYC 14 and 16 at 350 m), read off
+share = np.where(slope >= 2, R.worrell_share(E, topex, bearing, (topex < 5).astype(float), ZONE_GYC), R.worrell_share(E, topex, None, (topex < 5).astype(float), ZONE_GYC))
+for b in (300, 500, 650, 750, 900):
+    s = land & (np.abs(E - b) < 50)
+    print(b, "m: Worrell share", round(float(np.median(share[s])), 2), "pine cap at h_max 30:", round(30 * min(1, float(np.median(share[s]))) ** 0.532, 1))
+np.savez("dams.npz", dams=dams.astype("f4"), at5=gdd5.astype("f4"), elev=E.astype("f4"), topex=topex.astype("f4"), gyc_share=share.astype("f4"))
