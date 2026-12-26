@@ -62,14 +62,15 @@ class Water(Process):
     leads = True
     reads = dict.fromkeys((*AIR, "crown_cover"), "last")
 
-    def __init__(self, root, box, land, share, classes, seed: int, weather: str = "recorded", streams: str = "", wet: bool = True, rain: str = "haduk", begins: int = 0, lived=(), water_steps: int = 0, level_years: int = 0, by_square: bool = False):
+    def __init__(self, root, box, land, share, classes, seed: int, weather: str = "recorded", streams: str = "", wet: bool = True, rain: str = "haduk", begins: int = 0, lived=(), water_steps: int = 0, level_years: int = 0, by_square: bool = False, bog=None):
         """streams: one of STREAMS, or "" for the first if wold's river lines are on this disk and the second if not.
         wet: wold's rules of 23 December 2026: grass between crowns, floodplain soil that holds its water, fens, and a floor at sea level. Not wet: as before.
         rain: how it differs between years. haduk: the Met Office's 5 km grid at the middle of the box. terraclimate: the record that gives warmth and evaporation, whose rain swings too little.
         begins: the date of year 0, or 0 for a world without dates. A dated year has its own recorded weather where there is any.
         lived: recorded years this world lives first, in this order, before years are dealt.
         water_steps: of the engine a month; level_years: the trees meet the mean depth to water of this many years. 0 for wold's own; both were 1 here until 24 December 2026.
-        by_square: cells under 1 km are worked together by the square kilometre, so that ground water passes between them, and laid back on the cells (wold.engine.squares)."""
+        by_square: cells under 1 km are worked together by the square kilometre, so that ground water passes between them, and laid back on the cells (wold.engine.squares).
+        bog: the ground's own (bog.Bog), whose water is that of open bog."""
         from wold.engine import DRY_GROUND, Engine, Record
         from wold.engine.site import read_cells
         from wold.engine.stream import limits
@@ -84,9 +85,10 @@ class Water(Process):
         self.seed, self.weather, self.wet, self.begins = seed, weather, wet, begins
         self.shape = (*land.shape, len(classes))
         places, _ = read_cells(root, box, *np.nonzero(self.land))
-        if list(places.habitats) != [c.name for c in classes]:
+        if [*places.habitats, *(["bog"] if bog else [])] != [c.name for c in classes]:
             raise ValueError("wold's engine and the ground name their habitats differently")
-        self.ground, self.area, self.squares = places.area > 0, places.area, None
+        self.bog, self.area, self.squares = bog, bog.area(places.area, self.land) if bog else places.area, None
+        self.ground = self.area > 0
         res, at = (box[2] - box[0]) / land.shape[1], np.nonzero(self.land)
         where = (box, res, *at)
         if by_square and res < 1000:
@@ -177,6 +179,8 @@ class Water(Process):
         out = self.engine.year(months)
         if self.squares:
             out = {k: self.squares.lay(out[k]) for k in ("index", "wetness", *(["water_depth"] if self.wet else []))}
+        if self.bog:
+            out = self.bog.year(out, {k: v[self.land] for k, v in c.items()})
         new = {k: self._map(out[k], f) for k, f in (("index", 1.0), ("wetness", 0.0))}
         if self.wet:
             new["depth"] = np.full((*self.shape, 12), DRY_M)
@@ -209,11 +213,11 @@ class Water(Process):
 
     def accept(self, cover):
         cover = np.asarray(cover, float)[self.land][None]
-        self.engine.accept(self.squares.cover(cover) if self.squares else cover)
+        self.engine.accept(self.squares.cover(cover) if self.squares else cover[..., :-1] if self.bog else cover)
 
     def state(self) -> dict:
         e = self.engine
-        return {k: np.array(v) for k, v in e.state.items()} | {"seen": np.array(e.seen), "books": np.array(e.books)} | {f"usual/{k}": v for k, v in (self.usual or {}).items()} | ({"levels": np.array(self.levels)} if self.levels else {})
+        return {k: np.array(v) for k, v in e.state.items()} | {"seen": np.array(e.seen), "books": np.array(e.books)} | {f"usual/{k}": v for k, v in (self.usual or {}).items()} | ({"levels": np.array(self.levels)} if self.levels else {}) | (self.bog.state() if self.bog else {})
 
     def load(self, state: dict):
         e = self.engine
@@ -221,6 +225,8 @@ class Water(Process):
         e.seen, e.books = np.array(state["seen"]), np.array(state["books"])
         self.usual = {k: np.array(state[f"usual/{k}"]) for k in self._none()} if "usual/index" in state else None
         self.levels = deque(state.get("levels", ()), maxlen=self.level_years)
+        if self.bog:
+            self.bog.load(state)
 
     def maps(self) -> dict:
         """Cell means over the last years, 0 to 1: thirst met, and growing months with roots in water. None before the first year."""

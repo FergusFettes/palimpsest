@@ -33,7 +33,7 @@ MODELS = {"light": dict(n_bins=10, bin_move="mean"), "shared": dict(n_bins=20), 
 CROWNS = {k: dict(crowns=k, leaf_crown=(("hazel", 16.6),)) for k in ("counted", "crowded")}  # weald's counted crowns, hazel's leaf spread over its counted stool crown as weald's hazel bench has it
 RULES = ("today", "before")  # which of weald's rules grow the trees: those Arran is grown by at 100 m, or those every world had before 26 December 2026
 TODAY = CROWNS["crowded"] | dict(crown_elm="own", crown_hazel_cm2=19.0,
-    young_light="counted", young_p0=0.05, young_m=10.0, young_k="today", young_hazel_l0=0.026, young_hazel_seed=0.1,
+    young_light="counted", young_p0=0.05, young_m=10.0, young_k="today", young_hazel_l0=0.026, young_hazel_seed=0.05,
     mortality=("background_max_age", "slow_growth_forclim", "cold_dieback", "flood_stress", "shade_young"),
     drought_form="line", drought_end="hard", drought_keep=("alder",), growth_budget="light")
 PLANTED_PER_HA = 2500.0
