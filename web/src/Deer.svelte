@@ -12,4 +12,7 @@
   {#if d?.all}
     <div class="send"><b>{fmt(d.all)} deer</b><span class="num">{fmt(d.hinds)} hinds, {fmt(d.stags)} stags, {fmt(d.calves)} calves  ·  {fmt(d.all / km2, 1)} a km²{d.births || d.deaths ? `  ·  ${fmt(d.births)} born, ${fmt(d.deaths)} died since the last picture` : ""}</span><button class="b" id="takeaway" onclick={() => h.take()}>Take away</button></div>
   {/if}
+  {#if d?.all && app.packs}
+    <div class="send"><b>{d.wolves ? `${fmt(d.wolves)} wolves` : "Wolves"}</b><span class="num">{d.wolves === undefined ? `None yet. The land has room for ${app.packs === 1 ? "one pack" : `${app.packs} packs`}, and none come from outside` : d.wolves ? `${d.packs} ${d.packs === 1 ? "pack" : "packs"}  ·  ${fmt(d.killed ?? 0)} deer killed since the last picture` : "They have died out"}  ·  <button class="link" onclick={() => nav.tell("wolf")}>How they work</button></span><button class="b go" id="pack" disabled={(d.packs ?? 0) >= app.packs} onclick={() => h.wolves()}>Let a pack go</button></div>
+  {/if}
 </div>

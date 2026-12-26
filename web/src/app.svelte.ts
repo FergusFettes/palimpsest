@@ -40,6 +40,7 @@ class App {
 
   // Parts of a world that change while it is open.
   knobs = $state.raw<Knob[]>([]);
+  packs = $state(0); // how many packs of wolves the land has room for
   notes = $state.raw<Note[]>([]);
   drift = $state.raw<Drift | null>(null);
   painted = $state(0);
@@ -128,7 +129,7 @@ class App {
       if (g !== this.#gen) return;
       const r = (await bin<Head>(this.at("head")))!, h = r.h, c = h.ny * h.nx;
       const W: World = { ...h, c, land: r.take(c), elev: r.take16(c), rgb: h.detail.colours.map(rgb) };
-      Object.assign(this, { W, knobs: h.knobs.filter((k) => k.part !== "deer"), notes: h.notes, drift: h.drift ?? null, painted: h.painted ?? 0 });
+      Object.assign(this, { W, knobs: h.knobs.filter((k) => k.part !== "deer"), packs: h.knobs.find((k) => k.part === "deer" && k.key === "wolves")?.max ?? 0, notes: h.notes, drift: h.drift ?? null, painted: h.painted ?? 0 });
       await this.ground();
       const recorded = h.kind === "recorded";
       this.packet = recorded ? 0 : h.packets - 1;

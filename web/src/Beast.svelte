@@ -7,7 +7,7 @@
   import { date, fmt } from "./util";
 
   const KIND = ["Hind", "Stag", "Calf"];
-  const DIED: Record<string, string> = { accident: "by chance or in its first winter", newborn: "soon after birth", hunger: "of hunger", left: "left the map for good", drowned: "drowned" };
+  const DIED: Record<string, string> = { accident: "by chance or in its first winter", newborn: "soon after birth", hunger: "of hunger", left: "left the map for good", drowned: "drowned", wolves: "killed by wolves" };
   const BAD: Record<string, string> = { "water refused": "would not cross the water", "over the water from its mother": "over the water from its mother" };
   const c = $derived(h.chosen!), t = $derived(h.told), day = $derived(h.day), W = $derived(app.W!);
   const km = (a: number, b: number) => (Math.hypot((a % W.nx) - (b % W.nx), Math.floor(a / W.nx) - Math.floor(b / W.nx)) * W.cell_m) / 1000;

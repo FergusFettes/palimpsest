@@ -188,7 +188,20 @@ class Herder {
       if (w.who[i] === this.chosen?.who && x.globalAlpha > 0.5) { x.beginPath(); x.arc(a, b, z / 2 + 5, 0, 7); x.lineWidth = 4; x.strokeStyle = "#f7f6f0"; x.stroke(); x.lineWidth = 2; x.strokeStyle = "#b0134f"; x.stroke(); }
     }
     x.globalAlpha = 1;
+    this.#packs(x);
     if (this.chosen) this.#trail(x);
+  }
+
+  /** A flag in the middle of each pack's ground. The wolves have no places of their own, so none are drawn. */
+  #packs(x: CanvasRenderingContext2D) {
+    x.font = "600 12.5px 'Avenir Next',sans-serif"; x.textAlign = "center"; x.textBaseline = "middle";
+    for (const [e, s, grown, pups] of this.herd?.grounds ?? []) {
+      const [a, b] = app.map.toPx(e, s), t = `${grown} ${grown === 1 ? "wolf" : "wolves"}${pups ? `, ${pups} ${pups === 1 ? "pup" : "pups"}` : ""}`, w = x.measureText(t).width + 16;
+      x.fillStyle = "#f7f6f0"; x.fillRect(a - w / 2 - 1.5, b - 12.5, w + 3, 25);
+      x.fillStyle = "#1c2733"; x.fillRect(a - w / 2, b - 11, w, 22);
+      x.fillStyle = "#fffbf0"; x.fillText(t, a, b + 0.5);
+    }
+    x.textAlign = "start"; x.textBaseline = "alphabetic";
   }
 
   /** How many stand in these cells at the end of the year on show. */
@@ -201,6 +214,15 @@ class Herder {
 
   release() { this.#turn("release", this.many); }
   take() { this.#turn("take", 1); }
+  /** A pack on ground that has none. */
+  wolves() {
+    app.during("Letting the wolves go", async () => {
+      const r = await app.send<{ wolves: number }>("experiment", { part: "deer", knob: "wolves", value: 1 });
+      if (!r) return;
+      app.say(r.wolves > 0 ? `${app.tell(r.year)}: a pack of ${r.wolves} wolves let go.` : "Every pack's ground is taken.");
+      if (app.speed > 1) app.speed = 1;
+    });
+  }
   #turn(knob: string, value: number) {
     const before = this.herd?.all ?? 0;
     app.during(knob === "take" ? "Taking the deer away" : "Letting the deer go", async () => {
