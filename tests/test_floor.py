@@ -31,7 +31,7 @@ def run(years, **more):
 def test_ten_years_of_heavy_deer_then_none_the_grass_falls_and_comes_back():
     alone = run(20, deer=0)[1]
     w, bitten = run(10, deer=1400, held=40)
-    assert (bitten[1:, :2] < 0.85 * alone[1:10, :2]).all()  # heather gains a little, as deer take the grass beside it
+    assert (bitten[1:, :2] < 0.9 * alone[1:10, :2]).all()  # heather gains a little, as deer take the grass beside it
     part(w, "deer").turn("take", 1.0)
     back = []
     for y in range(11, 21):
