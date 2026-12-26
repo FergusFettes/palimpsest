@@ -56,7 +56,7 @@ rules:
     status: adapted
     cite: [fbp1992, cffdrs]
     read: source
-    how: FBP eqs. 39, 47 to 50, 69, 75 to 81, 89. Speeds are mixed by the share of each fuel in a cell; the slope's pull in heather is ours
+    how: FBP eqs. 39, 47 to 50, 69, 75 to 81, 89. Speeds are mixed by the share of each fuel in a cell; the slope's pull in heather is ours; the steepness is wold's of the hillsides inside a cell, all taken to face up the slope between cells, which is the most they can do
     numbers: {3.533: slope, 1.2: slope, 0.7: steepest slope told apart, 0.05039: f(wind), 0.01: least argument of a logarithm, 8.729: length over breadth, 0.03: length over breadth,
               2.155: length over breadth, 1.1: length over breadth in the open, 0.464: length over breadth in the open, 0.0011: heather, 3.6: m/s to km/h, 90: degrees, 180: degrees}
   the front from cell to cell:

@@ -62,7 +62,7 @@ def test_an_age_gives_the_height_weald_grows_to(monkeypatch, model):
 
     def world(age):
         w = build(ISLAND | {"model": model})
-        w.parts[1] = t = Trees(w.parts[0].classes, model, seed={"edges": [], "amount": {"seeds": 0}, "mix": {"oak": 1}})
+        w.parts[1] = t = Trees(w.parts[0].classes, model, pet_form="thornthwaite", seed={"edges": [], "amount": {"seeds": 0}, "mix": {"oak": 1}})
         t.start(w.grid, 1)
         t.begin({k: w.board.now(k) for k in t.reads})
         w.paint(stroke(amount={"stems": 60}, mix=[dict(what=k, share=1, ages=[age, age]) for k in kinds]))

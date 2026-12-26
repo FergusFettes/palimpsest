@@ -16,7 +16,7 @@ from weald.taxa.library import load as load_taxa
 from ..commands import EDGES, Refused
 from ..parts import YEAR, Process
 from . import drift
-from .ground import TREE_FIELDS
+from .ground import SUN, TREE_FIELDS
 
 COLOURS = {"birch": "#b9c56a", "pine": "#1f5a4c", "hazel": "#b08a45", "oak": "#6d7d2a", "elm": "#5c9a4a", "alder": "#3f6f8f",
            "lime": "#97c955", "ash": "#b3c29a", "beech": "#b85f3a", "yew": "#17392f", "willow": "#7db3a6", "holly": "#1c7d4a",
@@ -31,6 +31,11 @@ NAMES = {"birch": ("Betula pendula and pubescens", "silver downy"), "pine": ("Pi
 HEIGHT = dict(establishment="weald", gdd_scale="forclim", growth_state="height", canopy="weald", light_curve="weald", bin_axis="height", bin_flux="centre")  # weald's rules before 22 December 2026
 MODELS = {"light": dict(n_bins=10, bin_move="mean"), "shared": dict(n_bins=20), "full": dict(n_bins=40), "height": dict(n_bins=20) | HEIGHT}
 CROWNS = {k: dict(crowns=k, leaf_crown=(("hazel", 16.6),)) for k in ("counted", "crowded")}  # weald's counted crowns, hazel's leaf spread over its counted stool crown as weald's hazel bench has it
+RULES = ("today", "before")  # which of weald's rules grow the trees: those Arran is grown by at 100 m, or those every world had before 26 December 2026
+TODAY = CROWNS["crowded"] | dict(crown_elm="own", crown_hazel_cm2=19.0,
+    young_light="counted", young_p0=0.05, young_m=10.0, young_k="today", young_hazel_l0=0.026, young_hazel_seed=0.1,
+    mortality=("background_max_age", "slow_growth_forclim", "cold_dieback", "flood_stress", "shade_young"),
+    drought_form="line", drought_end="hard", drought_keep=("alder",), growth_budget="light")
 PLANTED_PER_HA = 2500.0
 REACH = 1500.0  # m seed falls within, whatever the size of the cells: a wood must not spread by its squares
 MOST_STEMS_HA = 10_000.0  # young trees have small crowns: without a limit, 80% cover of seedlings is a million stems
@@ -51,11 +56,41 @@ BITES = ("browse_lost", "browsed", "est_scale")  # by species, what browsers tak
 YOUNG = ("young_stems", "young_dbh", "young_height", "recruits")  # by species, and the first three by size: what a browser needs to know of the trees
 
 
+def grown_by(model, rules, pet_form):
+    """weald's settings for trees counted this finely under these rules."""
+    return MODELS[model] | (TODAY | {"drought_slopes": pet_form} if rules == "today" and model != "height" else {})
+
+
+def in_the_open(m, scale, slope, years, sun=SUN):
+    """Trunk (cm) and height (m) of each species by year with nothing holding it back, (years, species): weald's own steps, and where it
+    holds growth to the light, each year's to the wood that a lone tree's own light can make."""
+    p = {k: np.asarray(v, float) for k, v in m.live(m.params0).items()}
+    if m.cfg.growth_budget != "light":
+        return rates._grow_np(p["h_max"], scale, slope, years)
+    p, area, scale, slope = {k: v[:, None] if v.ndim == 1 else v for k, v in p.items()}, 1e4, scale[:, None], slope[:, None]
+
+    def step(now, _):
+        d, h = now
+        q = p | {"d0": d - rates.dbh(h, p["h_max"])}
+        fh = slope * (1 - (h - rates.H0) / (p["h_max"] - rates.H0))
+        dd = jnp.maximum(scale * d * (1 - h / p["h_max"]) / (200 * h + 100 * fh * d), 0.0)
+        floor = jnp.exp(-rates.leaf_area(h, q, q["fol94_a1"], q["fol94_a2"]) * rates.K_LATT / area)[:, 0]
+        dd = dd * rates.light_budget(h, jnp.ones_like(h), fh * dd, 1.0, q, 1, floor, jnp.full(len(h), area), sun, dd)
+        now = d + dd, jnp.minimum(h + fh * dd, p["h_max"])
+        return now, now
+
+    with jax.enable_x64(True):
+        first = tuple(jnp.full((m.T, 1), v, float) for v in (rates.D_REC, rates.H0))
+        d, h = jax.lax.scan(step, first, None, length=years)[1]
+    return np.asarray(d)[..., 0], np.asarray(h)[..., 0]
+
+
 class BoardGround:
     """weald's Ground, fed from the board. The fields hold for every year asked for; a year before the first asks what the last ones were like."""
 
-    def __init__(self, grid, classes, fields, stands=1):
-        """stands: how many equal ones each kind of ground of a cell is parted into, alike but for chance."""
+    def __init__(self, grid, classes, fields, stands=1, pet_form=None):
+        """stands: how many equal ones each kind of ground of a cell is parted into, alike but for chance. pet_form: weald's name for the evaporation its drought is worked on."""
+        self.pet_form = pet_form
         self.stands, self.of = stands, len(classes)
         classes = tuple(c for c in classes for _ in range(stands))
         self.yearly, self.crowns, self.seed_in = "year_tas" in fields, None, None
@@ -101,12 +136,13 @@ class Trees(Process):
     drifts = True
     blows = True
 
-    def __init__(self, classes, model="light", exchange_years=5, precision="float64", seed=None, native=None, yearly=(), wet=False, disturbance="reset", storm_adapt=0.0, browsed=False, past=None, lit=False, stands=1, crowns="", shelter=""):
+    def __init__(self, classes, model="light", exchange_years=5, precision="float64", seed=None, native=None, yearly=(), wet=False, disturbance="reset", storm_adapt=0.0, browsed=False, past=None, lit=False, stands=1, crowns="", shelter="", rules="today", pet_form="runs"):
         """exchange_years: how often others hear of the trees, where every year is alike. Where years differ they hear each year.
         yearly: the fields of each year's own weather and water, if something publishes them.
         native: a function from species names to how native each is in each cell, or None for a world that is nowhere.
         disturbance: "reset" is weald's own stand-in for storms and fire, a stand wiped once in 300 years. Under anything else it is off.
         browsed: something eats the young trees. It is told of them each year, and tells what it took.
+        rules: today or before. crowns, shelter: weald's own words, over those. pet_form: whose evaporation the ground's drought is worked on; each has its own slopes.
         storm_adapt: how far trees are used to the wind of their place, 0 to 1. At 0 a gust fells as many on a hilltop as in a sheltered lowland."""
         self.stands = stands  # to a kind of ground; crowns, shelter: weald's own words for how wide crowns are and how far bramble turns browsers away, or its defaults
         self.pace = exchange_years * YEAR
@@ -115,7 +151,8 @@ class Trees(Process):
         self.eaten, self.past = browsed, past  # past: years before 1950, for the notes alone
         self.precision = precision
         self.classes, self.kinds, self.outside = tuple(c for c in classes for _ in range(stands)), classes, seed or None
-        self.cfg = MODELS[model] | {"wet_rule": "limits" if wet else "weald"} | (CROWNS[crowns] if crowns else {}) | ({"browse_shelter": shelter} if shelter else {})
+        self.pet_form = pet_form
+        self.cfg = grown_by(model, rules, pet_form) | {"wet_rule": "limits" if wet else "weald"} | (CROWNS[crowns] if crowns else {}) | ({"browse_shelter": shelter} if shelter else {})
         self.native = native
         self.filming, self._film = False, []
         self.disturbance = disturbance
@@ -147,7 +184,7 @@ class Trees(Process):
         return list(load_taxa(recipe.load("forclim-like").get("taxa", "british15")).names)
 
     def begin(self, fields):
-        self.ground = BoardGround(self.grid, self.kinds, fields, self.stands)
+        self.ground = BoardGround(self.grid, self.kinds, fields, self.stands, self.pet_form)
         self.runner = make(recipe.load("forclim-like"), self.ground, dtype=self.precision, observe="stand", seed_rain=0.0, **({"chunk": 1} if self.ground.yearly else {}),
                            dispersal="two_dt", support_m=REACH, disturbance=self.disturbance, **self.wind, **self.cfg)
         self.taxa = list(self.runner.lib.names)
@@ -358,7 +395,8 @@ class Trees(Process):
                 f = {k: v[0] for k, v in self.runner.forcing(range(-1, 0) if self.ground.yearly else range(0, 1)).items()}
                 p = m.live(self.runner.params)
                 sun = rates.light_response(1.0, p["lc"]) if m.cfg.light_curve == "weald" else rates.light_response_94(1.0, p["kla94"])
-                d = get("drivers", m.cfg.drivers).fn(m._env(f, self.trees, 0.0, p), p, m.cfg.off)
+                line = {"drought_line": True, "drought_line_entry": m.cfg.drought_entry == "line"} if m.cfg.drought_form == "line" else {}
+                d = get("drivers", m.cfg.drivers).fn(m._env(f, self.trees, 0.0, p) | line, p, m.cfg.off)
                 v = rates.combine([sun, d["f_gdd"], d["f_drought"], d["f_wet"]], m.cfg.combine)
                 whole = lambda a: np.asarray(jnp.broadcast_to(a, (*self.trees["frac"].shape, m.T)), float)  # noqa: E731
                 self._vigour = key, whole(v), {"cold": whole(d["f_gdd"]), "dry": whole(d["f_drought"]), "wet": whole(d["f_wet"])}
@@ -371,12 +409,18 @@ class Trees(Process):
             years = np.arange(LONGEST + 1)[:, None]
             if m.dbh_bins:
                 slope, scale = m._slope(p, 1.0)
-                d, h = rates._grow_np(p["h_max"], np.asarray(scale, float), np.asarray(slope, float), LONGEST)
+                sun = np.asarray(self.ground.now["rsds"])[self.grid.land] if self.grid.land.any() else SUN
+                d, h = in_the_open(m, np.asarray(scale, float), np.asarray(slope, float), LONGEST, float(np.mean(sun)))
                 self._grown = np.vstack([np.full_like(h[:1], rates.H0), h]), np.vstack([np.full_like(d[:1], rates.D_REC), d])
             else:
                 h = rates.logistic_height(years, p["h_max"], p["r"])
                 self._grown = h, np.asarray(rates.dbh(jnp.asarray(h), p["h_max"]), float)
         return self._grown
+
+    def _crown(self, t, d):
+        """m² of crown of a stem of species t by its trunk (cm)."""
+        p = {k: v[t] if np.ndim(v) == 1 else v for k, v in self.runner.model.params0.items()}
+        return np.asarray(rates.crown_area(rates.H0, p | {"d0": np.asarray(d, float) - float(rates.dbh(rates.H0, p["h_max"]))}), float)
 
     def _classes(self, t):
         """Size classes for species t: where each stands on the axis weald divides, and its height (m) and diameter (cm) in the open."""
@@ -456,7 +500,7 @@ class Trees(Process):
         planted, K = np.zeros(len(self.taxa)), m.cfg.n_bins
         for t in np.flatnonzero(crown_m2.any((0, 1, 2))):
             v, (line, h, d) = vigour[..., t].ravel(), self._classes(t)
-            each = float(m.params0["ca_coef"][t]) * d**1.5  # m² of crown a stem, by size
+            each = self._crown(t, d)  # m² of crown a stem, by size
             ages = (np.arange(OPENED) + 0.5) / OPENED * min(oldest[t], 3 * interval)
             part = np.exp(-ages / interval)
             stems, flat = np.zeros((v.size, K)), np.arange(v.size)
@@ -509,7 +553,7 @@ class Trees(Process):
             t, part, (a, b) = self.taxa.index(row["what"]), row["share"] / total, row["ages"]
             v = self.vigour()[..., t].ravel()
             line, _, d = self._classes(t)
-            crowns = float(m.params0["ca_coef"][t]) * d**1.5
+            crowns = self._crown(t, d)
             ages = [a] if a == b else a + (b - a) * (np.arange(AGES) + 0.5) / AGES
             spread = np.zeros((area.size, K))  # share of this row's stems in each size class
             for age in ages:
