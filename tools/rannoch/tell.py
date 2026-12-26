@@ -197,7 +197,7 @@ def viewer(runs):
             for k in TREES:
                 for d in DEER[::-1]:
                     c = np.where(low, np.round(100 * runs[b, k, 1, d]["cover"]).clip(0, 100), 255).astype("u1")
-                    w.layer(c, key=f"{b}_{k}_{d}", label=f"{d} deer" + (" (stand-in for today)" if d == 10 else ""), group=f"Bog {b} bound, " + ("no trees on it" if k == "none" else "thin trees on it (a guess)"), lo=0, step=1, unit="% under crowns", max=100, ramp="green", none=255)
+                    w.layer(c, key=f"{b}_{k}_{d}", label=f"{d} deer, {b} bog, " + ("no" if k == "none" else "thin") + " trees on it", group=f"Bog {b} bound, " + ("no trees on it" if k == "none" else "thin trees on it (a guess)"), lo=0, step=1, unit="% under crowns", max=100, ramp="green", none=255)
 
 
 if __name__ == "__main__":
