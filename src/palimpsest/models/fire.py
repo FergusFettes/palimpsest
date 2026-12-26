@@ -292,7 +292,7 @@ class Fire(Process):
 
     name = "fire"
     step = exchange = YEAR
-    reads = {k: "last" for k in ("elevation", "tas", "pr", "dtr", "site_fraction", "cover_needle", "cover_broad")}
+    reads = {k: "last" for k in ("elevation", "steep", "tas", "pr", "dtr", "site_fraction", "cover_needle", "cover_broad")}
     writes = ("burned", "fire_intensity")
     events = writes
     visible = ()
@@ -330,10 +330,12 @@ class Fire(Process):
 
     # ---- the ground under a fire -------------------------------------------------------------------
 
-    def _slope(self, elevation):
-        z = np.nan_to_num(np.asarray(elevation, float))
+    def _slope(self, f):
+        """How steep, and which way is up. The steepness is that of the hillsides inside a cell, so a fire does not slow as cells grow; the way
+        up is that between cells. All of a cell's slopes are taken to face that way, which is the most they can do."""
+        z = np.nan_to_num(np.asarray(f["elevation"], float))
         dy, dx = np.gradient(z, self.grid.cell_m)
-        return np.hypot(dx, dy), np.arctan2(dy, dx)
+        return np.nan_to_num(np.asarray(f["steep"], float)), np.arctan2(dy, dx)
 
     def _burnable(self, frac):
         """Share of each habitat that would carry a fire: dry enough, and with its fuel grown back."""
@@ -369,7 +371,7 @@ class Fire(Process):
 
     def run(self, t0, t1, fields):
         self.see(fields)
-        self._ground = self._slope(fields["elevation"])
+        self._ground = self._slope(fields)
         for y in range(t0 // YEAR, t1 // YEAR):
             self._clear()
             self.age = self.age + 1
@@ -412,7 +414,7 @@ class Fire(Process):
         """Start one here and now, in weather that is given. Returns the event and what it did, as plain numbers."""
         f, c = self.fields, self.grid.cell_m
         j, i = int(place[1] // c), int(place[0] // c)
-        self._ground = self._slope(f["elevation"])
+        self._ground = self._slope(f)
         m = how["month"] - 1
         t, day = float(f["tas"][j, i][m]), float(f["dtr"][j, i][m])
         w = Weather(m, how["dry_days"], t + day / 2, t - day / 2, how["wind"], how["source"])

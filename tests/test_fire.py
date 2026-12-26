@@ -10,6 +10,7 @@ import pytest
 from palimpsest.build import build, load, replay
 from palimpsest.commands import Experiment, Light
 from palimpsest.models import fire
+from palimpsest.models.ground import STORE
 from palimpsest.models.fire import Weather, ellipses, moisture, spread, through
 from palimpsest.parts import YEAR
 
@@ -252,3 +253,17 @@ def test_burnt_heather_and_grass_are_no_food_for_deer(monkeypatch, floor):
     assert (live(now) < (1 - 0.5 * share[hit]) * live(was)).all()
     w.advance(12 * YEAR)
     assert live(d.herd.standing).sum() > live(now).sum()
+
+
+@pytest.mark.skipif(not STORE.exists(), reason="needs wold's national cut")
+def test_a_hill_is_as_steep_to_a_fire_whatever_the_size_of_its_cells():
+    """Ten km of the Lakes at 1 km and at 250 m. Between cells the slope more than doubles; expect what a fire is told to agree within a tenth."""
+    told, between = [], []
+    for size in (1000, 250):
+        w = build(dict(world="place", box=[320_000, 505_000, 330_000, 515_000], size=size, precision="float32", disturbance="fire", starts=0.0, deer=-1))
+        f = {k: w.board.now(k) for k in ("elevation", "steep")}
+        part = next(p for p in w.parts if p.name == "fire")
+        told.append(part._slope(f)[0][w.grid.land].mean())
+        between.append(np.hypot(*np.gradient(np.nan_to_num(f["elevation"]), size))[w.grid.land].mean())
+    assert between[1] > 1.5 * between[0]
+    assert told[0] == pytest.approx(told[1], rel=0.1) and told[0] > 0.2

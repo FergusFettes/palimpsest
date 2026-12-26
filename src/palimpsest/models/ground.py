@@ -59,12 +59,12 @@ class GroundPart(Process):
 
     def publish(self):
         if self._made != self.values:
-            self._made, self._out = dict(self.values), self.fields() | ({"dtr": self.daily_range()} if "dtr" in self.writes else {})
+            self._made, self._out = dict(self.values), self.fields() | ({"dtr": self.daily_range(), "steep": np.tan(np.radians(self.steepness()))} if "dtr" in self.writes else {})
         return self._out
 
     def for_fire(self):
-        """Also publish the range between day and night, which a fire needs."""
-        self.writes += ("dtr",)
+        """Also publish what a fire needs: the range between day and night, and how steep the hillsides are, as rise over run."""
+        self.writes += ("dtr", "steep")
         self._made = None
 
     def national(self) -> tuple[np.ndarray, np.ndarray]:
