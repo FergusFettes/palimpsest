@@ -1,4 +1,4 @@
-"""Tables and pictures of futures.py's runs, and the check against wights' 138.
+"""Tables, pictures and the viewer's file of futures.py's second go, and the check against wights' 138. The first go's tables: this file at 0539753.
 uv run --no-sync python tools/rannoch/tell.py check      writes check.md, and check.ok if it passes
 uv run --no-sync --with matplotlib python tools/rannoch/tell.py all"""
 
@@ -12,8 +12,13 @@ SEEDS, BOGS, DEER = (1, 2, 3), ("dry", "wet"), (0, 2, 5, 10)
 W138 = {2: 0.62, 5: 0.12, 10: 0.006}
 MARKS = {2: (0.45, 0.75), 5: (0.05, 0.25), 10: (0.0, 0.03)}  # written before any run
 WOODED = 0.2  # share of a cell under crowns
-SEED_KM = 1.5  # as far as seed falls
-FORECAST = {"dry": {0: (35, 55), 2: (25, 45), 5: (5, 20), 10: (0, 3)}, "wet": {0: (10, 20), 2: (6, 15), 5: (1, 6), 10: (0, 1)}}
+TREES = {"none": "", "thin": "-thin"}  # trees on bog
+HIGH, SEED_KM = 600, 1.5  # m, above which nothing is told; km, as far as seed falls
+FORECAST = {("dry", "none"): {0: (50, 62), 2: (33, 47), 5: (8, 18), 10: (1, 3)}, ("dry", "thin"): {0: (65, 80), 2: (45, 60), 5: (12, 25), 10: (1, 4)},
+            ("wet", "none"): {0: (17, 25), 2: (6, 14), 5: (0.5, 3), 10: (0, 0.5)}, ("wet", "thin"): {0: (28, 38), 2: (12, 22), 5: (2, 7), 10: (0, 1)}}  # % of open ground wooded at 100 years, written before any run
+WIND = {0: (47, 60), 2: (28, 43), 5: (6, 16)}
+GAP = 12  # points at most between under and over 1.5 km from the edge, 5 deer, dry, none on bog
+CREDIT = "Cover: Maps and data created by Space Intelligence with input and support from NatureScot, (c) SNH. Open Government Licence v3.0."
 say = lambda v, n=0: f"{np.mean(v):.{n}f} ({np.min(v):.{n}f} to {np.max(v):.{n}f})"  # noqa: E731
 
 
@@ -57,76 +62,73 @@ def check():
 
 
 def futures():
-    runs = {(b, s, d): load("run", f"{s}-{b}-{d}") for b in BOGS for s in SEEDS for d in DEER}
-    if lost := [k for k, v in runs.items() if v is None]:
+    arms = [(b, k) for b in BOGS for k in TREES]
+    runs = {(b, k, s, d): load("run2", f"{s}-{b}{TREES[k]}-{d}") for b, k in arms for s in SEEDS for d in DEER}
+    wind = {(s, d): load("run2", f"{s}-dry-wind-{d}") for s in SEEDS for d in WIND}
+    if lost := [k for k, v in (runs | wind).items() if v is None]:
         raise SystemExit(f"not done: {lost}")
-    some, over = runs["dry", 1, 0], lambda r, y: 100 * (r["cover"][at(r, y)][r["open"]] >= WOODED).mean()
-    taxa, both = list(some["taxa"]), some["open"] & ~runs["wet", 1, 0]["bog"] & ~some["bog"]
-    out = ["# Rannoch: 100 years from today's cover, by deer held and by bog", "",
-           f"Open ground: {some['open'].sum()} of the box's hectares, neither wood nor felled today, bog among it. Bog lies on " + " and ".join(f"{100 * runs[b, 1, 0]['bog'][some['open']].mean():.0f} % of it by the {b} bound" for b in BOGS) + f"; {both.sum()} ha ({100 * both.sum() / some['open'].sum():.0f} %) are dry in both. Mean of three seeds and their range. 10 deer is a stand-in for today, not a count.", ""]
-    ny, nx = some["open"].shape
+    some = runs["dry", "none", 1, 0]
+    taxa, low = list(some["taxa"]), some["height"] < HIGH
+    o, w = some["open"] & low, some["wood"] & low
+    bog = {b: runs[b, "none", 1, 0]["bog"] for b in BOGS}
+    ny, nx = o.shape
     y, x = np.mgrid[:ny, :nx]
-    edge = (np.minimum.reduce([y, x, ny - 1 - y, nx - 1 - x]) + 0.5) / 10  # km from the box's edge
-    share = lambda b, d, where: np.mean([100 * (runs[b, s, d]["cover"][-1][where] >= WOODED).mean() for s in SEEDS])  # noqa: E731
-    o, far, high = some["open"], some["open"] & (edge >= SEED_KM), some["open"] & (some["height"] >= 750)
-    dies = {b: runs[b, 1, 0]["wood"] & runs[b, 1, 0]["bog"] for b in BOGS}
-    out += ["## Read these three faults first", "",
-            f"1. **The box's edge probably plants much of the hill.** Past its edge we assumed wood as thick as inside. {100 * (o & (edge < SEED_KM)).sum() / o.sum():.0f} % of the open ground lies within {SEED_KM} km of the edge, as far as seed falls here, and at 5 deer on the dry bound {share('dry', 5, o & (edge < SEED_KM)):.0f} % of that is wooded against {share('dry', 5, far):.0f} % of the rest. Use the column 'away from the edge'.",
-            f"2. **Trees climb far too high.** Without deer {share('dry', 0, high):.0f} % of the open ground over 750 m is wooded on the dry bound: our trees meet no tree line there. That ground is {100 * high.sum() / o.sum():.0f} % of the open hill.",
-            "3. **No tree of ours lives on bog.** Wood that stands today on what the bound calls bog (" + ", ".join(f"{b}: {100 * dies[b].sum() / some['wood'].sum():.0f} % of today's wood" for b in BOGS) + f") is gone within some 20 years even without deer: {share('dry', 0, dies['dry']):.0f} % of it still wooded at the end on the dry bound. So either the bog is laid in wrong places or the rule is too hard, and what is said of bog below leans on it.", ""]
-    span = lambda b, d: np.mean([over(runs[b, s, d], 100) for s in SEEDS])  # noqa: E731
-    wet, deer = max(abs(span("dry", d) - span("wet", d)) for d in DEER), max(abs(span(b, 2) - span(b, 5)) for b in BOGS)
-    out += [f"**{'How wet the hill is matters more than this choice of deer' if wet > deer else 'The number of deer matters more than how wet the hill is'}:** the two bounds differ by up to {wet:.0f} points of hill wooded at the same deer; 2 deer and 5 differ by up to {deer:.0f} on the same bog.", "",
-            "## Share of the open ground wooded, % (a fifth or more under crowns)", "", "| bog | deer | after 25 years | 50 | 100 | forecast for 100 | | 100, away from the edge |", "|" + "---|" * 8]
-    for b in BOGS:
+    edge = (np.minimum.reduce([y, x, ny - 1 - y, nx - 1 - x]) + 0.5) / 10
+    near, far = o & (edge < SEED_KM), o & (edge >= SEED_KM)
+    over = lambda r, where=o, year=100: 100 * (r["cover"][at(r, year)][where] >= WOODED).mean()  # noqa: E731
+    three = lambda b, k, d, where=o, year=100: [over(runs[b, k, s, d], where, year) for s in SEEDS]  # noqa: E731
+    mean = lambda *a, **k: np.mean(three(*a, **k))  # noqa: E731
+    ends = lambda d: (min(mean(b, k, d) for b, k in arms), max(mean(b, k, d) for b, k in arms))  # noqa: E731
+    lo, hi = {d: ends(d)[0] for d in DEER}, {d: ends(d)[1] for d in DEER}
+    out = ["# Rannoch: 100 years from today's cover, second go", "",
+           "**Deer:** after 100 years, open ground below 600 m is wooded " + ", ".join(f"{lo[d]:.0f} to {hi[d]:.0f} % " + ("with no deer" if d == 0 else f"at {d} a km²") for d in DEER) + ". The ends are the four ways bog is taken. 10 deer is a stand-in for today, not a count.", "",
+           f"**Bog:** taking the wet bound for the dry one moves the wooded share by {abs(mean('dry', 'none', 0) - mean('wet', 'none', 0)):.0f} points without deer and {abs(mean('dry', 'none', 5) - mean('wet', 'none', 5)):.0f} at 5; letting thin trees live on bog moves it by {mean('dry', 'thin', 0) - mean('dry', 'none', 0):.0f} (dry) and {mean('wet', 'thin', 0) - mean('wet', 'none', 0):.0f} (wet) without deer.", "",
+           "**Guessed:** trees on bog, both ways: 'none' is a rule that kills every tree there, 'thin' lets pine and birch grow at a tenth, a number with no source. Which trees stand in today's woods, and their ages. **No tree line in the model:** only ground below 600 m is told.", "",
+           f"Counted: {o.sum()} ha of open ground below 600 m ({o.sum() / some['open'].sum():.0%} of the box's open ground), neither wood nor felled today, bog among it: {bog['dry'][o].mean():.0%} by the dry bound, {bog['wet'][o].mean():.0%} by the wet. Wooded: a fifth or more under crowns. Mean of three seeds and their range.", "",
+           "## Open ground wooded, %", "", "| bog | trees on bog | deer | 25 years | 50 | 100 | forecast | | share of no deer's, same bog |", "|" + "---|" * 9]
+    held = n = 0
+    for b, k in arms:
         for d in DEER:
-            v = [[over(runs[b, s, d], y) for s in SEEDS] for y in (25, 50, 100)]
-            lo, hi = FORECAST[b][d]
-            out.append(f"| {b} | {d} | {say(v[0], 1)} | {say(v[1], 1)} | {say(v[2], 1)} | {lo} to {hi} | {'held' if lo <= np.mean(v[2]) <= hi else 'MISSED'} | {say([100 * (runs[b, s, d]['cover'][-1][far] >= WOODED).mean() for s in SEEDS], 1)} |")
-    out += ["", "## Stems past 2 m a ha of open ground after 100 years", "", "| bog | deer | all | of no deer's on the same bog | on ground dry in both | of no deer's there | first kinds | holly | beech |", "|" + "---|" * 9]
-    for b in BOGS:
+            v, (a, z) = three(b, k, d), FORECAST[b, k][d]
+            good = a <= np.mean(v) <= z
+            held, n = held + good, n + 1
+            out.append(f"| {b} | {k} | {d} | {say(three(b, k, d, year=25), 1)} | {say(three(b, k, d, year=50), 1)} | {say(v, 1)} | {a:g} to {z:g} | {'held' if good else 'MISSED'} | {np.mean(v) / mean(b, k, 0):.2f} |")
+    out += ["", f"{held} of {n} forecasts held.", "", "## Stems past 2 m a ha of open ground after 100 years", "", "| bog | trees on bog | deer | all | pine | birch | willow | aspen | rowan | juniper | holly | beech |", "|" + "---|" * 12]
+    for b, k in arms:
         for d in DEER:
-            n, z = (np.array([tall(runs[b, s, k]).sum() for s in SEEDS]) for k in (d, 0))
-            m, y = (np.array([tall(runs[b, s, k], both).sum() for s in SEEDS]) for k in (d, 0))
-            k = np.mean([tall(runs[b, s, d]) for s in SEEDS], 0)
-            out.append(f"| {b} | {d} | {say(n)} | {say(n / z, 3)} | {say(m)} | {say(m / y, 3)} | " + ", ".join(f"{taxa[i]} {k[i]:.0f}" for i in np.argsort(-k)[:5] if k[i] >= 0.5) + f" | {k[taxa.index('holly')]:.2f} | {k[taxa.index('beech')]:.2f} |")
-    out += ["", "## Today's wood: % of it still wooded after 100 years", "", "| bog | " + " | ".join(f"{d} deer" for d in DEER) + " |", "|" + "---|" * 5]
-    for b in BOGS:
-        for name, on in (("all of it", some["wood"]), ("not on bog", some["wood"] & ~runs[b, 1, 0]["bog"]), ("on bog", dies[b])):
-            out.append(f"| {b}, {name} ({on.sum()} ha) | " + " | ".join(say([100 * (runs[b, s, d]["cover"][-1][on] >= WOODED).mean() for s in SEEDS]) for d in DEER) + " |")
-    out += ["", "## When a tenth of the open ground is wooded (TOO EARLY: the 6 to 18 years from seed to 1.3 m are left out)", "", "| bog | " + " | ".join(f"{d} deer" for d in DEER) + " |", "|" + "---|" * 5]
-    for b in BOGS:
-        cells = []
+            v = [tall(runs[b, k, s, d], o) for s in SEEDS]
+            m = np.mean(v, 0)
+            out.append(f"| {b} | {k} | {d} | {say([q.sum() for q in v])} | " + " | ".join(f"{m[taxa.index(q)]:.1f}" for q in ("pine", "birch", "willow", "aspen", "rowan", "juniper", "holly", "beech")) + " |")
+    out += ["", "## Today's wood below 600 m: % still wooded after 100 years", "", "| bog | trees on bog | part | " + " | ".join(f"{d} deer" for d in DEER) + " |", "|" + "---|" * 7]
+    for b, k in arms:
+        for name, on in (("all", w), ("on bog", w & bog[b]), ("off bog", w & ~bog[b])):
+            out.append(f"| {b} | {k} | {name}, {on.sum()} ha | " + " | ".join(say(three(b, k, d, on)) for d in DEER) + " |")
+    out += ["", f"## The box's edge: % wooded under and over {SEED_KM} km from it", "", f"{near.sum()} ha near, {far.sum()} ha far. Last time wood was assumed past the edge: at 5 deer on the dry bound 30 against 7. Now it is the mapped wood within 3 km; kept ground north of the box is not known and sends no seed.", "",
+            "| bog | trees on bog | deer | near | far | near, off bog | far, off bog | near, within 500 m of today's wood in the box | far, the same |", "|" + "---|" * 9]
+    from scipy.ndimage import distance_transform_edt
+
+    by = distance_transform_edt(~some["wood"]) * 0.1 <= 0.5
+    for b, k in arms:
         for d in DEER:
-            first = [next((int(y) for y in runs[b, s, d]["years"] if over(runs[b, s, d], y) >= 10), None) for s in SEEDS]
-            cells.append("not in 100 years" if all(f is None for f in first) else " / ".join("never" if f is None else str(f) for f in first))
-        out.append(f"| {b} | " + " | ".join(cells) + " |")
-    out += ["", "## Where: % wooded after 100 years, by height and by slope", "", "| bog | deer | under 300 m | 300 to 450 | 450 to 600 | over 600 | under 5° | 5 to 15° | over 15° |", "|" + "---|" * 9]
-    for b in BOGS:
+            out.append(f"| {b} | {k} | {d} | " + " | ".join(f"{mean(b, k, d, q):.1f}" for q in (near, far, near & ~bog[b], far & ~bog[b], near & by & ~bog[b], far & by & ~bog[b])) + " |")
+    gap = mean("dry", "none", 5, near) - mean("dry", "none", 5, far)
+    out += ["", f"At 5 deer, dry, none on bog: a gap of {gap:.0f} points; forecast {GAP} at most: {'held' if abs(gap) <= GAP else 'MISSED'}. Of the ground near the edge {(by & near).sum() / near.sum():.0%} lies within 500 m of today's wood, of the rest {(by & far).sum() / far.sum():.0%}.", "",
+            "## By height, % wooded, for whether the hill needs a tree line", "", "| bog | trees on bog | deer | under 300 m | 300 to 450 | 450 to 600 |", "|" + "---|" * 6]
+    h = some["height"]
+    for b, k in arms:
         for d in DEER:
-            r = [runs[b, s, d] for s in SEEDS]
-            o, h, sl = r[0]["open"], r[0]["height"], r[0]["slope"]
-            parts = [o & (h >= lo) & (h < hi) for lo, hi in ((0, 300), (300, 450), (450, 600), (600, 9999))] + [o & (sl >= lo) & (sl < hi) for lo, hi in ((0, 5), (5, 15), (15, 90))]
-            out.append(f"| {b} | {d} | " + " | ".join(f"{100 * np.mean([(x['cover'][-1][p] >= WOODED).mean() for x in r]):.0f}" if p.any() else "-" for p in parts) + " |")
-    side = [("seedlings 12 years to 1.3 m, not 6", "pace12", (2, 5, 10)), ("birch, willow, aspen, juniper by the hard shade rule", "hard", DEER)]
-    out += ["", "## Side runs, dry bound", ""]
-    for title, tag, levels in side:
-        got = {(s, d): load("run", f"{s}-dry-{tag}-{d}") for s in SEEDS for d in levels}
-        if any(v is None for v in got.values()):
-            out.append(f"{title}: not run")
-            continue
-        out += [f"**{title}**", "", "| deer | wooded %, as the main runs | wooded %, so | stems past 2 m, as the main runs | so | birch, main | so |", "|" + "---|" * 7]
-        for d in levels:
-            a, c = [runs["dry", s, d] for s in SEEDS], [got[s, d] for s in SEEDS]
-            i = taxa.index("birch")
-            out.append(f"| {d} | " + " | ".join((say([over(x, 100) for x in a], 1), say([over(x, 100) for x in c], 1), say([tall(x).sum() for x in a]), say([tall(x).sum() for x in c]), say([tall(x)[i] for x in a]), say([tall(x)[i] for x in c]))) + " |")
-        out.append("")
+            out.append(f"| {b} | {k} | {d} | " + " | ".join(f"{mean(b, k, d, o & (h >= q) & (h < z)):.0f}" for q, z in ((0, 300), (300, 450), (450, 600))) + " |")
+    out += ["", "## Side: growth cut by warmth and wind (weald's, narrowly failed its own marks, off by default); dry bound, none on bog", "", "| deer | wooded %, main | so | forecast | | stems past 2 m, main | so | 450 to 600 m, main | so |", "|" + "---|" * 9]
+    top = o & (h >= 450)
+    for d, (a, z) in WIND.items():
+        m, q = [runs["dry", "none", s, d] for s in SEEDS], [wind[s, d] for s in SEEDS]
+        v = [over(r) for r in q]
+        out.append(f"| {d} | {say([over(r) for r in m], 1)} | {say(v, 1)} | {a} to {z} | {'held' if a <= np.mean(v) <= z else 'MISSED'} | {say([tall(r, o).sum() for r in m])} | {say([tall(r, o).sum() for r in q])} | {say([over(r, top) for r in m])} | {say([over(r, top) for r in q])} |")
     head = json.loads(str(some["head"]))
-    out += ["", "**With every number:** checked against no real hill; a trial of our rules, not a forecast for a wood. Deer bite two days' worth; no snow, sheep, hares, fire or bramble. The map tells wood, not trees: broadleaf was set as birch, rowan, willow and aspen, native pine as pine, planted native wood as half pine and half birch, all with ages of ours. "
-            "Plantation: kind unknown, stands as pine, seed left out. Seed comes from wood in the box, and past its edge at the same share and mix. Bog does not change in the run.",
-            "Bog, " + "; ".join(f"{b}: {json.loads(str(runs[b, 1, 0]['head']))['label']}" for b in BOGS) + ".",
-            "Cover: Maps and data created by Space Intelligence with input and support from NatureScot, (c) SNH. Open Government Licence v3.0.", f"Made by {head['versions']}"]
-    (HOME / "futures.md").write_text("\n".join(out) + "\n")
+    out += ["", "**With every number:** checked against no real hill; a trial of our rules, not a forecast for a wood. Every date is too early by the 6 to 18 years a seedling takes to 1.3 m; seedlings here take 6 years of growth. In the first go, taking 12 cut the wooded share from 50 to 42 % at 2 deer and from 18 to 11 % at 5 (dry bound, all heights). "
+            "Deer bite two days' worth; no snow, sheep, hares, fire or bramble. The map tells wood, not trees: broadleaf was set as birch, rowan, willow and aspen, native pine as pine, planted native wood as half pine and half birch, all with ages of ours. Plantation: kind unknown, stands as pine, seed left out. Wood past the edge stays as it is for the 100 years. Bog does not change in the run.",
+            "Bog, " + "; ".join(f"{b}: {json.loads(str(runs[b, 'none', 1, 0]['head']))['label']}" for b in BOGS) + ".", CREDIT, f"Made by {head['versions']}"]
+    (HOME / "futures-2.md").write_text("\n".join(out) + "\n")
     print("\n".join(out))
     return runs
 
@@ -137,35 +139,70 @@ def draw(runs):
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
     from matplotlib.colors import LinearSegmentedColormap
+    from matplotlib.patches import Patch
 
-    ink, soft, line = "#191919", "#666666", "#e7e7e7"
+    ink, soft, line, grey = "#191919", "#666666", "#e7e7e7", "#b5b5b5"
     plt.rcParams.update({"font.size": 10, "text.color": ink, "axes.labelcolor": soft, "xtick.color": soft, "ytick.color": soft, "axes.edgecolor": line})
     green = LinearSegmentedColormap.from_list("g", ["#f4f3ee", "#a9cf9d", "#2f7d4f", "#12402a"])
-    f, ax = plt.subplots(2, 5, figsize=(16, 7.4), facecolor="#ffffff", gridspec_kw=dict(width_ratios=[1, 1, 1, 1, 1.15]))
-    for i, b in enumerate(BOGS):
+    arms = [(b, k) for b in BOGS for k in TREES]
+    some = runs["dry", "none", 1, 0]
+    o = some["open"] & (some["height"] < HIGH)
+    base = np.ones((*o.shape, 3))
+    base[some["height"] >= HIGH] = [int(grey[i : i + 2], 16) / 255 for i in (1, 3, 5)]
+    f, ax = plt.subplots(4, 5, figsize=(15.5, 13.2), facecolor="#ffffff", gridspec_kw=dict(width_ratios=[1, 1, 1, 1, 1.15]))
+    top = 5 + max(100 * (r["cover"][-1][o] >= WOODED).mean() for r in runs.values())
+    for i, (b, k) in enumerate(arms):
         for j, d in enumerate(DEER[::-1]):
-            r, a = runs[b, 1, d], ax[i, j]
-            pic = a.imshow(np.where(r["height"] > 0, 100 * r["cover"][-1], np.nan), cmap=green, vmin=0, vmax=100, interpolation="nearest")
+            r, a = runs[b, k, 1, d], ax[i, j]
+            a.imshow(base, interpolation="nearest")
+            pic = a.imshow(np.where(some["height"] < HIGH, 100 * r["cover"][-1], np.nan), cmap=green, vmin=0, vmax=100, interpolation="nearest")
             a.contour(r["wood"], levels=[0.5], colors="#444444", linewidths=0.5)
             a.set_xticks([]), a.set_yticks([])
-            a.set_title(f"{d} deer per km²" + (" (stand-in for today)" if d == 10 else " (fenced)" if d == 0 else ""), loc="left", fontsize=10)
-        ax[i, 0].set_ylabel(f"Bog, {b} bound", color=ink)
+            if i == 0:
+                a.set_title(f"{d} deer per km²" + (" (stand-in for today)" if d == 10 else " (fenced)" if d == 0 else ""), loc="left", fontsize=10)
+        ax[i, 0].set_ylabel(f"Bog: {b} bound\n" + ("no trees on bog" if k == "none" else "thin trees on bog (a guess)"), color=ink)
         a = ax[i, 4]
         for d, c in zip(DEER, ("#0e3d7e", "#257de0", "#519ced", "#a9cbf5"), strict=True):
-            v = np.array([[100 * (c_[runs[b, s, d]["open"]] >= WOODED).mean() for c_ in runs[b, s, d]["cover"]] for s in SEEDS])
-            y = runs[b, 1, d]["years"]
+            v = np.array([[100 * (q[o] >= WOODED).mean() for q in runs[b, k, s, d]["cover"]] for s in SEEDS])
+            y = some["years"]
             a.fill_between(y, v.min(0), v.max(0), color=c, alpha=0.2, lw=0)
             a.plot(y, v.mean(0), color=c, lw=2, label=f"{d} deer")
-        a.set(ylim=(0, max(5, 1.1 * max(100 * (r["cover"][-1][r["open"]] >= WOODED).mean() for r in runs.values()))), xlabel="years from today (too early)")
-        a.set_title("Open hill wooded, %, three seeds", loc="left", fontsize=10)
+        a.set(ylim=(0, top))
+        if i == 0:
+            a.set_title("Open ground below 600 m wooded, %", loc="left", fontsize=10)
+            a.legend(frameon=False, loc="upper left", fontsize=9)
+        if i == 3:
+            a.set_xlabel("years from today (too early)")
         a.grid(axis="y", color=line), a.set_axisbelow(True), a.spines[["top", "right", "left"]].set_visible(False)
-        a.legend(frameon=False, loc="upper left", fontsize=9)
-    f.suptitle("Rannoch, 11 × 11 km: ground under crowns after 100 years, one seed. Outlined: wood today", x=0.01, ha="left")
-    f.tight_layout(rect=(0, 0.05, 1, 0.97))
-    f.colorbar(pic, cax=f.add_axes([0.02, 0.035, 0.2, 0.015]), orientation="horizontal")
-    f.text(0.24, 0.02, "% under crowns.  A trial of our rules, checked against no real hill. Plantation: kind unknown, seed left out.\nCover: Maps and data created by Space Intelligence with input and support from NatureScot, (c) SNH. Open Government Licence v3.0.", color=soft, fontsize=8)
-    f.savefig(HOME / "futures.png", dpi=130)
+    f.suptitle("Rannoch, 11 × 11 km: ground under crowns after 100 years, one seed; curves, three seeds. Outlined: wood today", x=0.01, ha="left")
+    f.tight_layout(rect=(0, 0.045, 1, 0.98))
+    f.colorbar(pic, cax=f.add_axes([0.02, 0.03, 0.18, 0.009]), orientation="horizontal")
+    f.legend(handles=[Patch(color=grey, label="over 600 m, not told: no tree line in the model")], loc="lower left", bbox_to_anchor=(0.21, 0.018), frameon=False, fontsize=9)
+    f.text(0.47, 0.012, "% under crowns. A trial of our rules, checked against no real hill. Plantation: kind unknown, seed left out.\nCover: Maps and data created by Space Intelligence with input and support from NatureScot,\n(c) SNH. Open Government Licence v3.0.", color=soft, fontsize=8)
+    f.savefig(HOME / "futures-2.png", dpi=120)
+
+
+def viewer(runs):
+    """One file for the viewer's Past: crowns every five years, seed 1, a layer an arm; ground over 600 m has no value."""
+    from palimpsest.history import Writer
+
+    some = runs["dry", "none", 1, 0]
+    low, years = some["height"] < HIGH, some["years"]
+    text = (HOME / "futures-2.md").read_text()
+    said = " ".join(p.replace("**", "") for p in text.split("\n\n")[1:4])
+    with Writer(HOME / "rannoch-futures-2.npz", years_bp=1950 - 2026 - years, land=np.ones((len(years), *low.shape), bool), west=253000, north=760000, cell_m=100, elevation=some["height"], title="Rannoch, 100 years from today, by deer and bog",
+                credit=CREDIT, faults=said + " Dates are too early. One seed of three is shown. Checked against no real hill; a trial of our rules, not a forecast for a wood. Plantation: kind unknown, seed left out.") as w:
+        for b in BOGS:
+            for k in TREES:
+                for d in DEER[::-1]:
+                    c = np.where(low, np.round(100 * runs[b, k, 1, d]["cover"]).clip(0, 100), 255).astype("u1")
+                    w.layer(c, key=f"{b}_{k}_{d}", label=f"{d} deer" + (" (stand-in for today)" if d == 10 else ""), group=f"Bog {b} bound, " + ("no trees on it" if k == "none" else "thin trees on it (a guess)"), lo=0, step=1, unit="% under crowns", max=100, ramp="green", none=255)
 
 
 if __name__ == "__main__":
-    check() if sys.argv[1] == "check" else draw(futures())
+    if sys.argv[1] == "check":
+        check()
+    else:
+        got = futures()
+        draw(got)
+        viewer(got)
