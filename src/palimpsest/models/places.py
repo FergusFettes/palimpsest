@@ -12,8 +12,8 @@ import unicodedata
 import zipfile
 from pathlib import Path
 
-from .cuts import HOME
-from .scenery import NAMES, RAW
+from .cuts import HOME, found
+from .scenery import NAMES
 
 # kind in the file: (what the page calls it, how early it comes among equal matches)
 KINDS = {"City": ("city", 9), "Town": ("town", 8), "Island": ("island", 7), "Hill Or Mountain Ranges": ("hills", 7), "Valley": ("valley", 6), "Inland Water": ("water", 6),
@@ -30,9 +30,9 @@ def fold(s: str) -> str:
     return re.sub(r"[^a-z0-9]+", " ", "".join(c for c in s if not unicodedata.combining(c)).replace("'", "").replace("’", "")).strip()
 
 
-def _read(raw: Path) -> list:
+def _read(path: Path) -> list:
     out = {}
-    with zipfile.ZipFile(raw / NAMES) as z:
+    with zipfile.ZipFile(path) as z:
         for f in z.namelist():
             if not (f.startswith("Data/") and f.endswith(".csv")):
                 continue
@@ -47,15 +47,15 @@ def _read(raw: Path) -> list:
     return list(out.values())
 
 
-def index(raw=RAW, home=HOME) -> list:
+def index(home=HOME) -> list:
     """Every named place that is not a road, a postcode or a building. Read once from the 100 MB file, then kept."""
     with _lock:
         if not _index:
             kept = Path(home) / "places-1.json.gz"
             if kept.exists():
                 rows = json.loads(gzip.decompress(kept.read_bytes()))
-            elif (raw / NAMES).exists():
-                rows = _read(raw)
+            elif path := found(NAMES):
+                rows = _read(path)
                 kept.parent.mkdir(parents=True, exist_ok=True)
                 part = kept.with_suffix(".part")
                 part.write_bytes(gzip.compress(json.dumps(rows).encode(), 3))
@@ -95,6 +95,6 @@ def find(text: str, most=12, rows=None) -> list[dict]:
         if q in a or q in b:
             s = max(4 if q == t else 3 if t.startswith(q + " ") else 2 if t.startswith(q) else 1 if " " + q in t else 0 for t in (a, b) if q in t)
             hits.append((-s, -KINDS[kind][1], -size, n, alt, kind, area, x, y))
-    for s, _, size, n, alt, kind, area, x, y in sorted(hits)[:most]:
+    for _, _, size, n, alt, kind, area, x, y in sorted(hits)[:most]:
         out.append(dict(n=n, alt=alt, kind=KINDS[kind][0], area=area, x=x, y=y, size=-size))
     return out[:most]

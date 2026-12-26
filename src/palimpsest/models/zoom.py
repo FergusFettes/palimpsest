@@ -11,7 +11,6 @@ from .. import history
 from ..parts import YEAR
 from .drift import ring
 
-
 INTERVAL = 300.0  # years; weald's own reset, which is all that wipes stands in the joined history
 SETTLE = 150  # years an opened box grows its own sizes and places before it is scaled; tried at 0 and 150
 MOST = 8.0  # times a species' stems may be scaled up at once

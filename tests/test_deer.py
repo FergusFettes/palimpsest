@@ -5,6 +5,7 @@ import json
 
 import numpy as np
 import pytest
+from have import needs_records
 
 from palimpsest.build import build, load, replay
 from palimpsest.commands import Experiment
@@ -174,6 +175,7 @@ def test_slow_years_with_deer_come_one_by_one(tmp_path, monkeypatch):
     assert replay(tmp_path / "s")[1]
 
 
+@needs_records
 def test_each_year_tells_how_the_herd_did(monkeypatch):
     """Expect a row a year beside the weather, whose births and deaths account for the count."""
     import zlib

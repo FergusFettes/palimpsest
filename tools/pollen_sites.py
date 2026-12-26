@@ -2,13 +2,14 @@
 No site is picked or left out by hand. Scotland, Wales, Ireland and Man are shut and are never opened here. Neotoma Paleoecology Database, CC BY 4.0.
 Run: uv run --with pyproj python tools/pollen_sites.py"""
 
+import os
 import csv
 import json
 from pathlib import Path
 
 from pyproj import Transformer
 
-SIM = Path.home() / "sim"
+SIM = Path(os.environ["SIM_AT"])
 OPEN = ("england", "shelf")
 CAL = "Calibrated radiocarbon years BP"
 TAXA = {"Betula": "birch", "Pinus": "pine", "Corylus": "hazel", "Quercus": "oak", "Ulmus": "elm", "Alnus": "alder", "Tilia": "lime", "Fraxinus": "ash", "Fagus": "beech", "Salix": "willow", "Juniperus": "juniper"}

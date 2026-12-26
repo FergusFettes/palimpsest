@@ -1,6 +1,7 @@
 """The same promises with weald and wold underneath, at the smallest sizes."""
 
 import json
+from importlib.metadata import version
 
 import numpy as np
 import pytest
@@ -110,7 +111,7 @@ def test_load_and_go_on(lived):
 
 def test_settings_carry_the_model_commits(lived):
     v = json.loads((lived[1] / "run.json").read_text())["settings"]["versions"]
-    assert len(v["weald"]) == len(v["wold"]) == 40
+    assert len(v["weald"]) == 40 and v["wold"] == version("wold-ground")  # git by its commit, PyPI by its version
     with pytest.raises(ValueError):
         settle({"size": 33})
 

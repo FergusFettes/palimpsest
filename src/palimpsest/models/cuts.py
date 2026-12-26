@@ -1,5 +1,5 @@
 """Ground cut on demand: any box in Britain at 100 or 250 m, made by wold from files already on this disk and
-kept. Nothing is downloaded."""
+kept. Nothing is downloaded here; the 1 km store of ground.py is the one thing that is."""
 
 from __future__ import annotations
 
@@ -9,8 +9,9 @@ import threading
 import uuid
 from pathlib import Path
 
-HOME = Path(os.environ.get("PALIMPSEST_CACHE", "~/.cache/palimpsest")).expanduser()
-RAW = [Path("raw").expanduser(), Path("raw").expanduser()]
+HOME = Path(os.environ.get("PALIMPSEST_CACHE") or "~/.cache/palimpsest").expanduser()
+RAW = [Path(p).expanduser() for p in os.environ.get("WOLD_RAW_PATH", "").split(":") if p] or [HOME / "raw"]  # folders of raw maps, as wold names them
+OUT = Path(os.environ.get("WOLD_OUT") or HOME / "wold").expanduser()  # what wold has made on this machine, if anything
 SUNSHINE = "chelsa_v21/EPSG27700_0_0_660000_1230000"  # wold's crop for all Britain, where its adapter looks for a file of the source's own name
 RECIPE = 2  # raise it when the options of `cut` below change
 CONTEXT_M = 20_000  # rivers are followed this far outside the box
@@ -18,13 +19,18 @@ MARGIN_M = 5_000  # fine ground read about the box: with less, its floodplain ha
 _one = threading.Lock()  # a cut takes over a gigabyte
 
 
-def where(box, cell_m: int, wold_commit: str, home=HOME) -> Path:
-    return Path(home) / "ground" / f"{'_'.join(str(int(v)) for v in box)}-{cell_m}m-{wold_commit[:7]}-{RECIPE}"
+def found(name: str) -> Path | None:
+    """A raw file or folder, in the first folder of raw maps that has it."""
+    return next((d / name for d in RAW if (d / name).exists()), None)
 
 
-def ground(box, cell_m: int, wold_commit: str, home=HOME) -> Path:
+def where(box, cell_m: int, wold_version: str, home=HOME) -> Path:
+    return Path(home) / "ground" / f"{'_'.join(str(int(v)) for v in box)}-{cell_m}m-{wold_version[:7]}-{RECIPE}"
+
+
+def ground(box, cell_m: int, wold_version: str, home=HOME) -> Path:
     """The store for a box, cut now if it is not kept. About 10 to 30 seconds for a new one."""
-    out = where(box, cell_m, wold_commit, home)
+    out = where(box, cell_m, wold_version, home)
     with _one:
         if not (out / "open/manifest.json").exists():
             _cut(box, cell_m, out, Path(home))
@@ -38,7 +44,7 @@ def _cut(box, cell_m, out: Path, home: Path):
 
     mine = home / "raw"
     (mine / "chelsa_v21").mkdir(parents=True, exist_ok=True)
-    for f in (RAW[0] / SUNSHINE).glob("*.tif"):
+    for f in (found(SUNSHINE) or mine / SUNSHINE).glob("*.tif"):
         link = mine / "chelsa_v21" / f.name
         if not link.exists():
             link.unlink(missing_ok=True)
@@ -49,7 +55,7 @@ def _cut(box, cell_m, out: Path, home: Path):
     wide = tuple(v // 1000 * 1000 if i < 2 else -(-v // 1000) * 1000 for i, v in enumerate(wide))
     part = out.with_name(f".part-{uuid.uuid4().hex[:8]}")
     try:
-        cut(Grid("EPSG:27700", cell_m, *box), "open", part, Raw([mine, *RAW], download=False), habitat_preset="mosaic",
+        cut(Grid("EPSG:27700", cell_m, *box), "open", part, Raw([mine, *(d for d in RAW if d != mine)], download=False), habitat_preset="mosaic",
             water="wild", context=Grid("EPSG:27700", 50, *wide), margin=MARGIN_M)
         try:
             part.rename(out)

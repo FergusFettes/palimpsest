@@ -2,6 +2,7 @@
 
 import numpy as np
 import pytest
+from have import needs_past
 
 from palimpsest import history
 from palimpsest.build import build, load
@@ -102,6 +103,7 @@ def made(tmp_path, monkeypatch):
     return dict(world="place", box=[480_000, 418_000, 490_000, 428_000], size=1000, precision="float32", deer=-1, opened={"history": "made", "bp": 6000})
 
 
+@needs_past
 def test_a_box_opens_as_a_world(made, tmp_path):
     """Expect year 0 to hold what is filed, seed from the squares around, the void square told of, and a saved one to come back alike without growing again."""
     w = build(made)
@@ -129,6 +131,7 @@ def test_a_box_opens_as_a_world(made, tmp_path):
         zoom.SETTLE = was
 
 
+@needs_past
 @pytest.mark.parametrize("wrong", [{"opened": {"history": "none", "bp": 6000}}, {"opened": {"history": "made", "bp": 5900}}, {"disturbance": "storm"}, {"past": 100}, {"weather": "recorded"}, {"box": [480_000, 438_000, 490_000, 448_000]}])
 def test_a_box_that_cannot_be_opened_says_so(made, wrong):
     with pytest.raises(ValueError):
@@ -148,6 +151,7 @@ def test_a_box_is_read_from_squares_it_does_not_follow(tmp_path):
     assert np.array_equal(wide[3:, :], fine[:13, 7:23]) and not wide[:3].any()
 
 
+@needs_past
 def test_a_world_opens_from_coarse_squares(tmp_path, monkeypatch):
     oak = np.full((1, 8, 8), 40, "u1")
     with Writer(tmp_path / FOLDER / "coarse.npz", years_bp=[6000], land=np.ones((1, 8, 8), bool), west=468_000, north=440_000, cell_m=4000.0, title="Made up", credit="", faults="f") as w:

@@ -1,13 +1,13 @@
 import numpy as np,os,json
 from pathlib import Path
 from wold.store import fetch
-H=Path.home(); F=H/"tmp/fast/k4/gb1"; m=np.load(F/"meta.npz"); T=[str(t) for t in m["taxa"]]; L=m["land"]>0
-f=fetch((0,0,660000,1230000),"open",H/"tmp/arran/out/natural").fields
+H=Path(os.environ["SCRATCH"]); F=H/"fast/k4/gb1"; m=np.load(F/"meta.npz"); T=[str(t) for t in m["taxa"]]; L=m["land"]>0
+f=fetch((0,0,660000,1230000),"open",H/"arran/out/natural").fields
 s=(slice(3,None,6),slice(3,None,6)); g={k:np.asarray(f[k])[s].astype(float) for k in ("elevation","tas","pr","pet","site_fraction[class]","wetness[class]","base_status")}
 print("shapes",L.shape,g["elevation"].shape)
 days=np.array([31,28.25,31,30,31,30,31,31,30,31,30,31]); tw=g["tas"].max(-1); gdd=(np.maximum(g["tas"]-5,0)*days).sum(-1); tc=g["tas"].min(-1)
 fr=g["site_fraction[class]"]; low=fr[...,1:4].sum(-1)/np.maximum(fr[...,1:].sum(-1),1e-9); base=g["base_status"]
-with np.load(H/"tmp/arran/out/sweet-share-open/sweet-share-hadcm3-land.npz") as z: ss=z["sweet_share"][int(np.argmin(np.abs(z["age"])))][s]
+with np.load(H/"arran/out/sweet-share-open/sweet-share-hadcm3-land.npz") as z: ss=z["sweet_share"][int(np.argmin(np.abs(z["age"])))][s]
 N=1230-(np.arange(L.shape[0])*6+3); y=np.broadcast_to(N[:,None],L.shape); hi=y>690
 def table(bp):
     z=np.load(F/f"frame_{bp:05d}.npz"); ba=z["ba"].astype(float); tot=ba.sum(-1)

@@ -104,7 +104,6 @@ def _grown(m, i, years=151):
 
 def _values(name: str, m, lib, s: dict, page: dict) -> dict:
     from weald.processes import rates
-    from wights import browse
 
     i, traits = lib.names.index(name), lib.taxa[name]
     v = {k: t["value"] for k, t in traits.items()}
@@ -127,8 +126,12 @@ def _values(name: str, m, lib, s: dict, page: dict) -> dict:
         "config.disturbance_interval": m.cfg.disturbance_interval, "bar": bar, "dark": light[np.argmax(grow > 0)], "half": light[np.argmax(grow >= 0.5)],
         "h_mat": p["h_mat"], "first": int(np.argmax(h >= p["h_mat"])), "carry": round(np.pi / 2 * p["disp_m"]), "support": m.cfg.support_m, "crop_over": round(p["seed_m2"] / page.get("crop", p["seed_m2"])), "peak": rates.KG_PEAK[1 if p["h_max"] >= rates.KG_TALL else 0],
         "enter": 1e4 * float(rates.forclim94_recruits(1.0, 1.0, {"kly94": p["kly94"]})), "d20": round(d[20]), "h20": h[20], "h22": h[22], "h50": h[50], "half25": 100 * h[25] / p["h_max"], "d40": round(d[40]), "h40": round(h[40]), "h41": h[41], "dieold": a * (page["thick"] / p["d_max"]) ** k, "dieoldpc": 100 * a * (page["thick"] / p["d_max"]) ** k,
-        "wet_days": round(float(rates.wet_limit_sat(p["wl_tol"]))) if not p["sat_lim_repeated"] == 1 else p["sat_lim"], "flooded": 1 - np.exp(-rates.FLOOD_HAZARD * (1 - p["wl_tol"])), "reach": browse.REACH, "taste": (browse.HAINICH if s["browsing"] == "hainich" else browse.SCOTTISH)[name],
+        "wet_days": round(float(rates.wet_limit_sat(p["wl_tol"]))) if not p["sat_lim_repeated"] == 1 else p["sat_lim"], "flooded": 1 - np.exp(-rates.FLOOD_HAZARD * (1 - p["wl_tol"])),
     }  # fmt: skip
+    if s["browsing"]:
+        from wights import browse
+
+        v |= {"reach": browse.REACH, "taste": (browse.HAINICH if s["browsing"] == "hainich" else browse.SCOTTISH)[name]}
     return v
 
 

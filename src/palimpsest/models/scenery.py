@@ -15,11 +15,10 @@ from pathlib import Path
 
 import numpy as np
 
-from .cuts import HOME
+from .cuts import HOME, OUT, found
 
-RAW = Path("raw").expanduser()
 RIVERS, NAMES = "os_open_rivers/oprvrs_gpkg_gb.zip", "os_open_names/opname_csv_gb.zip"
-LINES = Path("britain-recorded-3f8ee24f.npz").expanduser()
+LINES = OUT / "rivers/britain-recorded-3f8ee24f.npz"
 LINES_SUM = "42889e6ad168cac71e5fd6d997230d15a91dff81ccc0ea6527801259f7a9571a"
 LINE_M, NORTH, ACROSS = 50, 1_230_000, 13_200  # wold's river lines: their pixels, and their grid
 KINDS = {"City": ("town", 5), "Town": ("town", 4), "Village": ("town", 2), "Hamlet": ("town", 1), "Hill Or Mountain": ("hill", 3), "Inland Water": ("water", 4),
@@ -46,12 +45,12 @@ def _upstream(length, start, end):
 
 
 @lru_cache(maxsize=1)
-def _rivers(raw: Path):
+def _rivers(path: Path):
     import pyogrio
     import shapely
     from wold.sources.ground import DUG, STRAIGHT
 
-    d = pyogrio.read_dataframe(f"/vsizip/{raw / RIVERS}/Data/oprvrs_gb.gpkg", layer="watercourse_link",
+    d = pyogrio.read_dataframe(f"/vsizip/{path}/Data/oprvrs_gb.gpkg", layer="watercourse_link",
                                columns=["length", "start_node", "end_node", "form", "watercourse_name"])
     km = _upstream(d["length"].to_numpy(float), d["start_node"].to_numpy(str), d["end_node"].to_numpy(str))
     line, name, form = shapely.force_2d(d.geometry.values), d["watercourse_name"].fillna("").astype(str), d["form"]
@@ -75,7 +74,7 @@ def checked(path: Path, want: str = LINES_SUM, home: Path = HOME) -> Path:
     if mine.exists() and _is(mine, want):
         return mine
     if not path.exists():
-        raise FileNotFoundError(f"{path} is missing or broken")
+        return published(want)
     mine.parent.mkdir(parents=True, exist_ok=True)
     part = mine.with_name(f".part-{uuid.uuid4().hex[:8]}")
     try:
@@ -86,6 +85,19 @@ def checked(path: Path, want: str = LINES_SUM, home: Path = HOME) -> Path:
     finally:
         part.unlink(missing_ok=True)
     return mine
+
+
+def published(want: str) -> Path:
+    """The same river lines from wold's published data, 160 MB, fetched once and kept by wold under their checksum."""
+    from wold import hub
+
+    try:
+        d = hub.data()
+        if want not in {f["sha256"] for f in d.about["files"]}:
+            raise FileNotFoundError(f"{d.root} has other river lines than this version was tested with")
+        return d.rivers
+    except (OSError, ValueError) as e:  # no network, or no such data
+        raise FileNotFoundError(f"no river lines on this machine, and none could be fetched: {e}") from e
 
 
 @lru_cache(maxsize=1)
@@ -134,36 +146,36 @@ def flows(line, km) -> np.ndarray:
     return np.where(out < LEAST_FLOW * km, 0, out)
 
 
-def rivers(box, raw=RAW) -> list[dict]:
+def rivers(box) -> list[dict]:
     """Natural rivers in a box: points in metres from its top left corner, going downstream, with the river length upstream (km), and where wold
     has them the mean flow (m3/s) and the width at that flow (m)."""
     import shapely
 
-    if not (raw / RIVERS).exists():
+    if not (path := found(RIVERS)):
         return []
-    tree, name, km, lake = _rivers(raw)
+    tree, name, km, lake = _rivers(path)
     x0, y0, x1, y1 = box
     tol = (x1 - x0) / 4000
-    out, found = [], np.sort(tree.query(shapely.box(*box)))
-    flow = flows(tree.geometries[found], km[found])
+    out, inside = [], np.sort(tree.query(shapely.box(*box)))
+    flow = flows(tree.geometries[inside], km[inside])
     _, _, one, power = _lines(LINES) if flow.any() else (0, 0, 0, 0)
-    for i, q in zip(found, flow, strict=True):
+    for i, q in zip(inside, flow, strict=True):
         p = shapely.get_coordinates(shapely.simplify(tree.geometries[i], tol))
         out.append(dict(n=str(name[i]), km=round(float(km[i]), 1), lake=bool(lake[i]),
                         p=np.round(np.stack([p[:, 0] - x0, y1 - p[:, 1]], -1)).astype(int).ravel().tolist()) | (dict(q=float(f"{q:.3g}"), w=round(float(one * q**power), 1)) if q > 0 else {}))
     return sorted(out, key=lambda r: r["km"])
 
 
-def names(box, raw=RAW) -> list[dict]:
+def names(box) -> list[dict]:
     """Today's names in a box."""
     from wold.sources.ground import _tile20
 
     x0, y0, x1, y1 = box
-    if not (raw / NAMES).exists():
+    if not (path := found(NAMES)):
         return []
     want = {_tile20(x, y) for x in np.arange(x0 // 20000 * 20000, x1, 20000) for y in np.arange(y0 // 20000 * 20000, y1, 20000)}
     out = {}
-    with zipfile.ZipFile(raw / NAMES) as z:
+    with zipfile.ZipFile(path) as z:
         for f in z.namelist():
             if Path(f).suffix != ".csv" or Path(f).stem.upper() not in want:
                 continue

@@ -1,5 +1,6 @@
 import numpy as np
 import pytest
+from have import needs_wights
 
 from palimpsest.build import build
 from palimpsest.profiles.trees import POINTS, TREES, gaps, tree
@@ -43,7 +44,7 @@ def test_the_page_tells_the_tree_a_world_grows(name, grown):
 
 
 @pytest.mark.parametrize("name", TREES)
-@pytest.mark.parametrize("world", [{}, {"ground": "wet", "disturbance": "storm+fire", "browsing": "hainich"}, {"disturbance": "none", "model": "height"}])
+@pytest.mark.parametrize("world", [{}, pytest.param({"ground": "wet", "disturbance": "storm+fire", "browsing": "hainich"}, marks=needs_wights), {"disturbance": "none", "model": "height"}])
 def test_the_page_reads_whole_in_every_kind_of_world(name, world):
     d = tree(name, world)
     for p in d["parts"]:

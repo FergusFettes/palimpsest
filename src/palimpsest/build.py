@@ -7,7 +7,7 @@ import json
 import platform
 import shutil
 import subprocess
-from importlib.metadata import distribution, version
+from importlib.metadata import PackageNotFoundError, distribution, version
 from pathlib import Path
 
 import numpy as np
@@ -38,11 +38,20 @@ def _git(*args) -> str | None:
     return r.stdout.strip() if r.returncode == 0 and r.stdout.strip() else None
 
 
+def _made(name: str) -> str:
+    """Which code of a package runs here: its commit if it came from git, its version if from PyPI, unknown if from a folder that may change."""
+    try:
+        d = distribution(name)
+    except PackageNotFoundError:
+        return ABSENT
+    if (url := d.read_text("direct_url.json")) is None:
+        return d.version
+    return json.loads(url).get("vcs_info", {}).get("commit_id") or UNKNOWN
+
+
 def _versions() -> dict:
     out = {k: version(k) for k in ("numpy", "jax", "jaxlib")} | {"python": platform.python_version(), "machine": platform.machine()}
-    for k in ("weald", "wold", "wights"):
-        url = json.loads(distribution(k).read_text("direct_url.json") or "{}")
-        out[k] = url.get("vcs_info", {}).get("commit_id") or UNKNOWN
+    out |= {k: _made(name) for k, name in (("weald", "weald"), ("wold", "wold-ground"), ("wights", "wights"))}
     tracked = _git("ls-files", "--error-unmatch", "build.py")  # not some other repository around an install
     out["palimpsest"] = (tracked and _git("describe", "--always", "--dirty", "--abbrev=40")) or UNKNOWN
     h = hashlib.sha256()
@@ -52,7 +61,7 @@ def _versions() -> dict:
     return out
 
 
-UNKNOWN = "unknown"
+UNKNOWN, ABSENT = "unknown", "not installed"
 HERE = Path(__file__).parent
 VERSIONS = _versions()  # once, at import: the code this process runs, whatever happens to the files later
 
@@ -209,8 +218,8 @@ def title(s: dict) -> str:
 def build(given: dict | None = None, fresh: bool = True) -> World:
     """fresh: grow what a new world begins with. False for one about to be put into a saved state."""
     from .models.cuts import ground as cut_ground
-    from .models.ground import FINE_BOXES, STORE, Island, WoldGround, land_in
     from .models.fire import Fire
+    from .models.ground import FINE_BOXES, Island, WoldGround, land_in, store
     from .models.native import share
     from .models.storm import Storm
     from .models.trees import Trees
@@ -221,7 +230,7 @@ def build(given: dict | None = None, fresh: bool = True) -> World:
     elif s["world"] == "place":
         if not land_in(s["box"]):
             raise ValueError("there is no land there that the Ordnance Survey maps")
-        root = STORE if s["size"] == 1000 else cut_ground(s["box"], s["size"], VERSIONS["wold"])
+        root = store() if s["size"] == 1000 else cut_ground(s["box"], s["size"], VERSIONS["wold"])
         ground = WoldGround(root, tuple(s["box"]), title(s), s["bog"])
     elif s["world"] in FINE_BOXES:
         name, box = FINE_BOXES[s["world"]]
@@ -260,10 +269,12 @@ def build(given: dict | None = None, fresh: bool = True) -> World:
 
     fits = Deer.fits(ground.grid.cell_m, ground.grid.land.size * ground.grid.cell_ha / 100)
     if s["deer"] is None:
-        s["deer"] = 0 if fits else -1
+        s["deer"] = 0 if fits and VERSIONS["wights"] != ABSENT else -1
     if s["deer"] < 0 and (s["browsing"] or s["held"] is not None or s["floor"]):
         raise ValueError("there are no deer here to browse or to hold")
     if s["deer"] >= 0:
+        if VERSIONS["wights"] == ABSENT:
+            raise ValueError("deer need wights, which is not installed here: uv sync --extra deer")
         if not fits:
             raise ValueError("deer need cells of 500 m or less and a place of 400 km² or less")
         f = ground.publish()

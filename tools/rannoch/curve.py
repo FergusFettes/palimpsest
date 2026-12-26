@@ -3,6 +3,7 @@ uv run --no-sync python tools/rannoch/curve.py"""
 
 from pathlib import Path
 
+import os
 import numpy as np
 from tell import BOGS, CREDIT, HIGH, TREES, load, say
 from tell import WOODED as LEAST
@@ -43,7 +44,7 @@ def main():
                 a, c = ([share(f"{s}-{b}{k}-{d}") for s in q] for q in ((1, 2, 3), (4, 5, 6)))
                 more.append(f"| {b} | {k[1:] or 'none'} | {d} | {say(a, 1)} | {say(c, 1)} | {say(a + c, 1)} | {'inside' if min(a) <= np.mean(c) <= max(a) else 'OUTSIDE'} the first three's range |")
     text = "\n".join([*out[:4], *halves, "", *more, "", *out[4:], "", "A trial of our rules, checked against no real hill; no tree line in the model; every date too early. Open fault: at 5 deer ground near the box's edge is some 9 points more wooded than like ground inside.", CREDIT]) + "\n"
-    Path("rannoch-futures-curve.md").expanduser().write_text(text)
+    (Path(os.environ["REPORTS"]) / "rannoch-futures-curve.md").write_text(text)
     print(text)
 
 

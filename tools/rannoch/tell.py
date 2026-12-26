@@ -1,5 +1,5 @@
 """Tables, pictures and the viewer's file of futures.py's second go, and the check against wights' 138. The first go's tables: this file at 0539753.
-uv run --no-sync python tools/rannoch/tell.py check      writes check.md, and check.ok if it passes
+uv run --no-sync python tools/rannoch/tell.py check      writes $RANNOCH/check.md, and check.ok if it passes
 uv run --no-sync --with matplotlib python tools/rannoch/tell.py all"""
 
 import json

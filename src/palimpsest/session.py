@@ -21,7 +21,6 @@ from .build import build, load, settle, title
 from .commands import RULES, WORK_MAX, Blow, Command, Drift, Experiment, Light, Paint
 from .parts import YEAR
 
-
 GROUND, STARTS = "ground.bin", "starts"
 PATIENCE = 1.5  # s; with deer about, a packet ends with the first year past it, for a year of many deer takes seconds. With wolves too, each year is one
 

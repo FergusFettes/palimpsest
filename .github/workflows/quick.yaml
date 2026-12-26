@@ -1,0 +1,23 @@
+# Lint and the fast tests, by hand only for now: weald is private, so GitHub cannot install it. Once weald is open, take the triggers of wold's quick.yaml.
+name: quick
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: quick-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  quick:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      UV_FROZEN: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up
+        run: pipx install uv && uv sync
+      - name: Lint
+        run: uv run ruff check
+      - name: Fast tests
+        run: uv run pytest -q tests/test_provenance.py tests/test_native.py tests/test_loop.py tests/test_drift.py tests/test_making.py

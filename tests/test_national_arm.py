@@ -6,7 +6,15 @@ from pathlib import Path
 import pytest
 
 sys.path.insert(0, str(Path(__file__).parents[1] / "tools"))
-from national_arm import BOGS, arm, by_the_year, keys_read, named_end, one_year_deaths, with_bogs  # noqa: E402
+from national_arm import (
+    BOGS,
+    arm,
+    by_the_year,
+    keys_read,
+    named_end,
+    one_year_deaths,
+    with_bogs,
+)
 
 DRIVER = 'years = arm.get("years", 20)\nx = arm["far"]\nif "deer" in arm and "sweet" not in arm: pass\nn = arm.get(\'label\')\n'
 

@@ -6,15 +6,15 @@ import zlib
 
 import numpy as np
 import pytest
+from have import needs_records
 
 from palimpsest.build import OLD, build, load, replay, settle
 from palimpsest.commands import Command, Experiment, Light
-from palimpsest.models.cuts import RAW
 from palimpsest.models.ground import FINE, STORE
 from palimpsest.parts import YEAR
 from palimpsest.session import Live
 
-have = pytest.mark.skipif(not (STORE.exists() and (RAW[0] / "terraclimate").exists()), reason="no wold store or weather records on this machine")
+have = needs_records
 SQUARE = dict(world="britain", square="SE82", size=10, precision="float32", water="engine", weather="recorded")
 
 
@@ -125,6 +125,7 @@ def heard(w):
     return seen
 
 
+@needs_records
 def test_the_water_hears_of_trees_felled_by_hand():
     w = build(SQUARE)
     w.join("ann")

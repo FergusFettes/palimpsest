@@ -1,7 +1,7 @@
 """The table of Arran's first runs: when each kind stands on the mainland round it, when it first stands on Arran, when it holds a twentieth of Arran's squares, and its share of trunk area. table.py > table.md"""
 import numpy as np,os,itertools
 from pathlib import Path
-H=Path.home()/"tmp/arran"; D=(9000,6000,3000,0)
+H=Path(os.environ["SCRATCH"])/"arran"; D=(9000,6000,3000,0)
 def frames(d):
     fr=sorted(d.glob("frame_*.npz"),reverse=True); return np.array([int(p.stem[6:]) for p in fr]),[np.load(p) for p in fr]
 def when(bp,on): h=np.flatnonzero(on); return int(bp[h[0]]) if len(h) else None

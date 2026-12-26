@@ -63,7 +63,7 @@ def main():
             a, b = np.array(both).T
             holds.append(f"| {end} | {d} | {say(a, 1)} | {say(b, 1)} | {', '.join(f'{x:+.1f}' for x in b - a)} | {f} | {'yes' if b.min() > a.max() or a.min() > b.max() else 'no'} |")
     out += [*([f"NOT DONE, {len(lost)}: {', '.join(lost)}", ""] if lost else []), *halves, "", *curve, "", *held, "", *holds, "", "Seedling ends, thin trees on bog and the depth of peat, 1 m, are guesses. Checked against no real hill; every date too early. " + CREDIT + " Peat: Carbon and Peatland 2016, NatureScot, with James Hutton Institute data, Open Government Licence v3.0."]
-    Path("rannoch-futures-stage.md").expanduser().write_text("\n".join(out) + "\n")
+    (Path(os.environ["REPORTS"]) / "rannoch-futures-stage.md").write_text("\n".join(out) + "\n")
     print("\n".join(out))
 
 
