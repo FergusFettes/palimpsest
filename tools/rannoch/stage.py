@@ -1,9 +1,12 @@
 """The deer curve on weald's seedling stage on weald's mended bracken, and how far the mend moved the earlier runs; from futures.py's runs, written to tree-lib's reports/rannoch-futures-stage.md.
 uv run --no-sync python tools/rannoch/stage.py"""
 
+import os
 from pathlib import Path
 
 import numpy as np
+
+os.environ.setdefault("BRACKEN", "nobog")  # futures.py asks for it by name
 from tell import CREDIT, load, say
 from tell import WOODED as LEAST
 
