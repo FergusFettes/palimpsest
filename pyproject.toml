@@ -26,8 +26,8 @@ build-backend = "uv_build"
 module-name = "palimpsest"
 
 [tool.uv.sources]
-weald = { git = "ssh://git@github.com/FergusFettes/weald", rev = "cb8b47d51db725f88b28b54fe26bb792107b669b" }
-wold = { git = "ssh://git@github.com/FergusFettes/wold", rev = "a1ade487798f7fecf2f3d97ac4b0e83becea5b0d" }
+weald = { git = "ssh://git@github.com/FergusFettes/weald", rev = "9c55802d724333d965b1f9464165d7da566a3346" }
+wold = { git = "ssh://git@github.com/FergusFettes/wold", rev = "3af2e1d88fc15ac975d2a643f6bf990a2806dc65" }
 wights = { git = "ssh://git@github.com/FergusFettes/wights", rev = "2fa543e40463d4d582cafb8fa8ad8a1f2fdc2f3e" }
 
 [tool.pytest.ini_options]
