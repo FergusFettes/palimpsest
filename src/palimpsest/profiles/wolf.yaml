@@ -3,9 +3,9 @@ name: Wolf
 latin: Canis lupus
 many: wolves
 icon: wolf
-where: In no world yet
+where: On trial, where you let them loose
 lead: "Wolves here are counted by the pack. Each pack has its ground, a pair, their young and what they need to eat. Once a month it takes deer from those living on its ground."
-flag: "Wolves are switched off everywhere. In their first test they died out or left no deer, and what they do in the model cannot be trusted yet. This page tells how they are built so far."
+flag: "Wolves are switched off until you let some loose. In their first test they died out or left no deer, and what they do in the model cannot be trusted yet. This page tells how they are built so far."
 label: "Two wolves with their pups, and a red deer hind beyond them"
 scale: ["To scale: two wolves, two pups of some two months and a hind", "Each cell is 1 cm"]
 note: "None of these walk about in a world yet."

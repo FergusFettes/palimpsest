@@ -20,6 +20,9 @@ BODIES = {"default": dict(newborn=0.004, frail=0.0015), "working": dict(breed=1.
 MEMORY = 200e6  # bytes of past months kept for telling why a deer went where it did
 OCTOBER = 9  # after it a held herd is brought down to its number
 BROWSE = 3  # the food that is young trees
+WOLVES = ("few", "middle", "many")  # wights' ends: the ways of wolves that take fewest deer, those between, and those that take most
+ISLAND = 0.1  # least share of the map's edge that is land before the land is taken to go on beyond it; ours
+BY_WOLVES = -1  # a cause of death beside wights' own
 
 
 def _pasture():
@@ -105,9 +108,10 @@ class Deer(Process):
     step, exchange = MONTH, YEAR
     reads = {"cover": "last", "tas": "last"}
 
-    def __init__(self, share, wet, base, treeless, recorded=False, browsing="", held=None, twig_mix=0.6, meets=1, body="working", floor="", classes=(), yearly=(), wet_rule=False, stands=1):
+    def __init__(self, share, wet, base, treeless, recorded=False, browsing="", held=None, twig_mix=0.6, meets=1, body="working", floor="", classes=(), yearly=(), wet_rule=False, stands=1, wolves="middle"):
         """browsing: which of wights' tables says what they pick among trees, or nothing for deer that leave trees alone. held: the most deer a km2 left each autumn.
         twig_mix: how much better they fare on twigs with grass. meets: years between tellings of what they took, the mean of those years.
+        wolves: which of wights' ways the wolves have, if any are let loose.
         recorded: some part publishes each year's own warmth as `year_tas`. Without it wights deals the warmth of each month."""
         if recorded:
             self.reads = self.reads | {"year_tas": "last"}
@@ -125,6 +129,8 @@ class Deer(Process):
 
             self.exchange, self.writes = meets * YEAR, (*BITES, *([SHELTER] if floor == "bramble" else []))
             self.reads = self.reads | dict.fromkeys(YOUNG, "last")
+        self.wolves, self.ways = None, wolves
+        self.killed = 0  # by wolves, since the last film
         self.filming, self._film = False, []
         self.kept, self.ended = {}, {}  # while filmed: by month, what it takes to live it over; by animal, its last day and what it died of
         self.births = self.deaths = 0  # since the last film
@@ -195,7 +201,7 @@ class Deer(Process):
         width = np.where(lake | sea, np.maximum(2 * ndimage.distance_transform_edt(lake | sea) - 1, 1) * g.cell_m, 0.0)
         self.most = int(min(10_000, PER_KM2 * (g.land & ~lake).sum() * g.cell_ha / 100))
         self.knobs = (dict(key="release", label="Release deer", min=0, max=self.most, step=10, unit="deer"), dict(key="take", label="Take deer away", min=0, max=1, step=0.05, unit="of them"))
-        self.values = {"release": 0, "take": 0}
+        self.values = {"release": 0, "take": 0, "wolves": 0}
         self.food = _pasture()(self.seed, g.cell_m, self.share, self.wet, self.base, g.land & ~lake, width)
         if self.grows:
             from .floor import Floor
@@ -204,6 +210,37 @@ class Deer(Process):
             self.floor.settle()
         self._seen(fields)
         self.herd = Herd(self.food.land, self.food.standing(0), self.seed, species=RED_DEER._replace(**self.body))
+        self.packs = len(self._pack().mid)
+        self.knobs = (*self.knobs, dict(key="wolves", label="Let wolves loose", min=0, max=self.packs, step=1, unit="packs"))
+
+    def _pack(self):
+        """wights' wolves for this land, with no pack yet. None come from outside. An island's packs share out all of it, however little,
+        and must live on what is there; on a square of a larger land a pack finds the rest of its food beyond the edge."""
+        from wights.wolves import FEW, MANY, Pack, Ways, Wolves
+
+        g, ways = self.grid, Ways(**{"few": FEW, "middle": {}, "many": MANY}[self.ways])
+        if np.concatenate([g.land[0], g.land[-1], g.land[:, 0], g.land[:, -1]]).mean() < ISLAND:
+            km2 = self.herd.land.walkable.sum() * g.cell_ha / 100
+            ways = replace(ways, ground=min(ways.ground, km2 / max(1, round(km2 / ways.ground))))
+        w = Wolves(self.herd, self.seed, ways, closed=True, packs=[Pack(0.0, 0.0)])
+        w.packs = []
+        return w
+
+    def _hunt(self, t):
+        """The wolves' month, before the deer feed."""
+        h = self.herd
+        h.month = t
+        if not self.wolves.packs:
+            return
+        was = h.a["ident"].copy()
+        n = self.wolves.month()
+        self.killed += n
+        self.deaths += n
+        self._year[1] += n
+        if n and self.filming:
+            from wights.herd import day_of
+
+            self.ended |= {int(who): (int(day_of(t)), BY_WOLVES) for who in np.setdiff1d(was, h.a["ident"])}
 
     def resettle(self, fields):
         """The floor under a wood set down since `begin`: its plants have their years again in that wood's light, before any deer."""
@@ -228,6 +265,8 @@ class Deer(Process):
         for t in range(t0, t1):
             if self.browsing and t % YEAR == 0:
                 self._greet(fields)
+            if self.wolves:
+                self._hunt(t)
             if not h.n:
                 h.month = t + 1
                 if self.floor:
@@ -282,7 +321,7 @@ class Deer(Process):
         out = {}
         if who in self.ended:
             day, cause = self.ended[who]
-            out["ended"] = {"day": day, "cause": CAUSES[cause]}
+            out["ended"] = {"day": day, "cause": "wolves" if cause == BY_WOLVES else CAUSES[cause]}
         month = self.kept.get(t)
         if month is None:
             return out | {"none": "too long ago" if self.kept and t < next(iter(self.kept)) else "not kept"}
@@ -315,6 +354,14 @@ class Deer(Process):
             founders(h, min(int(value), max(self.most - h.n, 0)), seed=self.seed + h.next_id)
         elif knob == "take":
             h.reorder(np.flatnonzero(np.random.default_rng([self.seed, 7, h.month, h.n]).random(h.n) >= value))
+        elif knob == "wolves":
+            from wights.wolves import FOUND, Pack
+
+            if self.wolves is None:
+                self.wolves = self._pack()
+            held = {(p.x, p.y) for p in self.wolves.packs}
+            empty = [m for m in self.wolves.mid if tuple(m) not in held]
+            self.wolves.packs += [Pack(*m, young=FOUND) for m in empty[: int(value)]]
         else:
             raise KeyError(knob)
 
@@ -337,7 +384,9 @@ class Deer(Process):
     def counts(self) -> dict:
         k = np.bincount(self.kinds().astype(int), minlength=3)
         out = {"all": self.herd.n, "most": self.most, "births": self.births, "deaths": self.deaths} | {n: int(v) for n, v in zip(KIND, k, strict=True)}
-        self.births = self.deaths = 0
+        if self.wolves:
+            out |= {"wolves": self.wolves.n, "packs": len(self.wolves.packs), "killed": self.killed}
+        self.births = self.deaths = self.killed = 0
         return out
 
     # ---- keeping
@@ -352,7 +401,8 @@ class Deer(Process):
                 | ({} if f.age is None else {"age": f.age, "grew": grew, "last": np.array([month, air])})
                 | ({f"floor/{k}": v for k, v in self.floor.keep().items()} if self.floor else {})
                 | ({f"took/{k}": v for k, v in self.took.items()} | {f"loop/{k}": np.array(getattr(self, k)) for k in LOOP} if self.browsing else {})
-                | ({} if self.thorns is None else {"thorns": self.thorns}))
+                | ({} if self.thorns is None else {"thorns": self.thorns})
+                | ({"wolves/packs": np.array([[p.x, p.y, p.old, p.young, p.pups, p.owed] for p in self.wolves.packs], float).reshape(-1, 6)} if self.wolves else {}))
 
     def load(self, state):
         f = self.food
@@ -368,6 +418,12 @@ class Deer(Process):
         self.herd.load({k[5:]: v for k, v in state.items() if k.startswith("herd/")})
         if self.floor:
             self.floor.load({k[6:]: np.array(v) for k, v in state.items() if k.startswith("floor/")})
+        self.wolves = None
+        if "wolves/packs" in state:
+            from wights.wolves import Pack
+
+            self.wolves = self._pack()
+            self.wolves.packs = [Pack(x, y, int(old), int(young), int(pups), owed) for x, y, old, young, pups, owed in np.array(state["wolves/packs"]).tolist()]
         f.age, f.last = None, None
         if "age" in state:
             f.age = np.array(state["age"])
@@ -383,4 +439,6 @@ class Deer(Process):
         older = "" if self.body.get("breed") else ". This run's deer are of an older kind, which does so more often and was not measured for these numbers"
         return [dict(what="Red deer", status="prior", text="wights' deer: each with its own sex, age, weight, fat and calf. Their food is " + food + ". "
                      f"{eat}, {kept} and cannot leave.{bramble} Left alone, a herd on wights' own test ground settles at some 16 to 31 deer a km², other places will differ, and its numbers change from year to year about three times as much as Rum's did. After a poor summer for grass it can lose most of its deer in one year, at worst nine in ten, which no real herd we know of does{older}. They can also bite off two days' worth of grass in a day, a fault still open. Do not trust the number in any one year. "
-                     f"Lakes and sea put them off as fjords did collared Norwegian deer; a river narrower than about half a cell ({self.grid.cell_m / 2:g} m) does not.")]
+                     f"Lakes and sea put them off as fjords did collared Norwegian deer; a river narrower than about half a cell ({self.grid.cell_m / 2:g} m) does not.")] + ([] if self.wolves is None else [dict(what="Wolves", status="prior", text="wights' wolves, by the pack: each has its ground, its pair, their young and what they need to eat, and once a month takes deer "
+                     "that live on its ground, calves, the old and the thin first. wights has not taken them up: on its own tests they died out or left no deer, so read this as a trial. "
+                     f"These are its {self.ways} ways: {self.wolves.ways.ground:.0f} km² to a pack. No wolves come from outside, and deer do not learn to fear them.")])

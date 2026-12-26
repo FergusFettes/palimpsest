@@ -23,7 +23,7 @@ WATER = ("bucket", "engine")  # weald's monthly bucket on the average year, or w
 CELLS = (100, 250, 1000)  # metres, for a place anyone picks
 MOST_CELLS, LEAST_SIDE = 40_000, 10
 SIZES["place"] = {c: f"{c} m cells" for c in CELLS}
-DEFAULTS = {"world": "island", "size": 64, "square": "", "box": [], "name": "", "start": [], "model": "light", "precision": "float64", "seed": 1, "scientific": False, "exchange_years": 5, "begins": 0, "past": None, "lived": [], "grown": "", "water_steps": 0, "level_years": 0, "by_square": False, "opened": {}, "climate": {}, "drift": {}, "water": "", "weather": "", "streams": "", "ground": "", "rain": "", "deer": None, "browsing": "", "held": None, "twig_mix": 0.6, "meets": 1, "body": "working", "floor": "", "disturbance": "reset", "starts": 1.0, "leafy": 0.2, "storm_adapt": 0.0, "stands": 1, "crowns": "", "shelter": ""}
+DEFAULTS = {"world": "island", "size": 64, "square": "", "box": [], "name": "", "start": [], "model": "light", "precision": "float64", "seed": 1, "scientific": False, "exchange_years": 5, "begins": 0, "past": None, "lived": [], "grown": "", "water_steps": 0, "level_years": 0, "by_square": False, "opened": {}, "climate": {}, "drift": {}, "water": "", "weather": "", "streams": "", "ground": "", "rain": "", "deer": None, "browsing": "", "held": None, "twig_mix": 0.6, "meets": 1, "body": "working", "wolves": "middle", "floor": "", "disturbance": "reset", "starts": 1.0, "leafy": 0.2, "storm_adapt": 0.0, "stands": 1, "crowns": "", "shelter": ""}
 DISTURBANCE = ("reset", "none", "fire", "storm", "storm+fire")
 OLD = {"water": "bucket", "weather": "average", "streams": "river", "ground": "dry", "rain": "terraclimate", "deer": -1, "water_steps": 1, "level_years": 1, "body": "default"}  # what a run saved without a word on them was made with
 
@@ -136,7 +136,7 @@ def settle(given: dict) -> dict:
     s["leafy"] = float(s["leafy"])
     if not 0 <= s["leafy"] <= 1:
         raise ValueError("leafy, the speed of fire in broadleaves in leaf beside bare ones, must be between 0 and 1")
-    from .models.deer import BODIES, CHOICES
+    from .models.deer import BODIES, CHOICES, WOLVES
     from .models.trees import CROWNS
 
     if s["browsing"] not in ("", *CHOICES):
@@ -153,6 +153,8 @@ def settle(given: dict) -> dict:
         raise ValueError("shelter is bramble's from deer that browse: it needs browsing, and floor bramble")
     if s["body"] not in BODIES:
         raise ValueError(f"body must be one of {', '.join(BODIES)}")
+    if s["wolves"] not in WOLVES:
+        raise ValueError(f"wolves must be one of {', '.join(WOLVES)}")
     number = lambda v, top: not isinstance(v, bool) and isinstance(v, (int, float)) and 0 <= v <= top  # noqa: E731
     if not (s["held"] is None or number(s["held"], 40)) or not number(s["twig_mix"], 5) or isinstance(s["meets"], bool) or s["meets"] not in range(1, 26):
         raise ValueError("held is 0 to 40 deer a km2 or nothing, twig_mix 0 to 5, and deer and trees meet every 1 to 25 years")
@@ -256,7 +258,7 @@ def build(given: dict | None = None, fresh: bool = True) -> World:
             raise ValueError("deer need cells of 500 m or less and a place of 400 km² or less")
         f = ground.publish()
         parts.append(Deer(f["site_fraction"], np.array([c.wetness for c in ground.classes]), f["base_status"], np.array([c.treeless for c in ground.classes]), recorded, s["browsing"], s["held"], s["twig_mix"], s["meets"], s["body"],
-                          s["floor"], ground.classes, water.writes if water else (), s["ground"] == "wet", s["stands"]))
+                          s["floor"], ground.classes, water.writes if water else (), s["ground"] == "wet", s["stands"], s["wolves"]))
         parts[-1].eats = trees.species()
     w = World(ground.grid, parts, s["seed"], s["scientific"], s | {"versions": VERSIONS | ({"ground_store": ground.store} if s["world"] != "island" else {})})
     if s["opened"]:
