@@ -18,7 +18,7 @@
     { k: "affric", t: "Glen Affric", d: "Native pinewood, lochs and high hills. 10 km, 100 m cells.", box: [214000, 818000, 224000, 828000], pin: { n: "Glen Affric", x: 222722, y: 824319 } },
     { k: "lakes_fine", t: "Lake District", d: "South of Helvellyn, down to Grasmere.", box: [327000, 507000, 337000, 517000], sizes: [[100, "100 m"], [250, "250 m, faster"]] },
     { k: "humber_fine", t: "Humber", d: "Where the Ouse and the Trent meet.", box: [480000, 418000, 490000, 428000], sizes: [[100, "100 m"], [250, "250 m, faster"]] },
-    { k: "arran", t: "Arran, the north", d: "Goat Fell and the glens, down to Brodick. 19 by 21 km, the most that deer fit in.", box: [186000, 630000, 205000, 651000], sizes: [[250, "250 m"], [100, "100 m, slower"]] },
+    { k: "rum", t: "Rum", d: "The whole island, with its own hills and burns. 108 km² of land.", box: [129000, 790000, 143500, 805500], sizes: [[250, "250 m"], [100, "100 m, slower"]] },
     { k: "island", t: "Invented island", d: "Made from random noise. Every number in it is invented.", sizes: [[64, "120 m"], [32, "240 m, faster"], [128, "60 m, slower"]] },
   ];
   const CELLS: [number, string][] = [[100, "100 m"], [250, "250 m"], [1000, "1 km, coarse"]], MOST = 40000;
@@ -27,7 +27,7 @@
   let canvas: HTMLCanvasElement, picker: Picker, loading: Promise<void> | null = null;
   let place = $state("affric"), size = $state(100), model = $state("light"), precision = $state("float32"), disturbance = $state("reset"), water = $state("recorded"), eat = $state(""), begins = $state<number | null>(null), box = $state.raw<Box>(PLACES[0].box!), menu = $state.raw<Menu | null>(null);
 
-  const spot = $derived(PLACES.find((p) => p.k === place)), island = $derived(place === "island"), own = $derived(!!spot && !spot.pin && spot.k !== "arran"); // own: a world with its own ground, not one cut for a box
+  const spot = $derived(PLACES.find((p) => p.k === place)), island = $derived(place === "island"), own = $derived(!!spot && !spot.pin && spot.k !== "rum"); // own: a world with its own ground, not one cut for a box
   const sizes = $derived(spot?.sizes ?? CELLS), wide = $derived((box[2] - box[0]) / 1000), high = $derived((box[3] - box[1]) / 1000);
   const cells = $derived(island ? size * size : (wide * high * 1e6) / size ** 2);
   const bad = $derived(island ? "" : cells > MOST ? `That is ${fmt(cells)} cells and the most is ${fmt(MOST)}. Use larger cells or a smaller box.`
@@ -53,7 +53,7 @@
   }
   function ready(p: Place) {
     set(p.k);
-    if (p.k === "arran") { size = picker.cell = 250; eat ||= "scottish"; }
+    if (p.k === "rum") { size = picker.cell = 250; eat ||= "scottish"; }
     if (p.box) { picker.box = [...p.box]; picker.pin = p.pin ?? null; box = p.box; }
     if (picker.img) picker.look();
     picker.draw();
@@ -82,7 +82,7 @@
     close();
     const b = box, p = picker.pin, o: Wanted = { world: own ? place : "place", size, model, precision, disturbance, seed: dice() };
     if (!island) { o.water = water === "bucket" ? "bucket" : "engine"; o.weather = water === "recorded" ? "recorded" : "average"; if (begins) o.begins = begins; if (eat && !roomy) { o.browsing = eat; o.floor = "weald"; } }
-    if (!own) { o.box = b; o.name = p && p.x >= b[0] && p.x <= b[2] && p.y >= b[1] && p.y <= b[3] ? p.n : spot?.k === "arran" ? "Arran" : toRef(((b[0] + b[2]) / 2e4) | 0, ((b[1] + b[3]) / 2e4) | 0); }
+    if (!own) { o.box = b; o.name = p && p.x >= b[0] && p.x <= b[2] && p.y >= b[1] && p.y <= b[3] ? p.n : spot?.k === "rum" ? "Rum" : toRef(((b[0] + b[2]) / 2e4) | 0, ((b[1] + b[3]) / 2e4) | 0); }
     fresh(o, then);
   }
   const named = (x: Old, n?: string) => n || x.square || NAMES[x.world] || x.world;
