@@ -120,8 +120,8 @@ def preset():
     import singles
     from weald.run import boxes
 
-    if not (SINGLE and STORMS and HOLDS) or HARD or SLOW:
-        raise SystemExit("BOXES is single trees under storms with the ground plants' hold, and no setting of our own")
+    if not (SINGLE and STORMS) or HARD or SLOW:
+        raise SystemExit("BOXES is single trees under storms, and no setting of our own")
     cfg, name = boxes.boxes(young_end=ENTRY, seedling_end=STAGE, bog="thin" if THIN else "none", drought_slopes="runs")
     ours = {k: cfg.pop(k) for k in ("dispersal", "support_m", "disturbance", "drought_slopes", *singles.EACH)}  # told to weald by our own trees
     if ours != {"dispersal": "two_dt", "support_m": rules.REACH, "disturbance": "storm", "drought_slopes": "runs"} | singles.EACH:
