@@ -23,7 +23,7 @@ from .parts import YEAR
 
 
 GROUND, STARTS = "ground.bin", "starts"
-PATIENCE = 1.5  # s; with deer about, a packet ends with the first year past it, for a year of many deer takes seconds
+PATIENCE = 1.5  # s; with deer about, a packet ends with the first year past it, for a year of many deer takes seconds. With wolves too, each year is one
 
 
 def pack(head: dict, arrays: list) -> bytes:
@@ -158,7 +158,12 @@ class Live:
             seen, ends = self.deer.film() or [(w.t, self.deer.places())], [-1, *(t for t, _ in frames)]
             shots = [[p for t, p in seen if a < t <= b] for a, b in zip(ends, ends[1:], strict=False)]
             herd = [p for s in shots for p in s]
-            head |= {"deer": self.deer.counts() | {"shots": [[p.shape[1] for p in s] for s in shots]}}
+            now, w = self.deer.counts(), self.deer.wolves
+            if w:
+                now |= {"grounds": [[float(p.x), float(p.y), p.old + p.young, p.pups] for p in w.packs]}
+                if "felt" in head and len(frames) == 1 and ms:
+                    head["felt"] |= {"wolves": [now["wolves"]], "killed": [now["killed"]]}
+            head |= {"deer": now | {"shots": [[p.shape[1] for p in s] for s in shots]}}
         self.packets.append(pack(head, [f[k] for k in layers for _, f in frames] + [d["total"], d["share"], *herd]))
 
     def _still(self, why: str):
@@ -185,7 +190,7 @@ class Live:
                 t = time.perf_counter()
                 self.hurry = False
                 x = self.trees.pace
-                self.world.advance((self.world.t // x + 1) * x, lambda: self.hurry or (self.deer and self.deer.herd.n and time.perf_counter() - t > PATIENCE))
+                self.world.advance((self.world.t // x + 1) * x, lambda: self.hurry or (self.deer and self.deer.herd.n and (time.perf_counter() - t > PATIENCE or (self.deer.wolves and self.deer.wolves.packs))))
                 self._packet(self._film(), 1000 * (time.perf_counter() - t))
             return self.packets[i]
 
@@ -213,9 +218,10 @@ class Live:
             elif what == "free":
                 r = w.set_free(q["actor"], bool(q["free"])) | {"ok": True}
             elif what == "experiment":
-                herd = self.deer.counts()["all"] if self.deer else 0
+                herd = self.deer.herd.n if self.deer else 0
+                pack = self.deer.wolves.n if self.deer and self.deer.wolves else 0
                 r = w.experiment(Experiment(w.t, q["part"], q["knob"], float(q["value"])))
-                r = r | {"deer": self.deer.counts()["all"] - herd if self.deer else 0}
+                r = r | {"deer": self.deer.herd.n - herd if self.deer else 0, "wolves": self.deer.wolves.n - pack if self.deer and self.deer.wolves else 0}
                 r = r | {"notes": [n for p in w.parts for n in p.notes()]}
             elif what == "paint":
                 r = w.paint(Paint.from_dict(q | {"time": w.t}))
