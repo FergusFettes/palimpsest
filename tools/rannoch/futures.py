@@ -29,6 +29,8 @@ DEER = tuple(float(v) for v in os.environ.get("DEER", "0 2 5 10").split())
 THIN, WIND = os.environ.get("BOGWOOD", "") == "thin", bool(os.environ.get("WIND"))
 PACE, HARD = float(os.environ.get("PACE", 6)), bool(os.environ.get("HARD"))
 STEP = 5  # years between the frames kept
+REACH = 1.0  # times weald's distance of near seed
+PICK = "scottish"  # what deer pick among trees
 
 
 def part(w, name):
@@ -50,7 +52,8 @@ def world(box, seed, **more):
 def outside(trees, crown):
     """Seeds a m2 a year from the wood mapped within 3 km past the box, thick as the box's own of its kind, plantation silent; what the map does not know (kept ground north of the box) sends none.
     crown: m2 a hectare by kind of wood and tree. The reach of each pair is worked out once and kept."""
-    file, lib = HOME / "outside.npz", trees.runner.lib.arrays(("disp_m", "seed_m2"))
+    lib = trees.runner.lib.arrays(("disp_m", "seed_m2"))
+    file = HOME / f"outside{'' if REACH == 1 else f'-{REACH:.3f}'}.npz"
     pairs = [(k, t) for k in WOOD if k != "plantation" for t, *_ in WOOD[k]]
     if not file.exists():
         with np.load(MAP) as z:
@@ -124,7 +127,7 @@ def begun(box, seed, bog, grown):
 
 def one(box, seed, bog, start, held, years):
     state, water, open_, kept, coming, none, told = start
-    w = world(box, seed, bog=bog, deer=0, held=held, browsing="scottish", floor="weald")
+    w = world(box, seed, bog=bog, deer=0, held=held, browsing=PICK, floor="weald")
     trees, deer = part(w, "trees"), part(w, "deer")
     seed_from(trees, coming)
     if none is not None:
