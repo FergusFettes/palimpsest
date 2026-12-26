@@ -12,6 +12,7 @@ SEEDS, BOGS, DEER = (1, 2, 3), ("dry", "wet"), (0, 2, 5, 10)
 W138 = {2: 0.62, 5: 0.12, 10: 0.006}
 MARKS = {2: (0.45, 0.75), 5: (0.05, 0.25), 10: (0.0, 0.03)}  # written before any run
 WOODED = 0.2  # share of a cell under crowns
+SEED_KM = 1.5  # as far as seed falls
 FORECAST = {"dry": {0: (35, 55), 2: (25, 45), 5: (5, 20), 10: (0, 3)}, "wet": {0: (10, 20), 2: (6, 15), 5: (1, 6), 10: (0, 1)}}
 say = lambda v, n=0: f"{np.mean(v):.{n}f} ({np.min(v):.{n}f} to {np.max(v):.{n}f})"  # noqa: E731
 
@@ -63,15 +64,25 @@ def futures():
     taxa, both = list(some["taxa"]), some["open"] & ~runs["wet", 1, 0]["bog"] & ~some["bog"]
     out = ["# Rannoch: 100 years from today's cover, by deer held and by bog", "",
            f"Open ground: {some['open'].sum()} of the box's hectares, neither wood nor felled today, bog among it. Bog lies on " + " and ".join(f"{100 * runs[b, 1, 0]['bog'][some['open']].mean():.0f} % of it by the {b} bound" for b in BOGS) + f"; {both.sum()} ha ({100 * both.sum() / some['open'].sum():.0f} %) are dry in both. Mean of three seeds and their range. 10 deer is a stand-in for today, not a count.", ""]
+    ny, nx = some["open"].shape
+    y, x = np.mgrid[:ny, :nx]
+    edge = (np.minimum.reduce([y, x, ny - 1 - y, nx - 1 - x]) + 0.5) / 10  # km from the box's edge
+    share = lambda b, d, where: np.mean([100 * (runs[b, s, d]["cover"][-1][where] >= WOODED).mean() for s in SEEDS])  # noqa: E731
+    o, far, high = some["open"], some["open"] & (edge >= SEED_KM), some["open"] & (some["height"] >= 750)
+    dies = {b: runs[b, 1, 0]["wood"] & runs[b, 1, 0]["bog"] for b in BOGS}
+    out += ["## Read these three faults first", "",
+            f"1. **The box's edge probably plants much of the hill.** Past its edge we assumed wood as thick as inside. {100 * (o & (edge < SEED_KM)).sum() / o.sum():.0f} % of the open ground lies within {SEED_KM} km of the edge, as far as seed falls here, and at 5 deer on the dry bound {share('dry', 5, o & (edge < SEED_KM)):.0f} % of that is wooded against {share('dry', 5, far):.0f} % of the rest. Use the column 'away from the edge'.",
+            f"2. **Trees climb far too high.** Without deer {share('dry', 0, high):.0f} % of the open ground over 750 m is wooded on the dry bound: our trees meet no tree line there. That ground is {100 * high.sum() / o.sum():.0f} % of the open hill.",
+            "3. **No tree of ours lives on bog.** Wood that stands today on what the bound calls bog (" + ", ".join(f"{b}: {100 * dies[b].sum() / some['wood'].sum():.0f} % of today's wood" for b in BOGS) + f") is gone within some 20 years even without deer: {share('dry', 0, dies['dry']):.0f} % of it still wooded at the end on the dry bound. So either the bog is laid in wrong places or the rule is too hard, and what is said of bog below leans on it.", ""]
     span = lambda b, d: np.mean([over(runs[b, s, d], 100) for s in SEEDS])  # noqa: E731
     wet, deer = max(abs(span("dry", d) - span("wet", d)) for d in DEER), max(abs(span(b, 2) - span(b, 5)) for b in BOGS)
     out += [f"**{'How wet the hill is matters more than this choice of deer' if wet > deer else 'The number of deer matters more than how wet the hill is'}:** the two bounds differ by up to {wet:.0f} points of hill wooded at the same deer; 2 deer and 5 differ by up to {deer:.0f} on the same bog.", "",
-            "## Share of the open ground wooded, % (a fifth or more under crowns)", "", "| bog | deer | after 25 years | 50 | 100 | forecast | |", "|" + "---|" * 7]
+            "## Share of the open ground wooded, % (a fifth or more under crowns)", "", "| bog | deer | after 25 years | 50 | 100 | forecast for 100 | | 100, away from the edge |", "|" + "---|" * 8]
     for b in BOGS:
         for d in DEER:
             v = [[over(runs[b, s, d], y) for s in SEEDS] for y in (25, 50, 100)]
             lo, hi = FORECAST[b][d]
-            out.append(f"| {b} | {d} | {say(v[0], 1)} | {say(v[1], 1)} | {say(v[2], 1)} | {lo} to {hi} | {'held' if lo <= np.mean(v[2]) <= hi else 'MISSED'} |")
+            out.append(f"| {b} | {d} | {say(v[0], 1)} | {say(v[1], 1)} | {say(v[2], 1)} | {lo} to {hi} | {'held' if lo <= np.mean(v[2]) <= hi else 'MISSED'} | {say([100 * (runs[b, s, d]['cover'][-1][far] >= WOODED).mean() for s in SEEDS], 1)} |")
     out += ["", "## Stems past 2 m a ha of open ground after 100 years", "", "| bog | deer | all | of no deer's on the same bog | on ground dry in both | of no deer's there | first kinds | holly | beech |", "|" + "---|" * 9]
     for b in BOGS:
         for d in DEER:
