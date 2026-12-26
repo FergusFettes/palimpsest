@@ -5,6 +5,12 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
+import shutil
+import sys
+import threading
+import uuid
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from pathlib import Path
 
@@ -17,6 +23,7 @@ from wold.engine import storm
 from wold.engine.params import VALUE
 
 from ..parts import YEAR, Grid, Process
+from .cuts import HOME, OUT
 from .layers import BEDROCK, HABITAT, SUPERFICIAL, classes, layer, shared, slope_deg
 
 TREE_FIELDS = ("site_fraction", "tas", "pr", "pet", "t_cold", "t_warm", "gdd5", "gdd55", "moisture", "aet_pet_tm",
@@ -148,7 +155,7 @@ class Island(GroundPart):
             WealdGrid(n, n, self.grid.cell_m, land=land), t_mean=self.values["t_sea"] + syn.LAPSE * elev, t_amp=6.0,
             precip=self.values["rain"] * (1 + elev / 1000), soil_depth=depth, site_fraction=frac, elevation=elev,
             classes=self.classes)
-        f = g.forcing(range(0, 1))
+        f = g.forcing(range(1))
         return {k: f[k][0] for k in TREE_FIELDS if k != "rsds"} | {"rsds": np.full(self.grid.shape, SUN), "elevation": elev, "cell_soil_depth": depth}
 
     def steepness(self):
@@ -172,8 +179,59 @@ class Island(GroundPart):
 
 # ---- wold cut --------------------------------------------------------------------------------------------
 
-STORE = Path("natural").expanduser()
-FINE = Path("fine").expanduser()
+STORE = Path(os.environ.get("PALIMPSEST_STORE") or OUT / "gb-68f4a91/natural").expanduser()  # the national 1 km store of this machine; where there is none, `store` gets the published one
+FINE = OUT / "fine"
+_getting = threading.Lock()
+
+
+def store() -> Path:
+    """The national 1 km store: this machine's own, or wold's published one, fetched once into the cache."""
+    if (STORE / "open/manifest.json").exists():
+        return STORE
+    if os.environ.get("PALIMPSEST_STORE"):
+        raise FileNotFoundError(f"PALIMPSEST_STORE is {STORE}, which holds no wold store")
+    with _getting:
+        return _published()
+
+
+def _published(home=HOME) -> Path:
+    """wold's national store as published on Hugging Face, every file held to the checksum its release gives. No network is asked once it is here."""
+    import requests
+    from wold import hub
+
+    given = os.environ.get("WOLD_DATA")
+    if given and (Path(given).expanduser() / "release.json").is_file():
+        return Path(hub.data().store)
+    out = home / "store" / f"{(given or hub.REPO).replace('/', '-')}-{hub.VERSION}"
+    if (out / "open/manifest.json").exists():
+        return out
+    try:
+        d = hub.data()
+        inside = d.store.removeprefix(f"{d.root}/") + "/"
+        files = [f for f in d.about["files"] if f["path"].startswith(inside)]
+        print(f"palimpsest: fetching wold's map of Britain, {sum(f['bytes'] for f in files) / 1e6:.0f} MB, this once; it is kept in {out}", file=sys.stderr, flush=True)
+        part = out.with_name(f".part-{uuid.uuid4().hex[:8]}")
+
+        def get(f):
+            r = requests.get(f"{d.root}/{f['path']}", timeout=60)
+            r.raise_for_status()
+            if hashlib.sha256(r.content).hexdigest() != f["sha256"]:
+                raise ValueError(f"{f['path']} does not match its release's checksum")
+            p = part / f["path"].removeprefix(inside)
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_bytes(r.content)
+
+        try:
+            with ThreadPoolExecutor(8) as ex:
+                list(ex.map(get, files))
+            part.rename(out)
+        finally:
+            shutil.rmtree(part, ignore_errors=True)
+    except (requests.RequestException, ValueError) as e:
+        raise FileNotFoundError(f"no map of Britain on this machine, and wold's published one could not be fetched: {e}") from e
+    return out
+
+
 FINE_BOXES = {"humber_fine": ("humber", (480000, 418000, 490000, 428000)),
               "lakes_fine": ("lake_district", (327000, 507000, 337000, 517000))}
 LETTERS = "ABCDEFGHJKLMNOPQRSTUVWXYZ"
@@ -189,10 +247,11 @@ def corner(ref: str) -> tuple[int, int]:
     return e * 100_000 + int(r[2]) * 10_000, n * 100_000 + int(r[3]) * 10_000
 
 
-def overview(root=STORE) -> tuple[dict, list]:
+def overview(root=None) -> tuple[dict, list]:
     """Britain at 1 km, for choosing a place: height in m above -100, and land that is not water."""
     import wold
 
+    root = root or store()
     m = json.loads((Path(root) / "open/manifest.json").read_text())
     f = wold.fetch(m["bounds"], "open", root, groups=("static",)).fields
     z = np.nan_to_num(f["elevation"])
@@ -201,9 +260,10 @@ def overview(root=STORE) -> tuple[dict, list]:
         np.round(255 * np.nan_to_num(f["land_fraction"]) * (1 - np.nan_to_num(f["open_water_fraction"]))).astype("u1")]
 
 
-def land_in(box, root=STORE) -> bool:
+def land_in(box, root=None) -> bool:
     import wold
 
+    root = root or store()
     x0, y0, x1, y1 = json.loads((Path(root) / "open/manifest.json").read_text())["bounds"]
     b = [max(x0, box[0] // 1000 * 1000), max(y0, box[1] // 1000 * 1000), min(x1, -(-box[2] // 1000) * 1000), min(y1, -(-box[3] // 1000) * 1000)]
     return b[0] < b[2] and b[1] < b[3] and bool((wold.fetch(b, "open", root, groups=("static",)).fields["land_fraction"] > 0.05).any())
@@ -232,9 +292,9 @@ class WoldGround(GroundPart):
     bp = None  # the date its weather is of, if not today
 
     @classmethod
-    def square(cls, ref="SE82", km=10, root=STORE):
+    def square(cls, ref="SE82", km=10, root=None):
         x, y = corner(ref)
-        return cls(root, (x, y, x + km * 1000, y + km * 1000), f"{km} km from {ref}")
+        return cls(root or store(), (x, y, x + km * 1000, y + km * 1000), f"{km} km from {ref}")
 
     @classmethod
     def fine(cls, world, cell_m, root=FINE):
@@ -389,7 +449,7 @@ class WoldGround(GroundPart):
     def scenery(self):
         from . import scenery
 
-        ctx, arrays = scenery.around(self.box, STORE)
+        ctx, arrays = scenery.around(self.box, store())
         t = self.raw_tile.fields
         water = t["site_fraction[class]"][..., [c.treeless for c in self.classes]].sum(-1)
         return dict(around=ctx, rivers=scenery.rivers(ctx["box"]), names=scenery.names(ctx["box"]), origin=[self.box[0], self.box[3]]), [

@@ -121,7 +121,7 @@ def test_the_seed_that_lands_is_the_seed_that_is_sent(monkeypatch):
     monkeypatch.setattr(Model, "phase_b", lambda self, state, dens, *a, **k: got.append(dens) or establish(self, state, dens, *a, **k))
     w = build(ISLAND | {"drift": {"edges": [], "amount": {"seeds": 3.0}, "mix": {"oak": 1, "birch": 2}}})
     t, land = w.parts[1], w.grid.land
-    f = {k: v[0] for k, v in t.runner.forcing(range(0, 1)).items()}
+    f = {k: v[0] for k, v in t.runner.forcing(range(1)).items()}
     got.clear()
     t.runner.model.step(t.trees, f, 0, t.runner.params, 1, t.runner.gcell)
     sent = t.arriving[land][:, None, :]

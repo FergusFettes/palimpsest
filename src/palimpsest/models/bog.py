@@ -7,7 +7,8 @@ from pathlib import Path
 
 import numpy as np
 
-OUT = Path("out").expanduser()
+from .cuts import OUT
+
 SQUARES = OUT / "gb-a1ade48-coast/natural"  # the national squares and what their peat was grown on
 INPUTS = OUT / "peat-nation-a1ade48-coast/in-sea-open.npz"
 BOUNDS = {"dry": "bogs-in-parts-by-cell-a1ade48-coast", "wet": "peat-usual-by-cell-a1ade48-coast"}

@@ -2,6 +2,7 @@
 
 import numpy as np
 import pytest
+from have import needs_maps as have_raw
 
 from palimpsest.build import build, replay, settle, title
 from palimpsest.commands import Paint
@@ -9,7 +10,6 @@ from palimpsest.models import cuts, places
 from palimpsest.models.ground import STORE
 from palimpsest.parts import YEAR
 
-have_raw = pytest.mark.skipif(not STORE.exists() or not (cuts.RAW[1] / "os_terrain50").exists(), reason="no wold data on this machine")
 AFFRIC = dict(world="place", size=250, box=[218000, 820000, 222000, 824000], name="Glen Affric")
 
 

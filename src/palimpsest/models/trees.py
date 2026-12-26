@@ -44,7 +44,7 @@ FALLEN_PER = 2.0  # stems per ha a century to one step of the map of storm-felle
 AGES = 8  # ages drawn from a range
 LONGEST = 800  # years a growth curve runs
 OPENED = 24  # ages a box opened from a history starts with
-I = {k: i for i, k in enumerate(RAW)}
+I = {k: i for i, k in enumerate(RAW)}  # noqa: E741
 SIZES = (0, 6, 17, 27, 37, 47, 57, 67, 77, 88)  # cm; the lower ends of ten groups of trunks, between the size classes of the 20-class trees
 STOPS = {"grows": ("Grows here", "#2f7d4f"), "cold": ("Too cold", "#4a7fb5"), "dry": ("Too dry", "#d9a441"), "wet": ("Too wet", "#6a5a9c"),
          "full": ("Would grow, but trees cover half the cell or more", "#9aa89a"), "seed": ("Would grow, but no seed gets here", "#c9654f"), "room": ("Would grow, and has room and seed", "#cfe0a8")}
@@ -391,7 +391,7 @@ class Trees(Process):
         m, key = self.runner.model, tuple(id(v) for v in (*self.ground.now.values(), *self.ground.usual.values()))
         if getattr(self, "_vigour", (None,))[0] != key:
             with jax.enable_x64(self.precision == "float64"):
-                f = {k: v[0] for k, v in self.runner.forcing(range(-1, 0) if self.ground.yearly else range(0, 1)).items()}
+                f = {k: v[0] for k, v in self.runner.forcing(range(-1, 0) if self.ground.yearly else range(1)).items()}
                 p = m.live(self.runner.params)
                 sun = rates.light_response(1.0, p["lc"]) if m.cfg.light_curve == "weald" else rates.light_response_94(1.0, p["kla94"])
                 line = {"drought_line": True, "drought_line_entry": m.cfg.drought_entry == "line"} if m.cfg.drought_form == "line" else {}

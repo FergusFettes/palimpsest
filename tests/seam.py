@@ -4,14 +4,10 @@
 import inspect
 
 import numpy as np
-import pytest
+from have import needs_records as have
 
-from palimpsest.build import build, load, replay
-from palimpsest.models.cuts import RAW as FILES
-from palimpsest.models.ground import STORE
+from palimpsest.build import build, load
 from palimpsest.parts import YEAR
-
-have = pytest.mark.skipif(not (STORE.exists() and (FILES[0] / "terraclimate").exists()), reason="no wold store or weather records on this machine")
 
 SENT = {  # what we hand weald: its unit, and its axes beyond year, row and column
     "tas": ("degC", "month"), "pr": ("mm", "month"), "pet": ("mm", "month"), "gdd55": ("degC d", ""), "aet_pet_tm": ("0-1", "class"),
@@ -64,7 +60,7 @@ def test_a_small_world_of_all_three(tmp_path):
     parts = {p.name: p for p in w.parts}
     t = parts["trees"]
     w.advance(6 * YEAR)
-    f = {k: v[0] for k, v in t.ground.forcing(range(0, 1)).items()}
+    f = {k: v[0] for k, v in t.ground.forcing(range(1)).items()}
     land = w.grid.land
     assert -15 < f["tas"][land].min() and f["tas"][land].max() < 30 and 200 < f["pr"][land].sum(-1).mean() < 4000
     assert f["aet_pet_tm"].min() >= 0 and f["aet_pet_tm"].max() <= 1.0001 and f["water_depth"].shape[-1] == 12 and f["water_depth"].max() <= 10

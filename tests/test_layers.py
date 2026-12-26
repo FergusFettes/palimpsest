@@ -1,5 +1,6 @@
 import numpy as np
 import pytest
+from have import needs_records
 
 from palimpsest.build import build
 from palimpsest.commands import Experiment
@@ -63,6 +64,7 @@ def test_river_length_adds_up_and_splits():
     assert np.allclose(up, [1, 2, 2, 2.5, 3])
 
 
+@needs_records
 def test_the_ground_inside_a_cell_adds_up_to_the_cell():
     """Expect shares of ground that sum to 1, trunk area that sums to what the map shows, and every stem in one group of sizes."""
     from palimpsest.build import build
@@ -82,6 +84,7 @@ def test_the_ground_inside_a_cell_adds_up_to_the_cell():
             t.inside(bad)
 
 
+@needs_records
 def test_what_stops_a_species_is_told_by_cell():
     """Expect "grows" just where it does, "no seed" for one sent none, and the limit weald names where growth fails."""
     from palimpsest.build import build

@@ -316,6 +316,8 @@ def handler(hub: Hub, port: int):
             except (ValueError, TypeError) as e:
                 self.reply(400, str(e).encode(), "txt")
             except Exception as e:
+                if isinstance(e, ModuleNotFoundError) and e.name == "wights":
+                    return self.reply(400, b"deer and wolves need wights, which is not installed here: uv sync --extra deer", "txt")
                 traceback.print_exc()
                 self.reply(500, f"The simulator failed: {type(e).__name__}. The server's output has the details.".encode(), "txt")
 

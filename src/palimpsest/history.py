@@ -116,7 +116,7 @@ def add_events(path: Path, rows: list[dict]):
             np.lib.format.write_array(f, a, allow_pickle=False)
 
 
-def drowned(h: "History", peat: str = "peat_depth", least_m: float = 0.3, least_km2: float = 25) -> list[dict]:
+def drowned(h: History, peat: str = "peat_depth", least_m: float = 0.3, least_km2: float = 25) -> list[dict]:
     """Peatland that was land in one frame and not in the next, a row for each patch that touches."""
     from scipy.ndimage import label
 
@@ -139,7 +139,7 @@ def drowned(h: "History", peat: str = "peat_depth", least_m: float = 0.3, least_
     return rows
 
 
-def arrivals(h: "History", least: float = 5, least_km2: float = 25, layers: str = "share_") -> list[dict]:
+def arrivals(h: History, least: float = 5, least_km2: float = 25, layers: str = "share_") -> list[dict]:
     """The first frame in which a tree has `least` or more, in the unit of its layer, on `least_km2` of a 100 km square, for those not there at the start.
     layers: how the keys of the layers to read begin."""
     cell, m, years = h.cell.astype("i8"), h.head["cell_m"], h.years
@@ -212,7 +212,7 @@ class History:
             ok = land & (a != x["none"]) if "none" in x else land
             n = ok.sum(1)
             s = np.where(ok, a, 0).sum(1, dtype="f8")
-            out[k] = [x["lo"] + x["step"] * float(v / m) if m else None for v, m in zip(s, n)]
+            out[k] = [x["lo"] + x["step"] * float(v / m) if m else None for v, m in zip(s, n, strict=True)]
         return out
 
     def about(self) -> dict:

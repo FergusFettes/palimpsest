@@ -9,7 +9,7 @@ from pathlib import Path
 import numpy as np
 
 from .models import scenery
-from .models.ground import STORE
+from .models.ground import store
 from .models.layers import BEDROCK, HABITAT, MISSING, SUPERFICIAL, classes, layer
 
 HEADINGS = {"Climate": "Today's climate", "Water": "Today's water", "Ground": "Today's ground"}
@@ -49,10 +49,11 @@ def _layers(f, m):
 
 
 @lru_cache(maxsize=1)
-def britain(root=STORE) -> tuple[dict, dict]:
+def britain(root=None) -> tuple[dict, dict]:
     """(head, arrays by key): layers as a national run has them, but of one frame, north row first. Some seconds, once."""
     import wold
 
+    root = root or store()
     m = json.loads((Path(root) / "open/manifest.json").read_text())
     box, layers, arrays = m["bounds"], [], {}
     f = wold.fetch(box, "open", root, groups=("static", "climate", "habitat")).fields

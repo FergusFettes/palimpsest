@@ -1,7 +1,7 @@
 # palimpsest
 
 Runs separate land models together as one world, takes commands from players and simulated actors, and shows it
-live. Trees come from [weald](https://github.com/FergusFettes/weald), ground from [wold](https://github.com/FergusFettes/wold) and deer from [wights](https://github.com/FergusFettes/wights), each pinned to a commit in `pyproject.toml`.
+live. Trees come from [weald](https://github.com/FergusFettes/weald), pinned to a commit in `pyproject.toml`; ground from [wold](https://github.com/FergusFettes/wold), on PyPI as `wold-ground`; and deer from [wights](https://github.com/FergusFettes/wights), which is optional: `uv sync --extra deer`. Without it worlds have no deer or wolves.
 It holds no biology or hydrology of its own.
 
 ```sh
@@ -14,8 +14,8 @@ uv run pytest
 ```
 
 **Places.** Search for a name or a grid reference, or drag the box on the map of Britain, and choose 100 m, 250 m or 1 km cells, up to
-40,000 of them. 1 km cells are read from ``. Finer ground is cut by wold when it is first asked for, in 10 to 40
-seconds and without the network, from the files in `wold/data/raw/` and `sim/data/raw/`. Cuts and the name index are kept in
+40,000 of them. 1 km cells are read from this machine's own wold store if it has one, else from [wold's published data](https://huggingface.co/datasets/fergusfettes/wold-gb), 190 MB, fetched once. Finer ground is cut by wold when it is first asked for, in 10 to 40
+seconds and without the network, from raw maps on this machine; so do recorded weather, rivers and place names need them (see *Data*). Cuts and the name index are kept in
 `~/.cache/palimpsest/` (`PALIMPSEST_CACHE`), which may be deleted. They use 50 m terrain, leave out reservoirs, drains and canals, and follow rivers 20 km outside
 the box, so a river that rises further away comes out too small. Climate has no detail below 1 km. The island is invented. **Models:** `light` has 10 diameter classes that keep the mean size of their stems, as weald's joined runs do now; `shared` has the 20 of before 24 December 2026, `full` has 40 of that kind, `height` has 20 height classes and weald's rules from before 22 December 2026;
 on the island `light` also drops the mix of dry and wet ground inside a cell.
@@ -50,7 +50,7 @@ invented. Climate layers show the year or one month. Missing geology is hatched,
 species to map it alone. Space plays, 1 to 6 choose a tool, `[` and `]` or the slider set the brush. Dragging moves the map when inspecting and works the brush otherwise (Shift moves the map). A brush larger than a cell
 makes *Inspect* average what is inside it; the wheel zooms, 0 shows the whole square.
 Rivers, names and the land outside the square are pictures: the model never reads them. Rivers and names come from the Ordnance Survey
-files in `wold/data/raw/`, and are left out if those are absent.
+files among the raw maps, and are left out if those are absent.
 
 **Storms.** Off unless chosen when a world is made (`--disturbance storm`, or `storm+fire`); they then replace weald's random reset. wold gives each year's strongest gust,
 one draw for the whole map, stronger where the land stands into the wind. weald fells stems by the load on the crown, less what taller neighbours shelter, against the roots' hold (after ForestGALES). Edges of a wood get no extra wind yet, and which species fall first is not to be trusted.
@@ -106,9 +106,23 @@ up to a hectare with straight sides. The page blends dots across cell edges; *Sh
 
 [docs/interfaces.md](docs/interfaces.md) says how to plug something in.
 
+## Data
+
+The island needs none. With nothing set, real places work at 1 km with the average year: `--world britain --weather average`, or *Average year, repeated* on the page. The rest needs files that are not fetched here; wold's README says how to get them.
+
+| Variable | Names | If unset |
+|---|---|---|
+| `PALIMPSEST_CACHE` | what is made or fetched, and may be deleted | `~/.cache/palimpsest` |
+| `PALIMPSEST_STORE` | a national 1 km store | `gb-68f4a91/natural` in `WOLD_OUT`, else the published one |
+| `WOLD_OUT` | the folder of what wold has made here: stores, river lines, bogs | `wold/` in the cache |
+| `WOLD_RAW_PATH` | folders of raw maps and weather records, colon separated | `raw/` in the cache |
+| `WOLD_DATA` | another release of wold's data, as wold reads it | the one this wold was made with |
+
+`tools/` holds records of what was run, kept as they ran. They also name `SCRATCH`, `TREES` (a folder of git worktrees), `RANNOCH`, `REPORTS`, `LOOK` (a script that runs a line on the rented machine), and `WEALD_AT`, `WOLD_AT`, `SIM_AT`, `PALIMPSEST_AT` for checkouts.
+
 ## Tests
 
-`uv run pytest` runs everything, in some 15 minutes; it needs wold's store and raw files on this machine and skips what they are missing for. `uv run palimpsest cards` scores fire and outside seed (`checks/`; `--slow` for the longer ones).
+`uv run pytest` runs everything, in some 15 minutes; it fetches nothing, and skips what needs wold's store, raw files or wights where they are missing. `uv run palimpsest cards` scores fire and outside seed (`checks/`; `--slow` for the longer ones).
 
 ## Results and sources
 

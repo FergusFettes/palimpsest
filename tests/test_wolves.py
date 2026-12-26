@@ -1,6 +1,7 @@
 """wights' wolves let loose on our deer."""
 
 import pytest
+from have import needs_records
 
 from palimpsest.build import build, load, replay
 from palimpsest.commands import Experiment
@@ -65,6 +66,7 @@ def test_the_ends_are_named_and_no_others():
         build(ISLAND | {"wolves": "lots"})
 
 
+@needs_records
 def test_the_page_is_told_of_each_pack_and_each_year_of_wolves():
     """Expect where a pack's ground lies and how many are in it, a year a packet while there are wolves, and that year's wolves and kills beside the weather."""
     import json

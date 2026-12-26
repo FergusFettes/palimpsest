@@ -4,9 +4,9 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
-from from_national import write  # noqa: E402
+from from_national import write
 
-from palimpsest.history import History  # noqa: E402
+from palimpsest.history import History
 
 
 def frames(folder, unit):

@@ -3,7 +3,16 @@ import threading
 import numpy as np
 import pytest
 
-from palimpsest.history import FOLDER, History, Writer, add_events, arrivals, drowned, histories, pack_events
+from palimpsest.history import (
+    FOLDER,
+    History,
+    Writer,
+    add_events,
+    arrivals,
+    drowned,
+    histories,
+    pack_events,
+)
 
 LAND = np.array([[[0, 1, 1], [0, 1, 0]], [[1, 1, 0], [0, 1, 0]]], bool)
 HEAD = dict(years_bp=[200, 100], land=LAND, west=1000, north=5000, cell_m=1000, title="Small", credit="made up", faults="made up")

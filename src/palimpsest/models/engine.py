@@ -8,7 +8,6 @@ from __future__ import annotations
 import inspect
 import math
 from collections import deque
-from pathlib import Path
 
 import numpy as np
 from weald.ground.synthetic import MONTH_DAYS
@@ -16,7 +15,7 @@ from weald.processes import water as rules
 
 from ..parts import YEAR, Process
 from .cuts import HOME, RAW
-from .ground import STORE
+from .ground import store
 from .scenery import LINES, checked
 
 ROOTED_M = 1.5  # wold's: ground without a water table counts as twice this deep
@@ -98,15 +97,21 @@ class Water(Process):
             places, where = self.squares.places, (self.squares.bounds, 1000, self.squares.rows, self.squares.columns)
         self.rain, self.record, self.off_km, self.picks, self.stream, raw = rain, None, 0.0, {}, None, Raw(list(RAW), download=False)
         if weather == "recorded" or streams != "river":
-            lon, lat, self.off_km = nearest(box)
-            series = terraclimate(raw, lon, lat)
+            try:
+                lon, lat, self.off_km = nearest(box)
+                series = terraclimate(raw, lon, lat)
+            except (ValueError, MissingRaw):
+                if weather == "recorded" or streams:
+                    raise
+                streams = "river"  # the average year needs no record but to limit what streams lend
+        if weather == "recorded" or streams != "river":
             if rain == "haduk":
                 series |= {"pr": haduk_rain(raw, (box[0] + box[2]) / 2, (box[1] + box[3]) / 2, int(series["years"][0]), int(series["years"][-1]))["pr"]}
             record = Record.of([series])
             self.record = record if weather == "recorded" else None
         if streams != "river":
             try:
-                self.stream = limits(places, *where, record, checked(LINES), STORE, raw, cache=HOME / "streams")
+                self.stream = limits(places, *where, record, checked(LINES), store(), raw, cache=HOME / "streams")
                 places.near = self.stream.near
             except (FileNotFoundError, MissingRaw):
                 if streams:

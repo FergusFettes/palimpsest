@@ -164,7 +164,7 @@ def test_vigour_is_wealds_own_reduction_of_growth(wet_rule):
     t = w.parts[1]
     m, p = t.runner.model, t.runner.params
     m.cfg = dataclasses.replace(m.cfg, wet_rule=wet_rule)
-    f = {k: v[0] for k, v in t.runner.forcing(range(0, 1)).items()}
+    f = {k: v[0] for k, v in t.runner.forcing(range(1)).items()}
     live = m.live(p)
     drv = m._rates(t.trees, f, live)[5]
     _, reduced = get("growth", "optimum_times_reduction").fn(1.0, 1.0, drv, live, m.cfg.combine, m.cfg.light_curve)

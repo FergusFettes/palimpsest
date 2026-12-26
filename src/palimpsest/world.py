@@ -22,9 +22,18 @@ from pathlib import Path
 import numpy as np
 
 from .actors import POLICIES, view_of
-from .commands import Account, Blow, Command, Drift, Experiment, Light, Paint, Refused, judge
+from .commands import (
+    Account,
+    Blow,
+    Command,
+    Drift,
+    Experiment,
+    Light,
+    Paint,
+    Refused,
+    judge,
+)
 from .parts import YEAR, Board, Fields, Grid, Process, painted
-
 
 FORMAT = 3  # of a saved run. 1 kept the water inside the trees; under 2, both until 24 December 2026, the light trees were what is now called shared
 

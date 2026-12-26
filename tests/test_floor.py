@@ -2,6 +2,7 @@
 
 import numpy as np
 import pytest
+from have import needs_wights
 
 from palimpsest.build import build, load, replay
 from palimpsest.models.ground import STORE
@@ -28,6 +29,7 @@ def run(years, **more):
     return w, np.array(out)
 
 
+@needs_wights
 def test_ten_years_of_heavy_deer_then_none_the_grass_falls_and_comes_back():
     alone = run(20, deer=0)[1]
     w, bitten = run(10, deer=1400, held=40)
@@ -41,6 +43,7 @@ def test_ten_years_of_heavy_deer_then_none_the_grass_falls_and_comes_back():
     assert (np.diff(share[:, 0]) > -1e-3).all() and np.allclose(share[-1], 1, atol=0.01)
 
 
+@needs_wights
 def test_what_is_eaten_is_gone_from_the_floor_and_only_once():
     """Month by month: what stood, and grew, less what was lost and eaten, is what weald's plants hold next, and what the herd says stands."""
     w = build(ISLAND | dict(deer=round(15 * KM2)))
@@ -61,6 +64,7 @@ def test_what_is_eaten_is_gone_from_the_floor_and_only_once():
         assert (left[..., live] >= least[..., live] - 0.02).all()  # and once
 
 
+@needs_wights
 def test_a_world_with_weald_s_floor_is_kept_and_goes_on_the_same(tmp_path):
     a = build(ISLAND | dict(deer=200, browsing="scottish"))
     a.advance(30)
@@ -73,6 +77,7 @@ def test_a_world_with_weald_s_floor_is_kept_and_goes_on_the_same(tmp_path):
     assert replay(tmp_path / "x.npz")[1]
 
 
+@needs_wights
 def test_trees_do_not_feel_whose_floor_the_deer_eat_when_none_are_there():
     a, b = (build(ISLAND | dict(deer=0, floor=v)) for v in ("", "weald"))
     for w in (a, b):
@@ -81,6 +86,7 @@ def test_trees_do_not_feel_whose_floor_the_deer_eat_when_none_are_there():
     assert all(np.array_equal(A[k], B[k]) for k in A)
 
 
+@needs_wights
 def test_the_first_deer_find_the_floor_of_the_wood_that_was_set_down():
     wood = {"time": 0, "area": {"shape": "all"}, "how": {"mode": "replace", "amount": {"cover": 60}, "mix": [{"what": "oak", "share": 1, "ages": [80, 120]}]}}
     bare, w = build(ISLAND | dict(deer=0)), build(ISLAND | dict(deer=0, start=[wood]))

@@ -2,6 +2,7 @@
 
 import numpy as np
 import pytest
+from have import needs_maps
 
 from palimpsest.build import build
 from palimpsest.commands import Drift
@@ -41,6 +42,7 @@ def test_every_range_names_its_source_and_every_species_has_one():
     assert set(w.parts[1].taxa) == set(LIMITS) | set(EVERYWHERE)
 
 
+@needs_maps
 def test_no_beech_comes_to_the_lakes_unless_asked_and_an_island_is_nowhere():
     w = build(dict(world="lakes_fine", size=250, precision="float32"))
     t, n = w.parts[1], lambda: np.asarray(w.parts[1].trees["n"]).sum((0, 1, 2, 4))

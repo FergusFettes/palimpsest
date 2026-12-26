@@ -6,12 +6,13 @@ import zlib
 
 import numpy as np
 import pytest
+from have import needs_wights
 
 from palimpsest.build import build, load, replay
 from palimpsest.commands import Experiment, Light
 from palimpsest.models import fire
-from palimpsest.models.ground import STORE
 from palimpsest.models.fire import Weather, ellipses, moisture, spread, through
+from palimpsest.models.ground import STORE
 from palimpsest.parts import YEAR
 
 PINE, LEAF, HEATH = np.eye(3)
@@ -204,6 +205,7 @@ def test_the_reset_and_fire_cannot_both_be_on():
     assert all(d == was for d, was in used.items())
 
 
+@needs_wights
 def test_off_means_off():
     w = build(dict(world="island", size=32))
     assert [p.name for p in w.parts] == ["ground", "trees", "deer"] and not {"burned", "dtr", "cover_needle"} & set(w.board.past)
@@ -236,6 +238,7 @@ def test_the_page_gets_fire_and_can_light_one(tmp_path):
     assert not Live(dict(world="island", size=32)).head()[0]["can_light"]
 
 
+@needs_wights
 @pytest.mark.parametrize("floor", ("", "weald"))
 def test_burnt_heather_and_grass_are_no_food_for_deer(monkeypatch, floor):
     """Expect less standing where it burned, by near the share that did, none lost where it did not, and the food back in some years."""
