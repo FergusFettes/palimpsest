@@ -1,7 +1,7 @@
 <script lang="ts">
   // What the run has over the whole country, or at a kept place: the same table and the same chart for both.
   import Ground from "./Ground.svelte";
-  import { line, means, type About, type Run } from "./playback";
+  import { line, means, small, type About, type Run } from "./playback";
   import Through, { type Kind } from "./Through.svelte";
   import { cap, fmt, sum, toRef, words } from "./util";
 
@@ -56,12 +56,20 @@
 {/snippet}
 
 <section class="here" aria-label="What the run has here">
-  <header><h3>{spot ? (spot.e >= 0 && spot.n >= 0 && spot.e < 700 && spot.n < 1300 ? toRef((spot.e / 10) | 0, (spot.n / 10) | 0) : "Here") : ready ? cap(ready.whose || "the whole run") : "The whole country"}<small>{words(H.years_bp[frame])}</small></h3>
-    {#if spot}<button class="b sm" title="Let go of this place (Esc)" onclick={close}>Whole country</button>{/if}</header>
+  <header><h3>{spot ? (spot.e >= 0 && spot.n >= 0 && spot.e < 700 && spot.n < 1300 ? toRef((spot.e / 10) | 0, (spot.n / 10) | 0) : "Here") : ready ? cap(ready.whose || "the whole run") : small(H) ? "All of this map" : "The whole country"}<small>{words(H.years_bp[frame])}</small></h3>
+    {#if spot}<button class="b sm" title="Let go of this place (Esc)" onclick={close}>{small(H) ? "Whole map" : "Whole country"}</button>{/if}</header>
   {#if failed}<p>{failed}</p>
+  {:else if !place && H.told}
+    {const told = $derived(H.told!), group = $derived(H.layers.find((l) => l.key === key)?.group)}
+    <p><b>{told.what}.</b> {told.how}</p>
+    <table><thead><tr><th>{group}</th>{#each told.when as t (t)}<th class="n">{t}</th>{/each}</tr></thead><tbody>
+      {#each H.layers.filter((l) => l.group === group && told.by[l.key]) as l (l.key)}
+        <tr class={{ on: key === l.key }} title="Show it on the map" tabindex="0" onclick={() => choose(l.key)} onkeydown={(e) => { if (e.key === "Enter") choose(l.key); }}><td>{l.label.split(",")[0]}</td>{#each told.by[l.key] as [m, lo, hi], i (i)}<td class="n" title="{lo} to {hi}">{fmt(m, m && m < 10 ? 1 : 0)}%{#if hi > lo}<small class="range">{fmt(lo, hi < 10 ? 1 : 0)}–{fmt(hi, hi < 10 ? 1 : 0)}</small>{/if}</td>{/each}</tr>
+      {/each}
+    </tbody></table>
   {:else if over}<p>{over}{words(over.includes("ends") ? H.years_bp.at(-1)! : H.years_bp[0])}.</p>
   {:else if where === -1}<p>Sea all through this run.</p>
-  {:else if !ready}<p>{place ? "Reading this place…" : "Adding up the whole country…"}</p>
+  {:else if !ready}<p>{place ? "Reading this place…" : small(H) ? "Adding up the map…" : "Adding up the whole country…"}</p>
   {:else}
     {#if facts.length}<div class="tell">{#each facts as [v, what] (what)}<div><b>{v}</b><small>{what}</small></div>{/each}</div>{/if}
     {#if !dry}<p>Sea or ice in this year.</p>{/if}

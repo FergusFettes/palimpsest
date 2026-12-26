@@ -3,7 +3,7 @@
   import Icon from "./Icon.svelte";
   import PastMap from "./PastMap.svelte";
   import { ask } from "./server";
-  import { local, nation, open, outlines, spots, withToday, type Entry, type Event, type Run } from "./playback";
+  import { local, nation, open, outlines, small, spots, withToday, type Entry, type Event, type Run } from "./playback";
   import { app } from "./app.svelte";
   import { nav } from "./nav.svelte";
   import { dice, fmt, toRef, words } from "./util";
@@ -88,7 +88,8 @@
     await need(run);
     const ls = got[run]?.h.layers;
     if (!ls) return;
-    const want = key ?? sides[k]?.key;
+    const want = key ?? sides[k]?.key, was = got[sides[k]?.run ?? ""];
+    if (was && was.name !== run && (small(was.h) || small(got[run].h))) setTimeout(() => nav.fly(nav.whole, 900), 150);
     sides[k] = { run, key: ls.some((l) => l.key === want) ? want! : ls[0].key };
     tops = tops.filter((n) => n !== run);
     put(address());

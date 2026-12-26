@@ -8,7 +8,7 @@
   import Strip from "./Strip.svelte";
   import Through from "./Through.svelte";
   import Pinned from "./Pinned.svelte";
-  import { DIFF, draw, frameAt, drawLess, floor, layer, less, line as history, means, oldAt, oldLand, oldPicture, read, type Entry, type Event, type Run, type Spot as Ground } from "./playback";
+  import { DIFF, draw, frameAt, drawLess, floor, layer, less, line as history, means, oldAt, oldLand, oldPicture, read, small, type Entry, type Event, type Run, type Spot as Ground } from "./playback";
   import { RAMPS } from "./ramps";
   import { fmt, sum, toRef, words } from "./util";
 
@@ -123,6 +123,10 @@
   $effect(() => {
     if (!w || !h) return;
     const low = solo ? 100 : 0, z = Math.min(w / 640, (h - low) / 1240) * 0.97, aside = thin ? (solo ? 118 : 162) : 0, whole = { x: 368 + aside / z, y: 612 - low / 2 / z, s: z }; // Great Britain, clear of the panels
+    if (small(H)) { // or the run's own ground
+      const wide = H.nx * km, high = H.ny * km, s = Math.min((w - (solo ? 640 : 40)) / wide, (h - (solo ? 260 : 200)) / high) * 0.9;
+      Object.assign(whole, { x: H.west / 1000 + wide / 2 - (solo ? 50 / s : 0), y: H.north / 1000 - high / 2 - (solo ? 40 : 60) / s, s });
+    }
     nav.whole = whole;
     if (!view.s) nav.view = whole;
     if (!pic || pic.width !== H.nx || pic.height !== H.ny) { pic = document.createElement("canvas"); pic.width = H.nx; pic.height = H.ny; img = new ImageData(H.nx, H.ny); }
