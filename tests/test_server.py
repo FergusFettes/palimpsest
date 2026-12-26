@@ -240,3 +240,38 @@ def test_the_old_land_is_a_bit_for_each_cell_and_date(tmp_path):
     rest = raw[4 + n :]
     assert np.frombuffer(rest[:12], "<i4").tolist() == [0, 1, 3] and np.frombuffer(rest[12:18], "<i2").tolist() == [5, -3, 9]
     assert list(rest[18:]) == [0b11000000, 0b10000000, 0b11000000]
+
+
+def test_island_runs_come_fewest_deer_first_with_every_deer_kept(tmp_path):
+    """Expect the list in order of the deer let loose, the arrays back as kept, and a refusal for a name that is no run."""
+    from palimpsest.server import Hub
+
+    hub = Hub(tmp_path)
+    assert json.loads(hub.handle("/isles", {})[0]) == [] and json.loads(hub.handle("/menu", {})[0])["isles"] is False
+    (tmp_path / "islands" / "raw").mkdir(parents=True)
+    ground, deer = np.ones((2, 2, 3), "u1"), np.array([[0, 5, 2], [16384, 1, 32768]], "u2")
+    for start in (5, 0):
+        head = dict(start=start, seed=1, picks="low", box=[0, 0, 750, 500], cell=250, wights="a", taxa=["birch", "oak"], rows=[])
+        np.savez(tmp_path / "islands" / "raw" / f"1-low-{start}.npz", head=json.dumps(head), dry=ground[0] > 0, months=np.array([2, 1] + [0] * 10, "u4"), deer=deer, crowns=ground, lead=ground, over=ground.astype("u2"), grass=ground)
+    assert [r["start"] for r in json.loads(hub.handle("/isles", {})[0])] == [0, 5]
+    raw = zlib.decompress(hub.handle("/isle", {"name": "1-low-5"})[0])
+    n = int.from_bytes(raw[:4], "little")
+    head, rest = json.loads(raw[4 : 4 + n]), raw[4 + n :]
+    assert (head["nx"], head["ny"], head["frames"], head["colours"]) == (3, 2, 2, ["#b9c56a", "#6d7d2a"])
+    assert np.frombuffer(rest[:12], "<u4").tolist() == [2, 1, 0] and np.frombuffer(rest[48 + 12 + 24 :][:12], "<u2").tolist() == deer.ravel().tolist()
+    with pytest.raises(ValueError):
+        hub.handle("/isle", {"name": "../1-low-5"})
+
+
+def test_each_kept_run_is_listed_with_its_ground_and_dates(tmp_path):
+    """Expect west, south, east, north in metres, the square, and the first and last date; and new dates once the file is written again."""
+    from palimpsest.history import Writer
+    from palimpsest.server import Hub
+
+    (tmp_path / "histories").mkdir()
+    hub, at = Hub(tmp_path), tmp_path / "histories" / "isle.npz"
+    for years in ([9000, 8900], [9000, 8900, 8800]):
+        with Writer(at, years_bp=years, land=np.ones((len(years), 3, 2), bool), west=1000, north=9000, cell_m=500, title="Isle", credit="c", faults="f") as w:
+            w.layer(np.zeros((len(years), 6), "u1"), key="cover", label="Cover", lo=0, step=1, unit="%", max=100, ramp="green")
+        got = json.loads(hub.handle("/menu", {})[0])["histories"]
+        assert got == [dict(name="isle", title="Isle", frames=len(years), box=[1000, 7500, 2000, 9000], cell_m=500, begins=9000, ends=years[-1])]
