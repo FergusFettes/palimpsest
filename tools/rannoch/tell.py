@@ -90,6 +90,10 @@ def futures():
             m, y = (np.array([tall(runs[b, s, k], both).sum() for s in SEEDS]) for k in (d, 0))
             k = np.mean([tall(runs[b, s, d]) for s in SEEDS], 0)
             out.append(f"| {b} | {d} | {say(n)} | {say(n / z, 3)} | {say(m)} | {say(m / y, 3)} | " + ", ".join(f"{taxa[i]} {k[i]:.0f}" for i in np.argsort(-k)[:5] if k[i] >= 0.5) + f" | {k[taxa.index('holly')]:.2f} | {k[taxa.index('beech')]:.2f} |")
+    out += ["", "## Today's wood: % of it still wooded after 100 years", "", "| bog | " + " | ".join(f"{d} deer" for d in DEER) + " |", "|" + "---|" * 5]
+    for b in BOGS:
+        for name, on in (("all of it", some["wood"]), ("not on bog", some["wood"] & ~runs[b, 1, 0]["bog"]), ("on bog", dies[b])):
+            out.append(f"| {b}, {name} ({on.sum()} ha) | " + " | ".join(say([100 * (runs[b, s, d]["cover"][-1][on] >= WOODED).mean() for s in SEEDS]) for d in DEER) + " |")
     out += ["", "## When a tenth of the open ground is wooded (TOO EARLY: the 6 to 18 years from seed to 1.3 m are left out)", "", "| bog | " + " | ".join(f"{d} deer" for d in DEER) + " |", "|" + "---|" * 5]
     for b in BOGS:
         cells = []
