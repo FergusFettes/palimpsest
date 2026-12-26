@@ -3,16 +3,22 @@ name = "palimpsest-sim"
 version = "0.1.0"
 description = "Runs separate land models together as one world, with players, replay and a live viewer"
 readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
 authors = [
-    { name = "Fergus Fettes", email = "" }
+    { name = "Fergus Fettes" }
 ]
 requires-python = ">=3.12"
 dependencies = [
     "numpy>=2.5.5",
     "pyyaml>=6.0.5",
     "weald",
+    "wold-ground>=0.1.0",
+]
+
+[project.optional-dependencies]
+deer = [
     "wights",
-    "wold",
 ]
 
 [project.scripts]
@@ -27,7 +33,6 @@ module-name = "palimpsest"
 
 [tool.uv.sources]
 weald = { git = "ssh://git@github.com/FergusFettes/weald", rev = "a95d6a774845d2ea6bf2743db564925311200286" }
-wold = { git = "ssh://git@github.com/FergusFettes/wold", rev = "5b9a493ff3a16334998a20fac9fa7450c337db4f" }
 wights = { git = "ssh://git@github.com/FergusFettes/wights", rev = "2fa543e40463d4d582cafb8fa8ad8a1f2fdc2f3e" }
 
 [tool.pytest.ini_options]
@@ -36,4 +41,14 @@ testpaths = ["tests"]
 [dependency-groups]
 dev = [
     "pytest>=9.2.0",
+    "ruff>=0.17.8",
 ]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "NPY", "PIE", "RUF100"]
+ignore = ["E501"]
+
+[tool.ruff.lint.per-file-ignores]
+# records of what was run, kept as they ran
+"checks/*" = ["E4", "E7", "F401", "F841", "W", "I", "B", "UP", "PIE", "RUF100"]
+"tools/*" = ["E4", "E7", "F401", "F841", "W", "I", "B", "UP", "PIE", "RUF100"]
