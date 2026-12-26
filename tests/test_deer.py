@@ -138,8 +138,9 @@ def test_rivers_have_width_and_a_stream_does_not_take_its_rivers():
     assert all(abs(v["w"] - 8.04 * v["q"] ** 0.458) < 0.2 + 0.01 * v["w"] for v in r)
 
 
-def test_someone_who_waits_to_act_ends_the_packet_at_the_year(tmp_path):
+def test_someone_who_waits_to_act_ends_the_packet_at_the_year(tmp_path, monkeypatch):
     """Expect the years run so far, whole, and the same world as in a replay that never heard of the hurry."""
+    monkeypatch.setattr("palimpsest.session.PATIENCE", 1e9)
     s = Live(ISLAND)
     assert s.act("experiment", dict(part="deer", knob="release", value=60))["deer"] == 60
     d, step = deer(s.world), deer(s.world).run
@@ -158,9 +159,26 @@ def test_someone_who_waits_to_act_ends_the_packet_at_the_year(tmp_path):
     assert replay(tmp_path / "s")[1]
 
 
-def test_each_year_tells_how_the_herd_did():
+def test_slow_years_with_deer_come_one_by_one(tmp_path, monkeypatch):
+    """Expect whole years until the deer are let go, then one a packet, and the same world as in a replay that waited for nothing."""
+    monkeypatch.setattr("palimpsest.session.PATIENCE", 0)
+    s = Live(ISLAND | dict(browsing="hainich"))
+    pace = s.trees.pace
+    s.packet(len(s.packets))
+    assert s.world.t == pace
+    s.act("experiment", dict(part="deer", knob="release", value=60))
+    for k in (1, 2, 3):
+        s.packet(len(s.packets))
+        assert s.world.t == pace + k * YEAR
+    s.world.save(tmp_path / "s")
+    assert replay(tmp_path / "s")[1]
+
+
+def test_each_year_tells_how_the_herd_did(monkeypatch):
     """Expect a row a year beside the weather, whose births and deaths account for the count."""
     import zlib
+
+    monkeypatch.setattr("palimpsest.session.PATIENCE", 1e9)
 
     s = Live(dict(world="place", box=[480_000, 418_000, 490_000, 428_000], size=250, precision="float32", deer=200))
     b = zlib.decompress(s.packet(len(s.packets)))

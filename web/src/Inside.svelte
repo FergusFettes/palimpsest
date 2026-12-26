@@ -30,7 +30,7 @@
     });
   });
 
-  const CAUSES: [string, string, string][] = [["other", "Age, crowding, drought, wet, random clearing", "#9aa3a3"], ["storm", "Storms", "#5b5f91"], ["fire", "Fire", "#b8432f"], ["cut", "Cut", "#1c2733"]];
+  const CAUSES: [string, string, string][] = [["other", "Age, crowding, drought, wet, deer, random clearing", "#9aa3a3"], ["storm", "Storms", "#5b5f91"], ["fire", "Fire", "#b8432f"], ["cut", "Cut", "#1c2733"]];
   const ha = $derived((W.land.reduce((a, b) => a + b, 0) * W.cell_m ** 2) / 1e4);
   const deaths = $derived.by(() => {
     const H = app.hist.filter((m) => m.fate).slice(-61), out: { y: number; v: number[] }[] = [];

@@ -23,6 +23,7 @@ from .parts import YEAR
 
 
 GROUND, STARTS = "ground.bin", "starts"
+PATIENCE = 1.5  # s; with deer about, a packet ends with the first year past it, for a year of many deer takes seconds
 
 
 def pack(head: dict, arrays: list) -> bytes:
@@ -184,7 +185,7 @@ class Live:
                 t = time.perf_counter()
                 self.hurry = False
                 x = self.trees.pace
-                self.world.advance((self.world.t // x + 1) * x, lambda: self.hurry)
+                self.world.advance((self.world.t // x + 1) * x, lambda: self.hurry or (self.deer and self.deer.herd.n and time.perf_counter() - t > PATIENCE))
                 self._packet(self._film(), 1000 * (time.perf_counter() - t))
             return self.packets[i]
 
