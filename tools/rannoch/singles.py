@@ -120,7 +120,7 @@ class Singles(rules.Trees):
     def _gone(self, before, after, raw, first):
         """Trunk lost in a year by cause, (rows, columns, first trees or later ones, cause). weald counts causes by stems of a kind in a stand, so a kind's lost trunk is shared as its lost stems are."""
         rows, T = len(before["n"]), self.runner.model.T
-        left = (before["n"] > 0) & ((after["n"] <= 0) | (after["tx"] != before["tx"]) | (after["vig"] != before["vig"]))
+        left = (before["n"] > 0) & ((after["n"] <= 0) | (after["tx"] != before["tx"]) | (after["h"] < before["h"]))  # a sapling in a dead sapling's place goes unseen
         ba = jnp.where(left, self._trunks(before), 0.0)[:, 0]
         at = jnp.arange(rows)[:, None] * T + before["tx"][:, 0]
         by = lambda v: jax.ops.segment_sum(v.ravel(), at.ravel(), num_segments=rows * T).reshape(rows, T)  # noqa: E731
