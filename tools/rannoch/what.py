@@ -227,6 +227,10 @@ def tell():
             a[:, i], b[:, i] = 0, 1
             row.append(f"{back(curve(b)).mean() - back(curve(a)).mean():+.0f}")
         out.append(f"| {k} | " + " | ".join(row) + " |")
+    left = np.array([r["n"] >= 480 for r in runs])  # the laptop's draws; the rest are the rented box's, its trees on the card
+    if left.any() and not left.all():
+        d = miss[left].mean() - miss[~left].mean()
+        out += ["", f"The laptop's {left.sum()} runs less the box's {(~left).sum()}, after the curve: {d:+.2f} points, give or take {2 * np.sqrt(miss[left].var() / left.sum() + miss[~left].var() / (~left).sum()):.2f}."]
     short = [r for r in runs if r["deer"] >= 1 and r["stood"] < 0.9 * r["deer"]]
     out += ["", f"Herds under nine tenths of their number: {len(short)} of {sum(r['deer'] >= 1 for r in runs)}; with one day's bite {sum(r['one_day'] for r in short)}. " + "; ".join(f"{a} to {b} deer: {sum(a <= r['deer'] < b for r in short)} of {sum(a <= r['deer'] < b for r in runs)}" for a, b in ((1, 5), (5, 9), (9, 12), (12, 18))) + "."]
     (Path(F.HOME) / "what.md").write_text("\n".join(out) + "\n")
