@@ -1,6 +1,6 @@
 """Rannoch from today's cover under a held number of deer (tree-lib reports/rannoch-futures.md).
 uv run --no-sync python tools/rannoch/futures.py check SEED [YEARS] [GROWN]     wights' 138 again on our trees: no bog, our own wild wood where the map has wood, its seed; deer 0, 2, 5, 10
-uv run --no-sync python tools/rannoch/futures.py run SEED dry|wet [YEARS]       from the map's kinds of wood, on one bound of bog
+uv run --no-sync python tools/rannoch/futures.py run SEED mapped [YEARS]        from the map's kinds of wood, on mapped peat (dry or wet: wold's two bounds, dropped 26 Dec)
 BOGWOOD=thin: pine and birch live on bog at a tenth of their growth, A GUESS (weald's wet_slope hard, wet_slope_guess 0.1); unless given no tree lives on it. Weald's tree line stands always: tallest height by exposure, growth by warmth and wind with no floor.
 PACE=12: years from seed to 1.3 m where nothing bites, 6 unless given. HARD=1: birch, willow, aspen and juniper die in shade by weald's hard pair. DEER="0 2": these numbers alone.
 To {check,run3}/SEED[-BOG][-thin][-paceN][-hard]-DEER.npz; run/ and run2/ hold earlier goes: no tree line, and in run/ seed from past the edge was assumed"""
@@ -157,6 +157,7 @@ def one(box, seed, bog, start, held, years):
 def main(what, seed, *more):
     from wights import browse
 
+    t0, seed, check = time.time(), int(seed), what == "check"
     browse.SEEDLING_YEARS = PACE  # read anew at every use
     if HARD:
         rules.TODAY["young_shade_light"] = (0.30, 3.0)
@@ -164,7 +165,6 @@ def main(what, seed, *more):
         rules.TODAY |= {"wet_slope": "hard", "wet_slope_guess": 0.1}
     if not check:
         tree_line()
-    t0, seed, check = time.time(), int(seed), what == "check"
     box, bog, more = (CHECK, "", more) if check else (BOX, more[0], more[1:])
     years, grown = int(more[0]) if more else 100, int(more[1]) if len(more) > 1 else 600
     out = HOME / ("run3" if what == "run" else what)

@@ -32,10 +32,25 @@ def test_a_cell_is_bog_by_its_own_peat_and_nothing_else_moves(tmp_path):
     assert again.digest() == dry.digest()
 
 
+def test_mapped_peat_is_laid_where_the_map_has_it(tmp_path):
+    dry, w = (build(SMALL | {"bog": b}) for b in ("dry", "mapped"))
+    want = bog.mapped(BOX, (30, 30))[0] >= 0.5
+    on = share(w)[..., -1] > 0
+    assert 0.1 < on.mean() and np.array_equal(on, want & (share(dry)[..., 3:].sum(-1) > 0))
+    assert (np.asarray(w.board.now("soil_depth"))[on][:, -1] >= bog.DEPTH).all() and "guess" in w.parts[0].bog.label
+    w.advance(24)
+    w.save(tmp_path / "s")
+    again = load(tmp_path / "s")
+    w.advance(12), again.advance(12)
+    assert again.digest() == w.digest()
+    with pytest.raises(ValueError, match="no map of peat there"):
+        bog.mapped([500000, 200000, 503000, 203000], (30, 30))
+
+
 def test_bog_is_refused_where_it_was_not_grown():
     with pytest.raises(ValueError, match="no bog on cells there"):
         bog.file("dry", [500000, 200000, 503000, 203000])
     with pytest.raises(ValueError, match="whole square kilometres"):
         bog.file("dry", [256100, 754000, 259100, 757000])
-    with pytest.raises(ValueError, match="bog is dry or wet"):
+    with pytest.raises(ValueError, match="bog is mapped, or dry or wet"):
         build(SMALL | {"bog": "dry", "size": 250, "box": [256000, 754000, 259000, 757000]})

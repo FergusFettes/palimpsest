@@ -421,7 +421,7 @@ class WoldGround(GroundPart):
                  + (" Cut for this box from 50 m terrain. Rivers are followed 20 km outside it, so one that rises further away comes out too small." if "os_terrain50" in m["fields"]["elevation"]["sources"] and self.grid.cell_m < 1000 else "")),
             self._climate_note(),
             dict(what="Water for trees", status="prior", text="With weald's older bucket: rain and what the soil holds, only. Rivers and groundwater do not reach roots, so banks, floodplains and fens are as dry as the land around them, and alder often fails where it really grows."),
-            *([dict(what="Bog", status="prior", text=f"The {self.bog.which} one of two bounds, by the hectare, and it does not change: {self.bog.label}. Look at both.")] if self.bog else []),
+            *([dict(what="Bog", status="prior", text=f"By the hectare, and it does not change: {self.bog.label}." if self.bog.which == "mapped" else f"The {self.bog.which} one of two bounds, by the hectare, and it does not change: {self.bog.label}. Look at both.")] if self.bog else []),
             dict(what="Soils and habitats", status="prior", text="From rules, not surveys: " + ", ".join(priors) + "."),
             dict(what="Values filled in", status="prior", text="; ".join(f"{k}: {v}" for k, v in self.FILLED.items()) + "." + self._gap_note()),
             dict(what="Sources", status="measured", text=f"{m['licence']['name']}. " + " · ".join(credit)),

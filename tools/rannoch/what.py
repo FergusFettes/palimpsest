@@ -1,16 +1,18 @@
 """What matters at Rannoch: every guess drawn at once, a run and a seed to each draw (tree-lib reports/rannoch-what-matters.md).
 what.py one N                one draw by its number; to $RANNOCH/what/N.npz
+SET='{"growth": 1}' puts a guess where it is wanted
 what.py tell                 the ranking and the bands
 what.py draw N               print a draw"""
 
 import json
+import os
 import sys
 import time
 
 import numpy as np
 
 SEED = 20261226
-NAMES = ("deer", "seedling_years", "growth", "seed_reach", "bog_wet", "bog_trees", "hard_shade", "hainich", "one_day")
+NAMES = ("deer", "seedling_years", "growth", "seed_reach", "peat_m", "bog_trees", "hard_shade", "hainich", "one_day")
 N = len(NAMES)
 KINDS = {"bog_trees": (0.0, 0.1, 0.3)}  # share of growth pine and birch keep on bog; 0: no tree lives there
 
@@ -25,13 +27,17 @@ def draw(i):
     v["deer"] = d / 0.8 * 12 if d < 0.8 else 12 + (d - 0.8) / 0.2 * 6  # four in five from 0 to 12, one in five from 12 to 18: Rannoch's highest count is 17
     v["seedling_years"] = 6 + 12 * v["seedling_years"]
     v["growth"], v["seed_reach"] = 0.7 * 2 ** v["growth"], 0.5 * 4 ** v["seed_reach"]
+    v["peat_m"] = 0.5 * 6 ** v["peat_m"]
     v["bog_trees"] = KINDS["bog_trees"][int(3 * v["bog_trees"])]
-    return v | {k: int(v[k] >= 0.5) for k in ("bog_wet", "hard_shade", "hainich", "one_day")}
+    return v | {k: int(v[k] >= 0.5) for k in ("hard_shade", "hainich", "one_day")}
 
 
 def lay(v):
     """Set a draw's rules, in a process of its own."""
     import futures as F
+    import jax.numpy as jnp
+
+    from palimpsest.models import bog as peat
     from palimpsest.models import deer
     from palimpsest.models import trees as rules
     from weald.processes import registry
@@ -47,6 +53,7 @@ def lay(v):
     if v["bog_trees"]:
         rules.TODAY |= {"wet_slope": "hard", "wet_slope_guess": v["bog_trees"]}
     F.tree_line()
+    peat.DEPTH = v["peat_m"]
     deer.BODIES["working"] |= {"one_day": v["one_day"]}
     if v["seed_reach"] != 1:
         make = rules.make
@@ -56,6 +63,15 @@ def lay(v):
             return make(recipe, ground, lib=Library(lib.name, {n: t | {"disp_m": t["disp_m"] | {"value": t["disp_m"]["value"] * v["seed_reach"]}} for n, t in lib.taxa.items()}), **more)
 
         rules.make = further
+    make_ = rules.make
+
+    def handed(*a, **more):
+        run = make_(*a, **more)
+        pace = jnp.full(len(run.lib.names), v["growth"], jnp.asarray(run.params["h_max"]).dtype)
+        run.model.params0["pace"] = run.params["pace"] = pace
+        return run
+
+    rules.make = handed
     if v["growth"] != 1:  # every tree's growth, height and girth, by one number; today's woods are set down as they are
         faster = {}
         rule = registry.get("growth", "optimum_times_reduction")
@@ -64,7 +80,8 @@ def lay(v):
         def paced(*a, **k):
             g, r = fn(*a, **k)
             faster["used"] = True
-            return g * v["growth"], r * v["growth"]
+            by = a[3].get("pace", v["growth"])  # handed in with the trees' own numbers, so that every draw runs the same compiled year
+            return g * by, r * by
 
         object.__setattr__(rule, "fn", paced)
         return faster
@@ -76,7 +93,7 @@ def one(i, v=None, years=100, to="what"):
 
     v, t0 = v or draw(i), time.time()
     used = lay(v)
-    bog = ("dry", "wet")[v["bog_wet"]]
+    bog = "mapped"
     start = F.begun(F.BOX, 1000 + i, bog, 0)
     t1 = time.time()
     r = F.one(F.BOX, 1000 + i, bog, start, v["deer"], years)
@@ -133,7 +150,7 @@ class Curve:
 
 def unit(v):
     """A draw's guesses, each on 0 to 1."""
-    return [v["deer"] / 18, (v["seedling_years"] - 6) / 12, np.log2(v["growth"] / 0.7), np.log(v["seed_reach"] / 0.5) / np.log(4), v["bog_wet"], {0.0: 0.0, 0.1: 0.5, 0.3: 1.0}[v["bog_trees"]], v["hard_shade"], v["hainich"], v["one_day"]]
+    return [v["deer"] / 18, (v["seedling_years"] - 6) / 12, np.log2(v["growth"] / 0.7), np.log(v["seed_reach"] / 0.5) / np.log(4), np.log(v["peat_m"] / 0.5) / np.log(6), {0.0: 0.0, 0.1: 0.5, 0.3: 1.0}[v["bog_trees"]], v["hard_shade"], v["hainich"], v["one_day"]]
 
 
 def owed(curve, low, high, noise, n=8192):
@@ -145,7 +162,7 @@ def owed(curve, low, high, noise, n=8192):
     def real(u):
         u = u.copy()
         u[:, 0] = (low + (high - low) * u[:, 0]) / 18
-        u[:, 4:] = np.where(np.arange(4, N) == 5, np.floor(3 * u[:, 4:]) / 2, u[:, 4:] >= 0.5)
+        u[:, 5:] = np.where(np.arange(5, N) == 5, np.floor(3 * u[:, 5:]) / 2, u[:, 5:] >= 0.5)
         return u
 
     a, b = real(u[:, :N]), real(u[:, N:])
@@ -189,7 +206,7 @@ def tell():
     for d in (0, 1, 2, 3, 4, 5, 7, 10, 12, 17):
         u = rng.random((m, N))
         u[:, 0] = d / 18
-        u[:, 4:] = np.where(np.arange(4, N) == 5, np.floor(3 * u[:, 4:]) / 2, u[:, 4:] >= 0.5)
+        u[:, 5:] = np.where(np.arange(5, N) == 5, np.floor(3 * u[:, 5:]) / 2, u[:, 5:] >= 0.5)
         mean = curve(u)
         v = back(mean + rng.choice(np.arcsin(np.sqrt(y / 100)) - curve.unseen(), m))
         lo, mid, hi = np.percentile(v, [5, 50, 95])
@@ -205,7 +222,7 @@ def tell():
         for d in (0, 2, 5, 10):
             u = np.random.default_rng(7).random((6000, N))
             u[:, 0] = d / 18
-            u[:, 4:] = np.where(np.arange(4, N) == 5, np.floor(3 * u[:, 4:]) / 2, u[:, 4:] >= 0.5)
+            u[:, 5:] = np.where(np.arange(5, N) == 5, np.floor(3 * u[:, 5:]) / 2, u[:, 5:] >= 0.5)
             a, b = u.copy(), u.copy()
             a[:, i], b[:, i] = 0, 1
             row.append(f"{back(curve(b)).mean() - back(curve(a)).mean():+.0f}")
@@ -218,7 +235,7 @@ def tell():
 
 if __name__ == "__main__":
     if sys.argv[1] == "one":
-        one(int(sys.argv[2]), years=int(sys.argv[3]) if len(sys.argv) > 3 else 100)
+        one(int(sys.argv[2]), draw(int(sys.argv[2])) | json.loads(os.environ.get("SET", "{}")), years=int(sys.argv[3]) if len(sys.argv) > 3 else 100)
     elif sys.argv[1] == "tell":
         tell()
     elif sys.argv[1] == "draw":

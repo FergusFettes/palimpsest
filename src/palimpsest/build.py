@@ -81,8 +81,8 @@ def settle(given: dict) -> dict:
     s["rain"] = s["rain"] or ("haduk" if s["weather"] == "recorded" else "terraclimate")
     if s["rain"] not in ("haduk", "terraclimate") or (s["rain"] == "haduk" and s["weather"] != "recorded"):
         raise ValueError("rain must be haduk or terraclimate, and only recorded weather uses haduk")
-    if s["bog"] not in ("", "dry", "wet") or (s["bog"] and (s["world"] != "place" or s["size"] != 100 or s["ground"] != "wet" or s["by_square"] or s["opened"])):
-        raise ValueError("bog is dry or wet, wold's two bounds, or nothing; it lies on a place of 100 m cells with wold's water by the cell")
+    if s["bog"] not in ("", "dry", "wet", "mapped") or (s["bog"] and (s["world"] != "place" or s["size"] != 100 or s["ground"] != "wet" or s["by_square"] or s["opened"])):
+        raise ValueError("bog is mapped, or dry or wet, wold's two bounds, or nothing; it lies on a place of 100 m cells with wold's water by the cell")
     if s["water"] not in WATER or s["weather"] not in ("average", "recorded"):
         raise ValueError("water must be bucket or engine, and weather average or recorded")
     if s["water"] == "bucket" and s["weather"] != "average":
