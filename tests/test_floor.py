@@ -1,8 +1,10 @@
 """The deer's grass and heather from weald's ground plants: what is eaten is gone, once, and grows back when the deer are gone."""
 
 import numpy as np
+import pytest
 
 from palimpsest.build import build, load, replay
+from palimpsest.models.ground import STORE
 from palimpsest.parts import YEAR
 
 ISLAND = dict(world="island", size=32, precision="float32", floor="weald")
@@ -87,3 +89,19 @@ def test_the_first_deer_find_the_floor_of_the_wood_that_was_set_down():
     np.testing.assert_allclose(part(w, "deer").herd.standing[w.grid.land].mean(0)[:3], first, rtol=1e-3, atol=1e-3)
     w.advance(3 * YEAR)
     assert abs(standing(w)[:2] / first[:2] - 1).max() < 0.35
+
+
+@pytest.mark.skipif(not STORE.exists(), reason="needs wold's national cut")
+@pytest.mark.parametrize("own", (True, False))
+def test_a_good_year_is_counted_once(own):
+    """Ground with its own years has told the plants of this one's warmth and water; only ground whose years are all alike is told besides."""
+    w = build(dict(world="place", box=[480_000, 418_000, 483_000, 421_000], size=250, precision="float32", floor="weald", deer=0) if own else ISLAND | dict(deer=0))
+    w.advance(YEAR)
+    floor = part(w, "deer").floor
+    kept = dict(floor.state)
+    grown = []
+    for much in (1.0, 2.0):
+        floor.state = dict(kept)
+        grown.append(floor.live(YEAR + 5, much)[0].sum())
+    assert floor.ground.yearly == own and grown[0] > 0
+    assert grown[1] == grown[0] if own else grown[1] > 1.5 * grown[0]

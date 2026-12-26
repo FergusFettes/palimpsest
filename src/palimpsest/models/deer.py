@@ -445,7 +445,7 @@ class Deer(Process):
 
     def notes(self):
         eat = "They eat young trees" if self.browsing else "They do not eat the trees"
-        food = ("weald's grass, heather and wet ground, grown month by month by light, water and soil, and gone once eaten. Shrubs and herbs of the wood floor are not told apart. Good and bad years differ more than wights measured, as soil water now varies too" if self.grows else
+        food = ("weald's grass, heather and wet ground, grown month by month by light, water and soil, and gone once eaten. Shrubs and herbs of the wood floor are not told apart." if self.grows else
                 "a stand-in, not measured here: grass, heath and wet ground by our soils, less under crowns")
         bramble = " The rule for young trees counts bramble as twigs, so where bramble is thick even low browsing may be too much." if self.browsing else ""
         kept = "are not hunted" if self.held is None else f"are brought down to {self.held:g} a km² each autumn"

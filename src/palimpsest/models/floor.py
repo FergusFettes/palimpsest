@@ -64,7 +64,9 @@ class Floor:
         self.state = self.runner.set_ground(self.state, live, dead)
 
     def live(self, month, much):
-        """One month from what stands: growth, the share lost and what a mouthful is worth, each by live grass, dead grass and heather."""
+        """One month from what stands: growth, the share lost and what a mouthful is worth, each by live grass, dead grass and heather.
+        much: how good a year it is, for ground whose own years are all alike; where each has its own warmth and water that is told already."""
+        much = 1.0 if self.ground.yearly else much
         was = self._cells(self.state["gl_dead"])
         t = self._month(*divmod(month, 12), much)
         grow, gone, rotted = (self._cells(t[k]) for k in ("growth", "to_dead", "decayed"))
