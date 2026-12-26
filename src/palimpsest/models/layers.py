@@ -8,7 +8,7 @@ MISSING = 65535
 MONTH_DAYS = np.array([31, 28.25, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31])
 
 HABITAT = {"water": "#5b9fc4", "riverbank": "#3f8f86", "floodplain": "#8fc3a8", "valley_floor": "#b9cf8d", "lower_slope": "#dcd08a",
-           "mid_slope": "#d3a96a", "upper_slope": "#a97f62", "steep": "#6f6470"}
+           "mid_slope": "#d3a96a", "upper_slope": "#a97f62", "steep": "#6f6470", "bog": "#6b5a7a"}
 BEDROCK = {"unknown": "#bdbdbd", "chalk": "#e9efc4", "limestone": "#8fb8d6", "sandstone": "#e2a45c", "mudstone_shale": "#a8a29a",
            "siltstone_heterolithic": "#c9bd8f", "conglomerate_breccia": "#b9784f", "coal_bearing": "#5c5f66", "evaporite_bearing": "#e7b7c4",
            "felsic_igneous": "#e0605e", "mafic_igneous": "#6a4a8c", "volcaniclastic": "#4f9a7c", "metamorphic_psammite_quartzite": "#d6c7e6",

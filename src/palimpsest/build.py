@@ -23,7 +23,7 @@ WATER = ("bucket", "engine")  # weald's monthly bucket on the average year, or w
 CELLS = (100, 250, 1000)  # metres, for a place anyone picks
 MOST_CELLS, LEAST_SIDE = 40_000, 10
 SIZES["place"] = {c: f"{c} m cells" for c in CELLS}
-DEFAULTS = {"world": "island", "size": 64, "square": "", "box": [], "name": "", "start": [], "model": "light", "rules": "today", "precision": "float64", "seed": 1, "scientific": False, "exchange_years": 5, "begins": 0, "past": None, "lived": [], "grown": "", "water_steps": 0, "level_years": 0, "by_square": False, "opened": {}, "climate": {}, "drift": {}, "water": "", "weather": "", "streams": "", "ground": "", "rain": "", "deer": None, "browsing": "", "held": None, "twig_mix": 0.6, "meets": 1, "body": "working", "wolves": "middle", "floor": "", "disturbance": "reset", "starts": 1.0, "leafy": 0.2, "storm_adapt": 0.0, "stands": 1, "crowns": "", "shelter": ""}
+DEFAULTS = {"world": "island", "size": 64, "square": "", "box": [], "name": "", "start": [], "model": "light", "rules": "today", "precision": "float64", "seed": 1, "scientific": False, "exchange_years": 5, "begins": 0, "past": None, "lived": [], "grown": "", "water_steps": 0, "level_years": 0, "by_square": False, "opened": {}, "climate": {}, "drift": {}, "water": "", "weather": "", "streams": "", "ground": "", "rain": "", "deer": None, "browsing": "", "held": None, "twig_mix": 0.6, "meets": 1, "body": "working", "wolves": "middle", "floor": "", "disturbance": "reset", "starts": 1.0, "leafy": 0.2, "storm_adapt": 0.0, "stands": 1, "crowns": "", "shelter": "", "bog": ""}
 DISTURBANCE = ("reset", "none", "fire", "storm", "storm+fire")
 OLD = {"water": "bucket", "weather": "average", "streams": "river", "ground": "dry", "rain": "terraclimate", "deer": -1, "water_steps": 1, "level_years": 1, "body": "default", "rules": "before"}  # what a run saved without a word on them was made with
 
@@ -81,6 +81,8 @@ def settle(given: dict) -> dict:
     s["rain"] = s["rain"] or ("haduk" if s["weather"] == "recorded" else "terraclimate")
     if s["rain"] not in ("haduk", "terraclimate") or (s["rain"] == "haduk" and s["weather"] != "recorded"):
         raise ValueError("rain must be haduk or terraclimate, and only recorded weather uses haduk")
+    if s["bog"] not in ("", "dry", "wet") or (s["bog"] and (s["world"] != "place" or s["size"] != 100 or s["ground"] != "wet" or s["by_square"] or s["opened"])):
+        raise ValueError("bog is dry or wet, wold's two bounds, or nothing; it lies on a place of 100 m cells with wold's water by the cell")
     if s["water"] not in WATER or s["weather"] not in ("average", "recorded"):
         raise ValueError("water must be bucket or engine, and weather average or recorded")
     if s["water"] == "bucket" and s["weather"] != "average":
@@ -220,7 +222,7 @@ def build(given: dict | None = None, fresh: bool = True) -> World:
         if not land_in(s["box"]):
             raise ValueError("there is no land there that the Ordnance Survey maps")
         root = STORE if s["size"] == 1000 else cut_ground(s["box"], s["size"], VERSIONS["wold"])
-        ground = WoldGround(root, tuple(s["box"]), title(s))
+        ground = WoldGround(root, tuple(s["box"]), title(s), s["bog"])
     elif s["world"] in FINE_BOXES:
         name, box = FINE_BOXES[s["world"]]
         ground = WoldGround(cut_ground(box, s["size"], VERSIONS["wold"]), box, f"{name} at {s['size']} m")
@@ -240,7 +242,7 @@ def build(given: dict | None = None, fresh: bool = True) -> World:
     if s["water"] == "engine":
         from .models.engine import Water
 
-        water = Water(ground.root, ground.box, ground.grid.land, ground.publish()["site_fraction"], ground.classes, s["seed"], s["weather"], s["streams"], s["ground"] == "wet", s["rain"], s["begins"], s["lived"], s["water_steps"], s["level_years"], s["by_square"])
+        water = Water(ground.root, ground.box, ground.grid.land, ground.publish()["site_fraction"], ground.classes, s["seed"], s["weather"], s["streams"], s["ground"] == "wet", s["rain"], s["begins"], s["lived"], s["water_steps"], s["level_years"], s["by_square"], ground.bog)
         s["streams"] = water.streams
     trees = Trees(ground.classes, s["model"], int(s["exchange_years"]), s["precision"], {} if s["opened"] else s["drift"], native, water.writes if water else (), wet=s["ground"] == "wet", disturbance=s["disturbance"], storm_adapt=s["storm_adapt"], browsed=bool(s["browsing"]), past=s["past"], lit=bool(s["floor"]), stands=s["stands"], crowns=s["crowns"], shelter=s["shelter"], rules=s["rules"], pet_form="thornthwaite" if s["world"] == "island" else "runs")
     parts = [ground, trees, *([water] if water else [])]

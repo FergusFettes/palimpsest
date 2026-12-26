@@ -241,7 +241,8 @@ class WoldGround(GroundPart):
         name, box = FINE_BOXES[world]
         return cls(Path(root) / f"{name}-{cell_m}m", box, f"{name} at {cell_m} m")
 
-    def __init__(self, root, box, name):
+    def __init__(self, root, box, name, bog=""):
+        """bog: which of wold's two bounds of bog lies on it, "dry" or "wet", or nothing: then no ground is bog."""
         import wold
 
         self.setup({"warmer": 0.0, "wetter": 1.0})
@@ -260,7 +261,13 @@ class WoldGround(GroundPart):
         self.grid = Grid(*tile.grid.shape, tile.grid.res, tile.fields["land_fraction"] >= 0.5,
                          **{k: lat[k] for k in ("y0", "x0", "NY", "NX")})
         keys = ("name", "wetness", "treeless", "flood_days", "soil_depth", "scour")
-        self.classes = tuple(SiteClass(**{k: c[k] for k in keys}) for c in tile.classes)
+        self.classes, self.bog = tuple(SiteClass(**{k: c[k] for k in keys}) for c in tile.classes), None
+        if bog:
+            from .bog import Bog
+
+            self.bog = Bog(bog, box, self.grid.shape)
+            self.bog.ground(tile.fields, [c.name for c in self.classes])
+            self.classes += (SiteClass("bog", wetness=1.0, flood_days=0.0, scour=0.0),)
         used = ("elevation", "soil_depth", "tas", "pr", "pet", "site_fraction[class]", "soil_depth[class]", "base_status[class]")
         self.f, self.gaps = {}, {}
         for k in used:
@@ -414,6 +421,7 @@ class WoldGround(GroundPart):
                  + (" Cut for this box from 50 m terrain. Rivers are followed 20 km outside it, so one that rises further away comes out too small." if "os_terrain50" in m["fields"]["elevation"]["sources"] and self.grid.cell_m < 1000 else "")),
             self._climate_note(),
             dict(what="Water for trees", status="prior", text="With weald's older bucket: rain and what the soil holds, only. Rivers and groundwater do not reach roots, so banks, floodplains and fens are as dry as the land around them, and alder often fails where it really grows."),
+            *([dict(what="Bog", status="prior", text=f"The {self.bog.which} one of two bounds, by the hectare, and it does not change: {self.bog.label}. Look at both.")] if self.bog else []),
             dict(what="Soils and habitats", status="prior", text="From rules, not surveys: " + ", ".join(priors) + "."),
             dict(what="Values filled in", status="prior", text="; ".join(f"{k}: {v}" for k, v in self.FILLED.items()) + "." + self._gap_note()),
             dict(what="Sources", status="measured", text=f"{m['licence']['name']}. " + " · ".join(credit)),

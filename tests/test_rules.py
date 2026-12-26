@@ -12,7 +12,7 @@ def grown(w):
     return dict(crowns=c.crowns, elm=c.crown_elm, hazel=(c.crown_hazel_cm2, dict(c.leaf_crown).get("hazel"), c.young_hazel_l0, c.young_hazel_seed), drought=(c.drought_form, c.drought_end), light=c.growth_budget)
 
 
-ARRAN = dict(crowns="crowded", elm="own", hazel=(19.0, 16.6, 0.026, 0.1), drought=("line", "hard"), light="light")
+ARRAN = dict(crowns="crowded", elm="own", hazel=(19.0, 16.6, 0.026, 0.05), drought=("line", "hard"), light="light")
 
 
 def test_a_world_with_no_settings_grows_by_the_rules_arran_does():

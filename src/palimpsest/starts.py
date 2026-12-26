@@ -16,7 +16,7 @@ FOLDER = "starts"
 FREE = ("disturbance", "storm_adapt", "browse_shelter")  # of weald's settings, those a world may change after its start: they strike a wood and do not shape its growth
 SAME = ("world", "square", "box", "size", "model", "precision", "water", "weather", "streams", "ground", "rain", "water_steps", "level_years", "by_square", "past", "climate", "drift")  # settings a world must share with its start
 
-LATER = {"stands": 1, "crowns": "", "rules": "before"}  # the same, told only when not the usual, so that older starts still serve
+LATER = {"bog": "", "stands": 1, "crowns": "", "rules": "before"}  # the same, told only when not the usual, so that older starts still serve
 
 
 def file(name: str):
