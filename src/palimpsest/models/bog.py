@@ -1,7 +1,8 @@
-"""Bog as a kind of ground of its own, on cells of 100 m where wold has grown it. Two bounds, never one alone: how wet the hills are is not settled."""
+"""Bog as a kind of ground of its own, on cells of 100 m: two bounds wold has grown, never one alone, or for runs that start today the peat Scotland has mapped."""
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import numpy as np
@@ -10,6 +11,8 @@ OUT = Path("out").expanduser()
 SQUARES = OUT / "gb-a1ade48-coast/natural"  # the national squares and what their peat was grown on
 INPUTS = OUT / "peat-nation-a1ade48-coast/in-sea-open.npz"
 BOUNDS = {"dry": "bogs-in-parts-by-cell-a1ade48-coast", "wet": "peat-usual-by-cell-a1ade48-coast"}
+MAPS = "*/peat-map-100m.npz"  # Carbon and Peatland 2016 by the hectare: where peat is, not how deep
+DEPTH = 1.0  # m of peat on a mapped bog, a guess; Scotland calls a soil peat from half a metre
 KM = 1000
 
 
@@ -24,6 +27,18 @@ def file(which: str, box) -> Path:
     raise ValueError("wold has grown no bog on cells there")
 
 
+def mapped(box, shape):
+    """The share of each hectare that is mapped peat, and whose map it is."""
+    for path in sorted(OUT.glob(MAPS)):
+        with np.load(path) as z:
+            head = json.loads(str(z["head"]))
+            x0, y0, x1, y1 = head["box"]
+            if x0 <= box[0] and y0 <= box[1] and box[2] <= x1 and box[3] <= y1 and (box[2] - box[0]) // shape[1] == head["cell_m"]:
+                m = head["cell_m"]
+                return z["peat"][(y1 - box[3]) // m :, (box[0] - x0) // m :][: shape[0], : shape[1]].astype(float), head["credit"]
+    raise ValueError("wold has cut no map of peat there")
+
+
 class Bog:
     """Which cells are bog, whole, and the water of open bog from its square kilometre."""
 
@@ -31,7 +46,7 @@ class Bog:
         from wold.exchange import BOG_M, FLOODED, PEAT_BASE, MapGround
         from wold.history.grown import Grown
 
-        self.which, path, (ny, nx) = which, file(which, box), shape
+        self.which, path, (ny, nx) = which, file("dry" if which == "mapped" else which, box), shape  # mapped bog takes its water from the dry set's squares
         self.res, self.base, self.flooded = (box[2] - box[0]) / nx, PEAT_BASE, ("water", *FLOODED)
         bare = MapGround(SQUARES, box)
         self.squares = MapGround(SQUARES, box, grown=Grown.read(INPUTS, path, *bare.squares, 0, bare=True))
@@ -42,6 +57,9 @@ class Bog:
             here = (j >= 0) & (j < ny) & (i >= 0) & (i < nx)
             peat[j[here], i[here]] = z["cell_bog"][-1][here]
         self.peat = np.where(peat >= BOG_M, peat, 0.0)
+        if which == "mapped":
+            share, credit = mapped(box, shape)
+            self.peat, self.label = np.where(share >= 0.5, DEPTH, 0.0), f"mapped peat, {DEPTH:g} m deep by our guess; {credit}"  # a hectare the map leaves blank is laid without peat
 
     def ground(self, fields: dict, names: list) -> None:
         """Lay it: a bog cell's slopes are bog, its water, banks and floodplain are not. Every field by class gets one class more, the last."""

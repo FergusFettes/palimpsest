@@ -208,7 +208,8 @@ class World:
         knob = next((k for k in part.knobs if k["key"] == e.knob), None) if part else None
         reason = ("this run is marked scientific" if self.scientific else
                   f"no knob {e.part}.{e.knob}" if knob is None else
-                  f"{e.knob} must be between {knob['min']} and {knob['max']}" if not knob["min"] <= e.value <= knob["max"] else None)
+                  f"{e.knob} must be between {knob['min']} and {knob['max']}" if not knob["min"] <= e.value <= knob["max"] else
+                  part.shut.get(e.knob) if e.value else None)
         if reason:
             return self._record(self.experiments, out | {"ok": False, "reason": reason})
         self._catch_up()

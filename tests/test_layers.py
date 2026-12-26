@@ -50,7 +50,7 @@ def test_layers_show_the_store_and_say_what_is_assumed_or_missing():
 
 @have
 def test_a_changed_climate_is_called_invented_and_moves_its_layers():
-    w = build(dict(world="lakes_fine", size=250))
+    w = build(dict(world="lakes_fine", size=250, rules="before"))
     before = {m["key"]: back(m, q) for m, q in ground(w).layers()}
     assert w.experiment(Experiment(w.t, "ground", "warmer", 3.0))["ok"]
     after = {m["key"]: (m, back(m, q)) for m, q in ground(w).layers()}
