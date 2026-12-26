@@ -2,7 +2,7 @@
 uv run --no-sync python tools/rannoch/futures.py check SEED [YEARS] [GROWN]     wights' 138 again on our trees: no bog, our own wild wood where the map has wood, its seed; deer 0, 2, 5, 10
 uv run --no-sync python tools/rannoch/futures.py run SEED mapped [YEARS]        from the map's kinds of wood, on mapped peat (dry or wet: wold's two bounds, dropped 26 Dec)
 BOGWOOD=thin: pine and birch live on bog at a tenth of their growth, A GUESS (weald's wet_slope hard, wet_slope_guess 0.1); unless given no tree lives on it. Weald's tree line stands always: tallest height by exposure, growth by warmth and wind with no floor.
-STAGE=hill or lowland: weald's seedlings of every kind, year by year to 1.3 m, bitten by the deer, in place of one number of years. BRACKEN=stays: bracken keeps the ground it has when the deer come and has none on bog (wights 148). BRACKEN=mended: weald as it is from a95d6a7, named so that its runs lie beside the earlier ones.
+STAGE=hill or lowland: weald's seedlings of every kind, year by year to 1.3 m, bitten by the deer, in place of one number of years. BRACKEN=stays: bracken keeps the ground it has when the deer come and has none on bog (wights 148). BRACKEN=mended: weald as it is from a95d6a7; BRACKEN=nobog: that, and none on bog, whose water our yearly weather may tell as less than full, where weald bars it by wetness alone.
 PACE=12: years from seed to 1.3 m where nothing bites, 6 unless given. HARD=1: birch, willow, aspen and juniper die in shade by weald's hard pair. DEER="0 2": these numbers alone.
 To {check,run3}/SEED[-BOG][-thin][-paceN][-hard][-STAGE]-BRACKEN-DEER.npz; run/ and run2/ hold earlier goes: no tree line, and in run/ seed from past the edge was assumed"""
 
@@ -34,7 +34,7 @@ THIN = os.environ.get("BOGWOOD", "") == "thin"
 PACE, HARD = float(os.environ.get("PACE", 6)), bool(os.environ.get("HARD"))
 STAGE, BRACKEN = os.environ.get("STAGE", ""), os.environ.get("BRACKEN", "")
 STAYS = BRACKEN == "stays"
-assert BRACKEN in ("stays", "mended"), "from weald a95d6a7 on, say BRACKEN=mended, or stays"
+assert BRACKEN in ("stays", "mended", "nobog"), "from weald a95d6a7 on, say BRACKEN=mended, nobog or stays"
 STEP = 5  # years between the frames kept
 REACH = 1.0  # times weald's distance of near seed
 PICK = "scottish"  # what deer pick among trees
@@ -128,14 +128,14 @@ def eaten_too(trees, deer):
     trees.publish, deer._greet = publish, greet
 
 
-def bracken_stays():
-    """Bracken stands where it stood when the deer came, and never on bog: a stand-in for its spread, which weald is mending."""
+def bracken_held(stays):
+    """Bracken never on bog; stays: elsewhere only where it stood when the deer came."""
     was = floor.Floor._month
 
     def month(self, y, m, much):
         k = list(self.runner.model.gl_names).index("bracken")
         here = np.array(self.state["gl_here"][..., k])
-        if y >= 0:
+        if stays and y >= 0:
             self.stood = getattr(self, "stood", here)
             here = self.stood
         on = here * np.array([c.name != "bog" for c in self.ground.classes])
@@ -229,8 +229,8 @@ def main(what, seed, *more):
         tree_line()
     if STAGE:
         seedlings_stand()
-    if STAYS:
-        bracken_stays()
+    if BRACKEN != "mended":
+        bracken_held(STAYS)
     box, bog, more = (CHECK, "", more) if check else (BOX, more[0], more[1:])
     years, grown = int(more[0]) if more else 100, int(more[1]) if len(more) > 1 else 600
     out = HOME / ("run3" if what == "run" else what)
