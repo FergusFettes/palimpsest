@@ -5,7 +5,7 @@ BOGWOOD=thin: pine and birch live on bog at a tenth of their growth, A GUESS (we
 STAGE=hill or lowland: weald's seedlings of every kind, year by year to 1.3 m, bitten by the deer, in place of one number of years. BRACKEN=stays: bracken keeps the ground it has when the deer come and has none on bog (wights 148). BRACKEN=mended: weald as it is from a95d6a7; BRACKEN=nobog: that, and none on bog, whose water our yearly weather may tell as less than full, where weald bars it by wetness alone.
 HOLDS=1: weald's ground plants hold seedlings back, by the share weald itself takes off establishment where trees and ground plants grow in one model (gl_est, its last whole year).
 PACE=12: years from seed to 1.3 m where nothing bites, 6 unless given. HARD=1: birch, willow, aspen and juniper die in shade by weald's hard pair. DEER="0 2": these numbers alone.
-To {check,run3}/SEED[-BOG][-thin][-paceN][-hard][-STAGE]-BRACKEN[-holds]-DEER.npz; run/ and run2/ hold earlier goes: no tree line, and in run/ seed from past the edge was assumed"""
+To $RANNOCH/{check,run3}/SEED[-BOG][-thin][-paceN][-hard][-STAGE]-BRACKEN[-holds]-DEER.npz; run/ and run2/ hold earlier goes: no tree line, and in run/ seed from past the edge was assumed"""
 
 import json
 import os
@@ -23,8 +23,8 @@ from palimpsest.models import trees as rules
 from weald.processes import rates
 from wights import browse
 
-HOME = Path(os.environ.get("RANNOCH", "rannoch")).expanduser()
-MAP = Path("cover-today-100m-wider.npz").expanduser()
+HOME = Path(os.environ["RANNOCH"])
+MAP = Path(os.environ["WOLD_OUT"], "rannoch/cover-today-100m-wider.npz")
 BOX, CHECK = (253000, 749000, 264000, 760000), (253300, 749300, 263200, 759200)  # the second is wights' square to the hectare
 WOOD = {"broadleaf": [("birch", 5, (10, 80)), ("rowan", 2, (10, 60)), ("willow", 2, (10, 50)), ("aspen", 1, (10, 80))], "native_pine": [("pine", 1, (20, 200))],
         "native_planted": [("pine", 1, (10, 40)), ("birch", 1, (10, 40))], "plantation": [("pine", 1, (15, 50))]}  # which trees and ages, and how thick: ours, for the map tells none

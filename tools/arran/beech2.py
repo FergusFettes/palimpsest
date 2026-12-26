@@ -1,9 +1,10 @@
 # the take-over square by square: stands of 720-1100 day-degrees that beech takes; m2/ha of each kind, stems and light, in steps of a century from beech's 1 %
+import os
 import numpy as np
 from pathlib import Path
 from wold.store import fetch
-H=Path.home(); F=H/"tmp/fast/k4/gb1"; m=np.load(F/"meta.npz"); T=[str(t) for t in m["taxa"]]; L=m["land"]>0
-f=fetch((0,0,660000,1230000),"open",H/"tmp/arran/out/natural").fields; s=(slice(3,None,6),)*2
+H=Path(os.environ["SCRATCH"]); F=H/"fast/k4/gb1"; m=np.load(F/"meta.npz"); T=[str(t) for t in m["taxa"]]; L=m["land"]>0
+f=fetch((0,0,660000,1230000),"open",H/"arran/out/natural").fields; s=(slice(3,None,6),)*2
 gdd=(np.maximum(np.asarray(f["tas"])[s].astype(float)-5,0)*np.array([31,28.25,31,30,31,30,31,31,30,31,30,31])).sum(-1)
 fr=sorted(F.glob("frame_*.npz"),reverse=True); Z=[np.load(p) for p in fr]; bi=T.index("beech")
 B=np.stack([z["ba"].astype(float) for z in Z]); S=np.stack([z["stems"].astype(float) for z in Z]); C=np.stack([z["ca"].astype(float) for z in Z]); FL=np.stack([z["floor"].astype(float) for z in Z]); print({k:Z[-1][k].shape for k in Z[-1].files}); LS=np.stack([z["lost"].astype(float) for z in Z]) if "lost" in Z[-1].files else None
