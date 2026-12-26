@@ -7,10 +7,11 @@ HOLDS=0 takes off what is on by default (orch, 26 December): weald's ground plan
 ENTRY=low or high: young trees come by the seed that lands (weald 1d28e7b), at that end of the field counts, in place of a flat 3.6 a hectare a year for any kind and seed. The counts hold their turf, deaths and waiting, so the ground plants' hold is taken over TURF.
 SLOW=hold: young pines keep the pace by height of the wild pines marked at Mar Lodge (weald seedling_pace), 18 years to 1.3 m on the hill in place of 9.
 DRAINED=1: plantation on mapped peat stands on drained ground, the hill soil it would have were no bog laid there; native wood and open ground on peat stay bog.
+BOXES=1: every setting of the trees is weald's preset for boxes (weald.run.boxes, its hash told in the head), with ENTRY, STAGE and BOGWOOD as its named ends; it needs SINGLE and STORMS.
 START=fair: today's woods set down by trunk area in weald's own sizes, native wood on 11 hectares in 16 and the rest left as gaps; else to 70 % cover. STORMS=1: wold's gusts and weald's gales, a stand's own luck in each (storm_spread 0.25), in place of clearing a stand at random once in 300 years.
 SINGLE=1: every tree by itself, singles.py.
 PACE=12: years from seed to 1.3 m where nothing bites, 6 unless given. HARD=1: birch, willow, aspen and juniper die in shade by weald's hard pair. DEER="0 2": these numbers alone.
-To {check,run3}/SEED[-BOG][-thin][-paceN][-hard][-STAGE]-BRACKEN[-holds][-single][-seedENTRY][-storms][-fair][-slowSLOW][-drained]-DEER.npz; run/ and run2/ hold earlier goes: no tree line, and in run/ seed from past the edge was assumed"""
+To {check,run3}/SEED[-BOG][-thin][-paceN][-hard][-STAGE]-BRACKEN[-holds][-single][-seedENTRY][-storms][-fair][-slowSLOW][-drained][-boxes]-DEER.npz; run/ and run2/ hold earlier goes: no tree line, and in run/ seed from past the edge was assumed"""
 
 import json
 import os
@@ -45,9 +46,9 @@ PACE, HARD = float(os.environ.get("PACE", 6)), bool(os.environ.get("HARD"))
 STAGE, BRACKEN = os.environ.get("STAGE", ""), os.environ.get("BRACKEN", "")
 STAYS = BRACKEN == "stays"
 SINGLE = os.environ.get("SINGLE", "") == "1"
+BOXES, PRESET = os.environ.get("BOXES", "") == "1", []
 SLOW, DRAINED = os.environ.get("SLOW", ""), os.environ.get("DRAINED", "") == "1"
 ENTRY, STORMS, FAIR = os.environ.get("ENTRY", ""), os.environ.get("STORMS", "") == "1", os.environ.get("START", "") == "fair"
-TURF = dict.fromkeys(("pine", "elm", "rowan", "juniper", "holly"), 0.6)  # what the ground plants left of establishment where each kind's young were counted: pine on grazed grassland, the others on bare or cleared ground, 1; weald's guesses by likeness, 26 December
 HOLDS = os.environ.get("HOLDS", "1") == "1"
 assert BRACKEN in ("stays", "mended", "nobog"), "from weald a95d6a7 on, say BRACKEN=mended, nobog or stays"
 LINE = 0.0  # the tree line's strength, -1 to 1: two points of windiness either way, and the height and growth the wind leaves by a power of 0.7 to 1.3; a guess
@@ -112,6 +113,26 @@ def by_seed():
     if ENTRY not in ("low", "high"):
         raise SystemExit(f"ENTRY is low or high, not {ENTRY}")
     rules.TODAY |= {"establishment": "counted_young", "entry_cap": "none", "young_end": ENTRY, "count_once": True}
+
+
+def preset():
+    """weald's settings for boxes, in place of ours."""
+    import singles
+    from weald.run import boxes
+
+    if not (SINGLE and STORMS and HOLDS) or HARD or SLOW:
+        raise SystemExit("BOXES is single trees under storms with the ground plants' hold, and no setting of our own")
+    cfg, name = boxes.boxes(young_end=ENTRY, seedling_end=STAGE, bog="thin" if THIN else "none", drought_slopes="runs")
+    ours = {k: cfg.pop(k) for k in ("dispersal", "support_m", "disturbance", "drought_slopes", *singles.EACH)}  # told to weald by our own trees
+    if ours != {"dispersal": "two_dt", "support_m": rules.REACH, "disturbance": "storm", "drought_slopes": "runs"} | singles.EACH:
+        raise SystemExit(f"our trees tell weald otherwise than its boxes: {ours}")
+    was = {k: rules.TODAY[k] for k in rules.TODAY.keys() - cfg.keys()}
+    if was:
+        raise SystemExit(f"settings of ours the preset does not hold: {was}")
+    changed = {k: (rules.TODAY.get(k), v) for k, v in cfg.items() if rules.TODAY.get(k) != v}
+    print(name, "| other than ours:", changed, flush=True)
+    rules.TODAY |= cfg
+    PRESET.append(name)
 
 
 def drained():
@@ -179,7 +200,7 @@ def plants_hold(trees, deer):
 
     def forcing(years):
         out = was(years)
-        return out if kept[0] is None else out | {"est_scale": out["est_scale"] * kept[0][None, ..., None] / (np.array([TURF.get(t, 1.0) for t in trees.taxa]) if ENTRY else 1.0)}  # none yet: the trees are only being set down
+        return out if kept[0] is None else out | {"est_scale": out["est_scale"] * kept[0][None, ..., None] / (rules.rates.entry_ground_ref(trees.taxa) if ENTRY else 1.0)}  # none yet: the trees are only being set down
 
     trees.ground.forcing, trees.run = forcing, run
     trees.held_back = kept
@@ -308,7 +329,7 @@ def one(box, seed, bog, start, held, years):
     c = cover(box)
     was = np.where(kept, np.stack([c[k] for k in WOOD]).argmax(0), -1)
     return dict(was=was, was_names=np.array(list(WOOD)), causes=np.array(singles.CAUSES if SINGLE else ()), years=np.arange(0, years + 1, STEP), taxa=np.array(trees.taxa), open=open_, wood=kept, bog=g.bog.on if g.bog else np.zeros_like(open_), height=f["elevation"], slope=g.steepness(),
-                head=json.dumps(dict(seed=seed, bog=bog, held=held, pace=PACE, hard=HARD, thin=THIN, tree_line=True, stage=STAGE, bracken=BRACKEN, holds=HOLDS, single=SINGLE, entry=ENTRY, turf=TURF if ENTRY and HOLDS else None, storms=STORMS, fair_start=FAIR, slow_pine=SLOW or None, plantation_drained=DRAINED, start=told, label=g.bog.label if g.bog else "", versions={k: str(v)[:12] for k, v in w.settings["versions"].items()}))) \
+                head=json.dumps(dict(seed=seed, bog=bog, held=held, pace=PACE, hard=HARD, thin=THIN, tree_line=True, stage=STAGE, bracken=BRACKEN, holds=HOLDS, single=SINGLE, entry=ENTRY, turf=dict(rules.rates.ENTRY_GROUND_REF) if ENTRY and HOLDS else None, preset=(PRESET or [None])[0], storms=STORMS, fair_start=FAIR, slow_pine=SLOW or None, plantation_drained=DRAINED, start=told, label=g.bog.label if g.bog else "", versions={k: str(v)[:12] for k, v in w.settings["versions"].items()}))) \
         | ({"full": np.array(trees.full)} if SINGLE else {}) | {k: np.stack([r[k] for r in rows]).astype("f4") for k in rows[0]}
 
 
@@ -329,6 +350,8 @@ def main(what, seed, *more):
         drained()
     if STORMS:
         rules.TODAY |= {"storm_spread": 0.25}
+    if BOXES:
+        preset()
     if BRACKEN != "mended":
         bracken_held(STAYS)
     box, bog, more = (CHECK, "", more) if check else (BOX, more[0], more[1:])
@@ -337,7 +360,7 @@ def main(what, seed, *more):
     out.mkdir(parents=True, exist_ok=True)
     start = begun(box, seed, bog, grown if check else 0)
     print(f"{what} {seed} {bog}: start in {time.time() - t0:.0f} s; {start[2].sum()} open cells, {start[3].sum()} of wood; {start[-1]}", flush=True)
-    name = "-".join([str(seed), *([bog] if bog else []), *(["thin"] if THIN else []), *([f"pace{PACE:g}"] if PACE != 6 else []), *(["hard"] if HARD else []), *([STAGE] if STAGE else []), BRACKEN, *(["holds"] if HOLDS else []), *(["single"] if SINGLE else []), *([f"seed{ENTRY}"] if ENTRY else []), *(["storms"] if STORMS else []), *(["fair"] if FAIR else []), *([f"slow{SLOW}"] if SLOW else []), *(["drained"] if DRAINED else [])])
+    name = "-".join([str(seed), *([bog] if bog else []), *(["thin"] if THIN else []), *([f"pace{PACE:g}"] if PACE != 6 else []), *(["hard"] if HARD else []), *([STAGE] if STAGE else []), BRACKEN, *(["holds"] if HOLDS else []), *(["single"] if SINGLE else []), *([f"seed{ENTRY}"] if ENTRY else []), *(["storms"] if STORMS else []), *(["fair"] if FAIR else []), *([f"slow{SLOW}"] if SLOW else []), *(["drained"] if DRAINED else []), *(["boxes"] if BOXES else [])])
     for held in DEER:
         r = one(box, seed, bog, start, held, years)
         part_ = out / f".{name}-{held:g}.part.npz"

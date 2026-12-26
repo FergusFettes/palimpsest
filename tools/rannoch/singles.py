@@ -9,6 +9,7 @@ from palimpsest.models import trees as rules
 from weald.processes.registry import get
 
 PATCH, SLOTS = 900.0, 1536  # weald's own bench (stands_cell.py, 8f73784)
+EACH = {"patch_m2": PATCH, "slots": SLOTS, "vigour_sd": 0.1}
 HEIGHTS = np.array([1.35, 1.6, 2.0, 2.5, 3.2, 4.0, 6.0, 10.0, 18.0])  # m, between the ten sizes the others are told of
 
 
@@ -22,7 +23,7 @@ class Singles(rules.Trees):
 
     def begin(self, fields):
         kept = self.cfg
-        self.cfg = {k: v for k, v in kept.items() if k not in ("n_bins", "bin_move")} | dict(representation="individuals", patch_m2=PATCH, slots=SLOTS, vigour_sd=0.1)
+        self.cfg = {k: v for k, v in kept.items() if k not in ("n_bins", "bin_move")} | EACH | {"representation": "individuals"}
         make = rules.make
 
         def packed(*a, **k):
