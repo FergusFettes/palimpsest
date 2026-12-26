@@ -233,3 +233,22 @@ def test_the_page_gets_fire_and_can_light_one(tmp_path):
     with pytest.raises(ValueError, match="wind"):
         s.act("light", {"place": [100, 100], "how": SPRING | {"wind": 99}})
     assert not Live(dict(world="island", size=32)).head()[0]["can_light"]
+
+
+@pytest.mark.parametrize("floor", ("", "weald"))
+def test_burnt_heather_and_grass_are_no_food_for_deer(monkeypatch, floor):
+    """Expect less standing where it burned, by near the share that did, none lost where it did not, and the food back in some years."""
+    w = build(ISLAND | dict(precision="float32", deer=20, floor=floor))
+    w.advance(3 * YEAR)
+    d = next(p for p in w.parts if p.name == "deer")
+    was, seen, burn = d.herd.standing.copy(), [], d.burn
+    monkeypatch.setattr(d, "burn", lambda event: seen.append(event["burned"].copy()) or burn(event))
+    assert spring_fire(w, hours=12)["ok"]
+    now, burned = d.herd.standing, seen[0][..., d.dry]
+    share = (d.share * burned).sum(-1) / np.maximum(d.share.sum(-1), 1e-9)
+    hit = share > 0.5 * share.max()
+    assert share.max() > 0.1 and np.allclose(now[share == 0], was[share == 0], atol=0.01)
+    live = lambda s: s[hit][:, [0, 2]].sum(-1)  # noqa: E731
+    assert (live(now) < (1 - 0.5 * share[hit]) * live(was)).all()
+    w.advance(12 * YEAR)
+    assert live(d.herd.standing).sum() > live(now).sum()

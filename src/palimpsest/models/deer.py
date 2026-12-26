@@ -113,14 +113,17 @@ class Deer(Process):
     step, exchange = MONTH, YEAR
     reads = {"cover": "last", "tas": "last"}
 
-    def __init__(self, share, wet, base, treeless, recorded=False, browsing="", held=None, twig_mix=0.6, meets=1, body="working", floor="", classes=(), yearly=(), wet_rule=False, stands=1, wolves="middle"):
+    def __init__(self, share, wet, base, treeless, recorded=False, browsing="", held=None, twig_mix=0.6, meets=1, body="working", floor="", classes=(), yearly=(), wet_rule=False, stands=1, wolves="middle", burns=False):
         """browsing: which of wights' tables says what they pick among trees, or nothing for deer that leave trees alone. held: the most deer a km2 left each autumn.
         twig_mix: how much better they fare on twigs with grass. meets: years between tellings of what they took, the mean of those years.
         wolves: which of wights' ways the wolves have, if any are let loose.
+        burns: some part publishes the year's fires as `burned`, and what they take is gone from the deer's food.
         recorded: some part publishes each year's own warmth as `year_tas`. Without it wights deals the warmth of each month."""
         if recorded:
             self.reads = self.reads | {"year_tas": "last"}
         self.dry = ~treeless
+        if burns:
+            self.burns, self.suffers = True, ("burned",)
         if "usual_wetness" in yearly:
             self.reads = self.reads | {"usual_wetness": "last"}
         self.floor = None  # weald's ground plants, if they are the grass and heather; else wights' stand-in grows them by crown cover alone
@@ -186,6 +189,23 @@ class Deer(Process):
         self.eaten = np.zeros(self.grid.shape)
         self.food.browse = self.offer.sum(-1)
         self.food.lay(self.crowns, self.air)
+
+    def suffer(self, fields, t):
+        """The year's fires, as it ends."""
+        self.burn(fields)
+
+    def burn(self, event):
+        """wights' stand-in has no fire of its own: there grass and heather are gone from what burned, and grow back as after eating."""
+        if self.floor:
+            self.floor.burn(event["burned"])
+            self.herd.put_stock(self.food.standing(self.herd.month))
+            return {}
+        open_ = self.share.sum(-1)
+        gone = (self.share * event["burned"][..., self.dry]).sum(-1) / np.maximum(open_, 1e-9)
+        stock = self.herd.standing
+        stock[..., :BROWSE] *= (1 - np.clip(gone, 0, 1))[..., None]
+        self.herd.put_stock(stock)
+        return {}
 
     def _part(self, t):
         """The last of December: share the year's browsing out among the trees."""

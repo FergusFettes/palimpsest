@@ -262,7 +262,7 @@ def build(given: dict | None = None, fresh: bool = True) -> World:
             raise ValueError("deer need cells of 500 m or less and a place of 400 km² or less")
         f = ground.publish()
         parts.append(Deer(f["site_fraction"], np.array([c.wetness for c in ground.classes]), f["base_status"], np.array([c.treeless for c in ground.classes]), recorded, s["browsing"], s["held"], s["twig_mix"], s["meets"], s["body"],
-                          s["floor"], ground.classes, water.writes if water else (), s["ground"] == "wet", s["stands"], s["wolves"]))
+                          s["floor"], ground.classes, water.writes if water else (), s["ground"] == "wet", s["stands"], s["wolves"], bool(trees.burns)))
         parts[-1].eats = trees.species()
     w = World(ground.grid, parts, s["seed"], s["scientific"], s | {"versions": VERSIONS | ({"ground_store": ground.store} if s["world"] != "island" else {})})
     if s["opened"]:

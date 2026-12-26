@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import jax.numpy as jnp
 import numpy as np
+from weald.processes import ground_layer
 from weald.run import recipe
 from weald.run.runner import make
 
@@ -50,6 +51,11 @@ class Floor:
     def _cells(self, x):
         """kg a ha of cell from kg a ha of each habitat."""
         return (np.asarray(x, float) * self.frac[..., None]).sum(-2)
+
+    def burn(self, burned):
+        """Fires over these shares of each habitat take of each plant what weald says they do."""
+        share = np.repeat(np.asarray(burned, float), self.ground.stands, 2)
+        self.state = ground_layer.burn(self.state, jnp.asarray(share, self.state["gl_live"].dtype), self.runner.model.gl)
 
     def held(self):
         """Live grass, dead grass and heather, kg a ha of cell."""
