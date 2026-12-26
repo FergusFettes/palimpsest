@@ -27,6 +27,11 @@ TYPES = {"bin": "application/octet-stream", "json": "application/json", "html": 
 WIDEST = "landsim-forest"  # the run whose land takes in Ireland, Doggerland and the near continent
 
 
+def small(head: dict) -> bool:
+    """A run of one piece of ground, narrower and shorter than 300 km: its means are its own, not the country's."""
+    return max(head["nx"], head["ny"]) * head["cell_m"] < 300e3
+
+
 def laid(root: Path) -> list[dict]:
     """The kept histories, with the ground, squares and dates of each. A file is opened again only once it has changed."""
     out = []
@@ -87,10 +92,10 @@ class Hub:
     def means(self, name, keys: list[str]) -> dict:
         k = self.history(name)
         if "where" not in k:
-            k["where"] = self.great_britain(k["run"])
+            k["where"] = None if small(k["run"].head) else self.great_britain(k["run"])
         if new := [x for x in keys if x not in k["means"]]:
             k["means"] |= k["run"].means(new, k["where"])
-        return {"over": "the land" if k["where"] is None else "Great Britain", "means": {x: k["means"][x] for x in keys}}
+        return {"over": "all of this map" if small(k["run"].head) else "the land" if k["where"] is None else "Great Britain", "means": {x: k["means"][x] for x in keys}}
 
     def great_britain(self, h: History):
         """The cells of a run that are Great Britain today, so runs of unlike extent have like means. None where there are none."""
@@ -191,7 +196,8 @@ class Hub:
                     raise ValueError("no such cells")
                 return pack({"cells": at.tolist()}, [h.layer(str(k))[:, at] for k in ["land", *q["keys"]]]), "bin"
             if path == "/history":
-                return pack(h.about(), [h.cell, h.layer("land"), *([] if h.elevation is None else [h.elevation])]), "bin"
+                p = self.root / FOLDER / f"{q['name']}.told.json"  # figures counted by the run's own maker, shown in place of means over the map
+                return pack(h.about() | ({"told": json.loads(p.read_text())} if p.exists() else {}), [h.cell, h.layer("land"), *([] if h.elevation is None else [h.elevation])]), "bin"
             if path == "/history-means":
                 return js(self.means(q["name"], [str(k) for k in q["keys"]]))
             return pack({}, [h.layer(str(q["key"]))]), "bin"

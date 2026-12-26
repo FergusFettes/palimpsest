@@ -4,7 +4,7 @@ import { KINDS, LAYERS, RAMPS } from "./ramps";
 import { rgb } from "./util";
 
 export type About = { key: string; label: string; type: "u1" | "u2" | "i2"; group?: string; text?: string; none?: number; labels?: string[]; colours?: string[]; lo: number; step: number; unit: string; max: number; ramp: string; digits?: number; least?: number; still?: boolean /* one frame, of today, on the national grid */ };
-export type Head = { nx: number; ny: number; west: number; north: number; cell_m: number; title: string; credit: string; faults: string; layers: About[]; years_bp: number[]; cells: number; elevation: boolean; events: Event[] };
+export type Head = { nx: number; ny: number; west: number; north: number; cell_m: number; title: string; credit: string; faults: string; layers: About[]; years_bp: number[]; cells: number; elevation: boolean; events: Event[]; told?: { what: string; how: string; when: string[]; by: Record<string, [number, number, number][]> } /* counted by the run's maker: mean, least and most of each layer at some dates */ };
 export type Event = { bp: number; east: number; north: number; kind: string; text: string; path?: [number, number][]; km2?: number };
 export type Entry = { name: string; title: string; frames: number; box: number[]; cell_m: number; begins: number; ends: number };
 /** Runs of one small piece of ground, under one pin. opens: a run with no date of its own, which has its own page and clock. */
@@ -55,6 +55,7 @@ export async function heights() {
 const ground = () => (relief ??= bin<{ nx: number; ny: number; x0: number; y1: number }>("/britain").then((r) => ({ ...r!.h, z: r!.take16(r!.h.nx * r!.h.ny), land: r!.take(r!.h.nx * r!.h.ny) })));
 
 const LOCAL = 300e3; // m; a run narrower and shorter than this is laid on a map, not a map of its own
+export const small = (h: Head) => Math.max(h.nx, h.ny) * h.cell_m < LOCAL;
 export const local = (r: { box: number[] }) => Math.max(r.box[2] - r.box[0], r.box[3] - r.box[1]) < LOCAL;
 /** The runs of small pieces of ground, those that share ground under one pin on the smallest of them. */
 export function spots(list: Spot["runs"]): Spot[] {

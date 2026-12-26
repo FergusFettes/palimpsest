@@ -190,6 +190,25 @@ def test_a_history_is_read_once_until_its_file_changes(tmp_path):
     assert ask() == [5, 5]
 
 
+def test_a_small_map_speaks_for_its_own_ground_with_its_makers_figures(tmp_path):
+    from palimpsest.history import FOLDER, Writer
+    from palimpsest.server import Hub
+
+    land = np.ones((1, 3, 4), bool)
+    with Writer(tmp_path / FOLDER / "a.npz", years_bp=[-76], land=land, west=253_000, north=760_000, cell_m=100, title="A", credit="", faults="") as w:
+        w.layer(np.full(land.shape, 7, "u1"), key="cover", label="Cover", lo=0, step=1, unit="%", max=100, ramp="green")
+    hub = Hub(tmp_path)
+
+    def head():
+        b = zlib.decompress(hub.handle("/history", {"name": "a"})[0])
+        return json.loads(b[4 : 4 + int.from_bytes(b[:4], "little")])
+
+    assert json.loads(hub.handle("/history-means", {"name": "a", "keys": ["cover"]})[0]) == {"over": "all of this map", "means": {"cover": [7]}}
+    assert "told" not in head()
+    (tmp_path / FOLDER / "a.told.json").write_text('{"what": "Wooded"}')
+    assert head()["told"] == {"what": "Wooded"}
+
+
 def test_pollen_is_served_only_beside_a_run_that_has_it(tmp_path):
     """Expect the pins file as written, null for a run without one, and a refusal for a name that is no run."""
     import json
