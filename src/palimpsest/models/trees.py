@@ -151,7 +151,7 @@ class Trees(Process):
         self.eaten, self.past = browsed, past  # past: years before 1950, for the notes alone
         self.precision = precision
         self.classes, self.kinds, self.outside = tuple(c for c in classes for _ in range(stands)), classes, seed or None
-        self.pet_form = pet_form
+        self.pet_form, self.rules = pet_form, "before" if model == "height" else rules
         self.cfg = grown_by(model, rules, pet_form) | {"wet_rule": "limits" if wet else "weald"} | (CROWNS[crowns] if crowns else {}) | ({"browse_shelter": shelter} if shelter else {})
         self.native = native
         self.filming, self._film = False, []
@@ -604,7 +604,8 @@ class Trees(Process):
         self.seen = self._see()
 
     def notes(self):
-        return self._opened_note() + [dict(what="Trees", status="prior", text=f"weald, {self.cfg['n_bins']} {'height' if self.runner.model.fixed_h else 'diameter'} classes. {self._seed_note()}"
+        return self._opened_note() + [dict(what="Trees", status="prior", text=f"weald's trees, kept by size class: {self.cfg['n_bins']} classes of {'height' if self.runner.model.fixed_h else 'trunk'} to a species, not tree by tree. "
+                     + ("They grow by today's rules for crowns, shade, drought and sunshine. " if self.rules == "today" else "They grow by the rules from before 26 December 2026. ") + f"{self._seed_note()}"
                      " Elm's and lime's seed falls some 25 m from the tree, a guess lent by ash; histories filed before 25 December 2026 had 64 m."
                      + (" Run in 32-bit numbers, for trying things." if self.precision == "float32" else "")),
                 dict(what="Work costs", status="invented", text="Game rules. They describe nobody.")]

@@ -18,6 +18,7 @@ ARRAN = dict(crowns="crowded", elm="own", hazel=(19.0, 16.6, 0.026, 0.1), drough
 def test_a_world_with_no_settings_grows_by_the_rules_arran_does():
     w = build({})
     assert w.settings["rules"] == "today" and grown(w) == ARRAN
+    assert "by size class" in (told := w.parts[1].notes()[0]["text"]) and "today's rules" in told
     assert w.parts[1].runner.model.cfg.drought_slopes == "thornthwaite"  # the island's own evaporation
 
 
