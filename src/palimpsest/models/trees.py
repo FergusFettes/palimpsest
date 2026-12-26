@@ -58,7 +58,7 @@ YOUNG = ("young_stems", "young_dbh", "young_height", "recruits")  # by species, 
 
 def grown_by(model, rules, pet_form):
     """weald's settings for trees counted this finely under these rules."""
-    return MODELS[model] | (TODAY | {"drought_slopes": pet_form} if rules == "today" else {})
+    return MODELS[model] | (TODAY | {"drought_slopes": pet_form} if rules == "today" and model != "height" else {})
 
 
 class BoardGround:
@@ -371,7 +371,8 @@ class Trees(Process):
                 f = {k: v[0] for k, v in self.runner.forcing(range(-1, 0) if self.ground.yearly else range(0, 1)).items()}
                 p = m.live(self.runner.params)
                 sun = rates.light_response(1.0, p["lc"]) if m.cfg.light_curve == "weald" else rates.light_response_94(1.0, p["kla94"])
-                d = get("drivers", m.cfg.drivers).fn(m._env(f, self.trees, 0.0, p), p, m.cfg.off)
+                line = {"drought_line": True, "drought_line_entry": m.cfg.drought_entry == "line"} if m.cfg.drought_form == "line" else {}
+                d = get("drivers", m.cfg.drivers).fn(m._env(f, self.trees, 0.0, p) | line, p, m.cfg.off)
                 v = rates.combine([sun, d["f_gdd"], d["f_drought"], d["f_wet"]], m.cfg.combine)
                 whole = lambda a: np.asarray(jnp.broadcast_to(a, (*self.trees["frac"].shape, m.T)), float)  # noqa: E731
                 self._vigour = key, whole(v), {"cold": whole(d["f_gdd"]), "dry": whole(d["f_drought"]), "wet": whole(d["f_wet"])}
@@ -384,12 +385,38 @@ class Trees(Process):
             years = np.arange(LONGEST + 1)[:, None]
             if m.dbh_bins:
                 slope, scale = m._slope(p, 1.0)
-                d, h = rates._grow_np(p["h_max"], np.asarray(scale, float), np.asarray(slope, float), LONGEST)
+                d, h = (self._lit if m.cfg.growth_budget == "light" else rates._grow_np)(p["h_max"], np.asarray(scale, float), np.asarray(slope, float), LONGEST)
                 self._grown = np.vstack([np.full_like(h[:1], rates.H0), h]), np.vstack([np.full_like(d[:1], rates.D_REC), d])
             else:
                 h = rates.logistic_height(years, p["h_max"], p["r"])
                 self._grown = h, np.asarray(rates.dbh(jnp.asarray(h), p["h_max"]), float)
         return self._grown
+
+    def _lit(self, h_max, scale, slope, years):
+        """weald's yearly steps in the open, as rates._grow_np, each held to the wood a lone tree's own light can make here."""
+        m, area = self.runner.model, 1e4
+        p = {k: np.asarray(v, float)[:, None] if np.ndim(v) == 1 else v for k, v in m.live(self.runner.params).items()}
+        sun = float(np.mean(np.asarray(self.ground.now["rsds"])[self.grid.land])) if self.grid.land.any() else rates.RSDS
+
+        def held(now, _):
+            d, h = now
+            q = p | {"d0": d - rates.dbh(h, p["h_max"])}
+            fh = slope[:, None] * (1 - (h - rates.H0) / (p["h_max"] - rates.H0))
+            dd = jnp.maximum(scale[:, None] * d * (1 - h / p["h_max"]) / (200 * h + 100 * fh * d), 0.0)
+            floor = jnp.exp(-rates.leaf_area(h, q, q["fol94_a1"], q["fol94_a2"]) * rates.K_LATT / area)[:, 0]
+            dd = dd * rates.light_budget(h, jnp.ones_like(h), fh * dd, 1.0, q, 1, floor, jnp.full(len(h_max), area), sun, dd)
+            now = d + dd, jnp.minimum(h + fh * dd, p["h_max"])
+            return now, now
+
+        with jax.enable_x64(True):
+            first = tuple(jnp.full((len(h_max), 1), v, float) for v in (rates.D_REC, rates.H0))
+            d, h = jax.lax.scan(held, first, None, length=years)[1]
+        return np.asarray(d)[..., 0], np.asarray(h)[..., 0]
+
+    def _crown(self, t, d):
+        """m² of crown of a stem of species t by its trunk (cm)."""
+        p = {k: v[t] if np.ndim(v) == 1 else v for k, v in self.runner.model.params0.items()}
+        return np.asarray(rates.crown_area(rates.H0, p | {"d0": np.asarray(d, float) - float(rates.dbh(rates.H0, p["h_max"]))}), float)
 
     def _classes(self, t):
         """Size classes for species t: where each stands on the axis weald divides, and its height (m) and diameter (cm) in the open."""
@@ -469,7 +496,7 @@ class Trees(Process):
         planted, K = np.zeros(len(self.taxa)), m.cfg.n_bins
         for t in np.flatnonzero(crown_m2.any((0, 1, 2))):
             v, (line, h, d) = vigour[..., t].ravel(), self._classes(t)
-            each = float(m.params0["ca_coef"][t]) * d**1.5  # m² of crown a stem, by size
+            each = self._crown(t, d)  # m² of crown a stem, by size
             ages = (np.arange(OPENED) + 0.5) / OPENED * min(oldest[t], 3 * interval)
             part = np.exp(-ages / interval)
             stems, flat = np.zeros((v.size, K)), np.arange(v.size)
@@ -522,7 +549,7 @@ class Trees(Process):
             t, part, (a, b) = self.taxa.index(row["what"]), row["share"] / total, row["ages"]
             v = self.vigour()[..., t].ravel()
             line, _, d = self._classes(t)
-            crowns = float(m.params0["ca_coef"][t]) * d**1.5
+            crowns = self._crown(t, d)
             ages = [a] if a == b else a + (b - a) * (np.arange(AGES) + 0.5) / AGES
             spread = np.zeros((area.size, K))  # share of this row's stems in each size class
             for age in ages:
