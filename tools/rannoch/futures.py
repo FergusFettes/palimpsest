@@ -280,11 +280,16 @@ def one(box, seed, bog, start, held, years):
             w.advance(w.t + 12 * STEP)
         out = trees.publish()
         rows.append(dict(cover=out["cover"], crown=trees.crown_m2() / 1e4, tall=np.where(out["young_height"] >= 2, out["young_stems"], 0).sum(-1), deer=deer.herd.n / walk, basal=trees.seen["ba"].sum(-1), stems=trees.seen["stems"]))
+        if SINGLE:
+            by, first = trees.trunks()
+            rows[-1] |= dict(kinds=by, first=first, lost=trees.lost.copy())
         if not np.isfinite(rows[-1]["cover"]).all():
             raise SystemExit(f"not a number at year {y}")
     g = part(w, "ground")
     f = g.publish()
-    return dict(years=np.arange(0, years + 1, STEP), taxa=np.array(trees.taxa), open=open_, wood=kept, bog=g.bog.on if g.bog else np.zeros_like(open_), height=f["elevation"], slope=g.steepness(),
+    c = cover(box)
+    was = np.where(kept, np.stack([c[k] for k in WOOD]).argmax(0), -1)
+    return dict(was=was, was_names=np.array(list(WOOD)), causes=np.array(singles.CAUSES if SINGLE else ()), years=np.arange(0, years + 1, STEP), taxa=np.array(trees.taxa), open=open_, wood=kept, bog=g.bog.on if g.bog else np.zeros_like(open_), height=f["elevation"], slope=g.steepness(),
                 head=json.dumps(dict(seed=seed, bog=bog, held=held, pace=PACE, hard=HARD, thin=THIN, tree_line=True, stage=STAGE, bracken=BRACKEN, holds=HOLDS, single=SINGLE, entry=ENTRY, turf=TURF if ENTRY and HOLDS else None, storms=STORMS, fair_start=FAIR, start=told, label=g.bog.label if g.bog else "", versions={k: str(v)[:12] for k, v in w.settings["versions"].items()}))) \
         | ({"full": np.array(trees.full)} if SINGLE else {}) | {k: np.stack([r[k] for r in rows]).astype("f4") for k in rows[0]}
 
