@@ -38,9 +38,14 @@ def _pasture():
             self.p, self.seed, self.weather, self.age, self.last = Supply(chill=0.0), seed, None, None, None
             if on := [k for k in ("bare", "berry", "stand", "patch", "thick") if getattr(self.p, k)]:
                 raise NotImplementedError(f"wights' {', '.join(on)}: `lay` and `_ungrazed` here are our own and do not follow it")
-            w, b = np.clip(wet, 0, 1), np.clip(base, 0, 1)
-            self.open = np.stack([(share * v).sum(-1) for v in ((1 - w) * b, (1 - w) * (1 - b), w)], -1)
+            self.share, self.base = share, np.clip(base, 0, 1)
+            self.soak(wet)
             self.land = Land(cell_m, np.zeros(walkable.shape), walkable, wet=width, water=WATER._replace(round_m=ROUND_M))
+
+        def soak(self, wet):
+            """How much of the open ground is grassland, heath and wet ground, by the share of each habitat's growing season with roots in water."""
+            w, b = np.clip(wet, 0, 1), self.base
+            self.open = np.stack([(self.share * v).sum(-1) for v in ((1 - w) * b, (1 - w) * (1 - b), w)], -1)
 
         def food(self, month, stock):
             f = super().food(month, stock)
@@ -115,6 +120,9 @@ class Deer(Process):
         recorded: some part publishes each year's own warmth as `year_tas`. Without it wights deals the warmth of each month."""
         if recorded:
             self.reads = self.reads | {"year_tas": "last"}
+        self.dry = ~treeless
+        if "usual_wetness" in yearly:
+            self.reads = self.reads | {"usual_wetness": "last"}
         self.floor = None  # weald's ground plants, if they are the grass and heather; else wights' stand-in grows them by crown cover alone
         self.grows = (classes, wet_rule, floor == "bramble", stands) if floor else None
         if floor:
@@ -255,8 +263,11 @@ class Deer(Process):
         if self.floor:
             self.floor.lay(fields)
         self.food.weather = over("year_tas") if "year_tas" in fields else None
-        if not hasattr(self, "crowns") or not (np.array_equal(crowns, self.crowns) and np.array_equal(air, self.air)):
-            self.crowns, self.air = crowns, air
+        wet = np.asarray(fields.get("usual_wetness", 0.0), float)  # nothing but zeros before the water's first year
+        wet = wet[..., self.dry] if wet.any() else self.wet
+        if not hasattr(self, "crowns") or not (np.array_equal(crowns, self.crowns) and np.array_equal(air, self.air) and np.array_equal(wet, self.wet)):
+            self.crowns, self.air, self.wet = crowns, air, wet
+            self.food.soak(wet)
             self.food.lay(crowns, air)
 
     def run(self, t0, t1, fields):
@@ -397,7 +408,7 @@ class Deer(Process):
         herd = self.herd.state()
         if not herd["owed"].any():  # as wights loads a herd saved without it, so older saves still match
             del herd["owed"]
-        return ({f"herd/{k}": np.array(v) for k, v in herd.items()} | {"crowns": self.crowns, "air": self.air}
+        return ({f"herd/{k}": np.array(v) for k, v in herd.items()} | {"crowns": self.crowns, "air": self.air, "wet": self.wet}
                 | ({} if f.age is None else {"age": f.age, "grew": grew, "last": np.array([month, air])})
                 | ({f"floor/{k}": v for k, v in self.floor.keep().items()} if self.floor else {})
                 | ({f"took/{k}": v for k, v in self.took.items()} | {f"loop/{k}": np.array(getattr(self, k)) for k in LOOP} if self.browsing else {})
@@ -414,6 +425,8 @@ class Deer(Process):
             self.lived = int(self.lived)
             self.thorns = None if self.thorns is None else np.array(state["thorns"])
             f.browse = self.offer.sum(-1)
+        self.wet = np.array(state.get("wet", self.wet))
+        f.soak(self.wet)
         f.lay(self.crowns, self.air)
         self.herd.load({k[5:]: v for k, v in state.items() if k.startswith("herd/")})
         if self.floor:

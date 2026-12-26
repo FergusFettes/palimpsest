@@ -170,6 +170,17 @@ def test_each_year_tells_how_the_herd_did():
     assert [a + n - d for a, n, d in zip(before, felt["born"], felt["died"], strict=True)] == felt["deer"]
 
 
+@pytest.mark.skipif(not STORE.exists(), reason="needs wold's national cut")
+def test_wet_ground_is_the_waters_own_for_deer_as_for_trees():
+    w = build(dict(world="place", box=[480_000, 418_000, 490_000, 428_000], size=250, precision="float32", deer=50))
+    d = deer(w)
+    fixed = d.food.open[..., 2][w.grid.land].mean()
+    w.advance(3 * YEAR)
+    told = w.board.now("usual_wetness")[..., d.dry]
+    assert np.allclose(d.food.open[..., 2], (d.share * np.clip(told, 0, 1)).sum(-1))
+    assert d.food.open[..., 2][w.grid.land].mean() < fixed / 2  # the Humber: a third of the ground by the habitat's name, far less by the water
+
+
 def test_a_deer_tells_why_it_went_where_it_did():
     """Expect a filmed herd to live as an unfilmed one, and the last day told to end where the deer stands."""
     s, plain = Live(ISLAND | dict(deer=100)), build(ISLAND | dict(deer=100))
