@@ -42,7 +42,7 @@ RAIN_HALF = 4.0  # mm a day at which half of days are wet
 YEAR_SPREAD = 0.5  # spread (log) of a month's rain between years, where no recorded rain is given
 HOT_SPREAD = 3.0  # °C, spread of a day's maximum about the month's
 WIND_MEAN = 4.5  # m/s at 10 m
-REGROWTH = 10.0  # years until burned ground has its fuel back
+REGROWTH = 10  # years until burned ground has its fuel back, a tenth a year
 PATCH_M = 25.0  # width of the patches that ground which can burn and ground which cannot lie in
 REACH = (0.5, 2, 5, 10, 20, 40, 80)  # patches a fire would cross each way if all could burn
 THROUGH = np.array([  # its pace where only 0.05, 0.10 ... 1 of the ground can burn, by REACH: tools/joined.py
@@ -310,7 +310,9 @@ class Fire(Process):
 
     def start(self, grid, seed):
         self.grid, self.seed = grid, seed
-        self.age = np.full((*grid.shape, len(self.classes)), np.inf)  # years since each habitat last burned
+        # shares of each habitat that burned 0, 1 ... 9 years ago; the rest has all its fuel. Kept apart, since a second fire finds each at its own age
+        self.young = np.zeros((*grid.shape, len(self.classes), REGROWTH), "f4")
+        self.ever, self.years = np.zeros((2, *grid.shape, len(self.classes)))  # share burned since this world began, and its years since, summed over that share
         self.lit = 0
         self.book = np.zeros(4)  # started, took, hectares, lit by hand
         self.last = []
@@ -318,7 +320,7 @@ class Fire(Process):
         return self.publish()
 
     def _clear(self):
-        self.burned, self.power, self.shown = np.zeros(self.age.shape), np.zeros(self.grid.shape), np.zeros(self.age.shape)
+        self.burned, self.power, self.shown = np.zeros(self.ever.shape), np.zeros(self.grid.shape), np.zeros(self.ever.shape)
 
     def begin(self, fields):
         self.see(fields)
@@ -337,9 +339,19 @@ class Fire(Process):
         dy, dx = np.gradient(z, self.grid.cell_m)
         return np.nan_to_num(np.asarray(f["steep"], float)), np.arctan2(dy, dx)
 
+    def _fuel(self):
+        """Share of its fuel that each habitat holds."""
+        return 1 - self.young @ (1 - np.arange(REGROWTH) / REGROWTH)
+
+    def _older(self):
+        """Every burned part a year older."""
+        self.young[..., 1:] = self.young[..., :-1].copy()
+        self.young[..., 0] = 0
+        self.years = self.years + self.ever
+
     def _burnable(self, frac):
         """Share of each habitat that would carry a fire: dry enough, and with its fuel grown back."""
-        return (1 - self.wet) * np.minimum(1, self.age / REGROWTH) * (frac > 0) * self.grid.land[..., None]
+        return (1 - self.wet) * self._fuel() * (frac > 0) * self.grid.land[..., None]
 
     def _share(self, f, cell):
         """Chance that a start in this cell falls on ground that can burn."""
@@ -363,8 +375,10 @@ class Fire(Process):
             self.power = np.where(share > 0, np.maximum(self.power, power), self.power)
             self.burned = 1 - (1 - self.burned) * (1 - new)
             # what the fire did not reach keeps its fuel; ground too wet to burn holds none for the next one
-            fuel = np.minimum(1, self.age / REGROWTH) * (1 - share[..., None])
-            self.age = np.where(new > 0, fuel * REGROWTH, self.age)
+            part = np.where(new > 0, share[..., None], 0.0)
+            self.young *= (1 - part)[..., None]
+            self.young[..., 0] += part
+            self.ever, self.years = 1 - (1 - self.ever) * (1 - part), self.years * (1 - part)
         return ha
 
     # ---- a year ------------------------------------------------------------------------------------
@@ -374,7 +388,7 @@ class Fire(Process):
         self._ground = self._slope(fields)
         for y in range(t0 // YEAR, t1 // YEAR):
             self._clear()
-            self.age = self.age + 1
+            self._older()
             self.last = []
             rng = np.random.default_rng([self.seed, 0xF14E, y])
             wetter = np.exp(rng.normal(0, self.spread, 12) - self.spread**2 / 2)
@@ -441,10 +455,17 @@ class Fire(Process):
         self.values[knob] = value
 
     def state(self):
-        return {"age": self.age, "burned": self.burned, "power": self.power, "shown": self.shown, "book": self.book, "lit": np.int64(self.lit), "starts": np.float64(self.values["starts"])}
+        return {"young": self.young, "ever": self.ever, "years": self.years, "burned": self.burned, "power": self.power, "shown": self.shown, "book": self.book, "lit": np.int64(self.lit), "starts": np.float64(self.values["starts"])}
 
     def load(self, s):
-        self.age, self.burned, self.power, self.shown, self.book = (np.array(s[k]) for k in ("age", "burned", "power", "shown", "book"))
+        self.burned, self.power, self.shown, self.book = (np.array(s[k]) for k in ("burned", "power", "shown", "book"))
+        if "age" in s:  # saved when a habitat had one age: its fuel is what that age gave it
+            age = np.array(s["age"])
+            at = np.where(age < REGROWTH, age, 0)
+            self.young = (np.maximum(0, 1 - np.abs(at[..., None] - np.arange(REGROWTH))) * (age < REGROWTH)[..., None]).astype("f4")
+            self.ever, self.years = np.isfinite(age).astype(float), np.where(np.isfinite(age), age, 0.0)
+        else:
+            self.young, self.ever, self.years = (np.array(s[k]) for k in ("young", "ever", "years"))
         self.lit, self.values = int(s["lit"]), {"starts": float(s["starts"])}
 
     def notes(self):
@@ -456,14 +477,13 @@ class Fire(Process):
     def look(self) -> list:
         """What the page needs to draw `pixels`."""
         return [dict(key="burned", group="Fire", label="Burned this year", type="ramp", ramp="burn", status="modelled", unit="%", per=100 / 255, max=100, text="Share of the ground burned in the year shown. Most years nothing burns."),
-                dict(key="since", group="Fire", label="Years since fire", type="ramp", ramp="after", status="modelled", unit="years", per=1, max=100, none=255, text="Average over the cell. The far end is 100 years or more, or never since this world began. Hatched: too wet to burn.")]
+                dict(key="since", group="Fire", label="Years since fire", type="ramp", ramp="after", status="modelled", unit="years", per=1, max=100, none=255, text="Average over the cell, with ground that never burned since this world began, or not for 100 years, counted as 100. Hatched: too wet to burn.")]
 
     def pixels(self) -> dict:
         frac = np.asarray(self.fields["site_fraction"])
         dry = np.maximum(frac * (1 - self.wet), 0)
         tot = np.maximum(dry.sum(-1), 1e-9)
-        with np.errstate(invalid="ignore"):
-            age = np.where(np.isfinite(self.age), self.age, 1e6)
+        age = 100 * (1 - self.ever) + np.minimum(self.years, 100 * self.ever)
         return dict(burned=np.ceil(255 * np.clip((np.maximum(self.burned, self.shown) * frac).sum(-1), 0, 1)).astype("u1"),
                     since=np.where(tot > 1e-6, np.minimum(254, (age * dry).sum(-1) / tot), 255).round().astype("u1"))
 

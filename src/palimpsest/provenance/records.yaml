@@ -68,8 +68,8 @@ rules:
     how: least arrival time over an ellipse in every direction, held to the exact ellipse by tests; that what can burn lies in patches by chance, 25 m wide, is assumed. A fire inside one cell takes one strength, 0.9 to 2 times the mean over what it burned
     numbers: {300: 'kW/m for kg/m2 and m/min, 18 MJ/kg'}
   what can burn:
-    code: [models.fire.Fire._burnable, models.fire.Fire._share, models.fire.Fire._mix, models.fire.Fire._slope, models.fire.Fire.see, models.fire.Fire.burn]
-    equation: '(1 - wet) x min(1, years since fire / 10); also the chance that a start there finds something to burn'
+    code: [models.fire.Fire._burnable, models.fire.Fire._share, models.fire.Fire._mix, models.fire.Fire._slope, models.fire.Fire._fuel, models.fire.Fire._older, models.fire.Fire.see, models.fire.Fire.burn]
+    equation: '(1 - wet) x min(1, years since fire / 10), averaged over the parts that burned in different years; also the chance that a start there finds something to burn'
     status: prior
     cite: []
     read: none

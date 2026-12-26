@@ -267,3 +267,34 @@ def test_a_hill_is_as_steep_to_a_fire_whatever_the_size_of_its_cells():
         between.append(np.hypot(*np.gradient(np.nan_to_num(f["elevation"]), size))[w.grid.land].mean())
     assert between[1] > 1.5 * between[0]
     assert told[0] == pytest.approx(told[1], rel=0.1) and told[0] > 0.2
+
+
+def test_ground_burned_in_parts_gets_its_fuel_back_at_each_parts_own_age():
+    """Against patches of ground followed one by one: a tenth back a year since each last burned, through fires that overlap by chance."""
+    w = build(ISLAND)
+    f = w.parts[2]
+    j, i, k = np.argwhere(f._burnable(np.asarray(f.fields["site_fraction"])) > 0)[0]
+    rng, last = np.random.default_rng(1), np.full(400_000, -99)
+    f._ground = f._slope(f.fields)
+    real, fire.spread = fire.spread, lambda *a: (np.full(f.grid.shape, share), np.ones(f.grid.shape))
+    try:
+        for y in range(1, 30):
+            f._older()
+            if share := {2: 0.3, 5: 0.5, 6: 0.2, 14: 0.9}.get(y, 0.0):
+                f.burn(f.fields, DRY, (0.0, 0.0), 1.0)
+                last[rng.random(last.size) < share] = y
+            assert f._fuel()[j, i, k] == pytest.approx(np.minimum((y - last) / fire.REGROWTH, 1).mean(), abs=4e-3)
+    finally:
+        fire.spread = real
+    since = np.where(last > 0, 29 - last, 100).mean()
+    assert 100 * (1 - f.ever[j, i, k]) + f.years[j, i, k] == pytest.approx(since, abs=0.3)
+
+
+def test_a_fire_goes_through_every_stand_of_a_kind_of_ground():
+    """Two stands to a kind burn by the same share as one, and lose trees."""
+    w = build(ISLAND | {"stands": 2})
+    w.advance(15 * YEAR)
+    trees = w.parts[1]
+    was = float(trees.seen["ba"].sum())
+    assert spring_fire(w)["ok"]
+    assert trees.ledger["burned"].sum() > 0 and float(trees.seen["ba"].sum()) < was

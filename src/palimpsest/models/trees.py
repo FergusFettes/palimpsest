@@ -198,7 +198,7 @@ class Trees(Process):
         self.blown = np.zeros(self.grid.shape)  # share of basal area felled by the last storm sent by hand
         self.thrown = 0.0  # stems felled by any storm since this world was opened; for the page alone
         self.fallen, self.years = np.zeros(self.grid.shape), 0  # stems felled by the yearly storms, over how many years
-        self._look = jax.jit(self._observe)
+        self._look, self._told = jax.jit(self._observe), jax.jit(self._stand)
         self.seen = self._see()
 
     def natives(self) -> dict | None:
@@ -264,7 +264,8 @@ class Trees(Process):
 
     def _burn(self, event, key):
         draw = np.random.SeedSequence(key).generate_state(1)[0]
-        self.trees, killed = self.runner.burn(self.trees, np.asarray(event["burned"]), np.asarray(event["fire_intensity"]), seed=draw)
+        burned = np.repeat(np.asarray(event["burned"]), self.stands, 2)
+        self.trees, killed = self.runner.burn(self.trees, burned, np.asarray(event["fire_intensity"]), seed=draw)
         gone = killed.sum((0, 1, 2), dtype=float)
         self.ledger["burned"] += gone
         return int(gone.sum())
@@ -333,24 +334,22 @@ class Trees(Process):
     def publish(self):
         s = self.seen
         out = {"cover": s["cover"], "height": s["height"], "stems": s["stems"], "basal_area": s["ba"].sum(-1)} | ({"crown_cover": self.ground.crowns} if self.ground.yearly else {})
-        out |= self._young() if self.eaten else {}
-        out |= {"floor_light": self._floor_light()} if self.lit else {}
+        if self.eaten or self.lit:
+            with jax.enable_x64(self.precision == "float64"):
+                h, n, d, floor = self._told(self.trees, self.runner.params)
+            out |= self._young(h, n, d) if self.eaten else {}
+            out |= {"floor_light": np.asarray(floor, float)} if self.lit else {}
         return out | {"cover_needle": s["cover"] * s["needle"], "cover_broad": s["cover"] * (1 - s["needle"])} if self.burns else out
 
-    def _floor_light(self):
-        """Share of open light that reaches the floor of each habitat, by the light rule the trees grow in."""
+    def _stand(self, trees, params):
+        """Height, stems and trunk by class, and the share of open light that reaches the floor of each habitat, by the light rule the trees grow in."""
         m = self.runner.model
-        with jax.enable_x64(self.precision == "float64"):
-            h, n, pe, _ = m._elements(self.trees, m.live(self.runner.params))
-            floor = get("light", "layered_beer_lambert").fn(m._tau(self.trees, h, n, pe, self.trees["frac"] * m.cell_area))[1]
-        return np.asarray(floor, float)
+        h, n, pe, _ = m._elements(trees, m.live(params))
+        d = trees["d"] if m.mean_bins else m.d_bins if m.dbh_bins else rates.dbh(h, m.params0["h_max"][:, None])
+        return h, n, d, get("light", "layered_beer_lambert").fn(m._tau(trees, h, n, pe, trees["frac"] * m.cell_area))[1] if self.lit else ()
 
-    def _young(self):
+    def _young(self, h, n, d):
         """Stems a hectare of cell by species and size, the mean trunk and height of each size, and last year's recruits."""
-        m = self.runner.model
-        with jax.enable_x64(self.precision == "float64"):
-            h, n, _, _ = m._elements(self.trees, m.live(self.runner.params))
-        d = self.trees["d"] if m.mean_bins else m.d_bins if m.dbh_bins else rates.dbh(h, m.params0["h_max"][:, None])
         h, n, d = (np.asarray(v, float) for v in (h, n, d))
         stems, d = n.sum(2), np.broadcast_to(d, n.shape)
         mean = lambda v: np.where(stems > 0, (n * v).sum(2) / np.maximum(stems, 1e-12), v.mean(2))  # noqa: E731
@@ -424,7 +423,7 @@ class Trees(Process):
 
     def _classes(self, t):
         """Size classes for species t: where each stands on the axis weald divides, and its height (m) and diameter (cm) in the open."""
-        m, (h, d) = self.runner.model, self._curve()
+        m, h = self.runner.model, self._curve()[0]
         if m.dbh_bins:
             each = {k: v[:, None] for k, v in m.params0.items()}  # mean classes differ by species, shared ones do not
             at, h = (np.broadcast_to(np.asarray(v, float), (m.T, m.cfg.n_bins))[t] for v in (m.d_bins, m._h_ref(each)))
