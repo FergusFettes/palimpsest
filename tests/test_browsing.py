@@ -1,5 +1,6 @@
 """Deer and trees both ways: wights' own conditions for the two to meet rightly (its docs/loop.md), on the made-up island."""
 
+import jax
 import numpy as np
 import pytest
 
@@ -121,3 +122,15 @@ def test_weald_bites_nothing_of_its_own_where_our_deer_browse():
     """weald can browse for itself and would multiply its bite on seedlings into ours."""
     w = build(ISLAND | dict(deer=4))
     assert part(w, "trees").runner.model.cfg.browse == "off"
+
+
+def test_what_a_browser_sees_is_the_same_compiled():
+    w = build(dict(world="island", size=32, disturbance="none", browsing="scottish", floor="weald", precision="float64"))
+    w.advance(10 * YEAR)
+    t = w.parts[1]
+    with jax.enable_x64(True):
+        slow = t._stand(t.trees, t.runner.params)
+        quick = t._told(t.trees, t.runner.params)
+    assert t.lit and t.eaten and np.asarray(slow[3]).size
+    for a, b in zip(slow, quick, strict=True):
+        assert np.allclose(np.asarray(a), np.asarray(b), rtol=1e-12, atol=1e-12)
