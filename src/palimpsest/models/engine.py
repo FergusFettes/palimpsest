@@ -94,7 +94,7 @@ class Water(Process):
 
             self.squares = squares(places, share[at][:, [not c.treeless for c in classes]].sum(-1), box, res, *at)
             places, where = self.squares.places, (self.squares.bounds, 1000, self.squares.rows, self.squares.columns)
-        self.rain, self.record, self.off_km, self.picks, self.stream, raw = rain, None, 0.0, np.zeros(0, int), None, Raw(list(RAW), download=False)
+        self.rain, self.record, self.off_km, self.picks, self.stream, raw = rain, None, 0.0, {}, None, Raw(list(RAW), download=False)
         if weather == "recorded" or streams != "river":
             lon, lat, self.off_km = nearest(box)
             series = terraclimate(raw, lon, lat)
@@ -152,9 +152,10 @@ class Water(Process):
             if len(k := np.flatnonzero(years == self.begins + y)):
                 return int(k[0])
             late = max(0, len(years) - LATE) if self.begins + y > years[-1] else 0
-        if y >= len(self.picks):
-            self.picks = draw(self.seed, len(years), max(2 * y, 1000))
-        return late + int(self.picks[y]) % (len(years) - late)
+        n = len(years) - late  # dealt among these alone, so each comes as often as the next
+        if y >= len(self.picks.get(n, ())):
+            self.picks[n] = draw(self.seed, n, max(2 * y, 1000))
+        return late + int(self.picks[n][y])
 
     def climate(self, y: int, mean: dict) -> dict:
         """Year y's months, (ny, nx, 12) each, from the average year's."""

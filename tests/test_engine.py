@@ -89,6 +89,8 @@ def test_a_dated_year_has_its_own_weather():
     assert [int(r[e._pick(y)]) for y in range(4)] == [2000, 2001, 2002, 2003] and e._pick(int(r[-1]) - 2000) == len(r) - 1
     after = [int(r[e._pick(y)]) for y in range(int(r[-1]) - 1999, 400)]
     assert min(after) == r[-30] and max(after) == r[-1] and len(set(after)) == 30
+    met = np.bincount([e._pick(y) for y in range(100, 1600)])[-30:]
+    assert met.max() - met.min() <= 2
     from wold.engine import draw
 
     plain = water_of(build(SQUARE))
