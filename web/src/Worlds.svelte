@@ -18,7 +18,7 @@
     { k: "affric", t: "Glen Affric", d: "Native pinewood, lochs and high hills. 10 km, 100 m cells.", box: [214000, 818000, 224000, 828000], pin: { n: "Glen Affric", x: 222722, y: 824319 } },
     { k: "lakes_fine", t: "Lake District", d: "South of Helvellyn, down to Grasmere.", box: [327000, 507000, 337000, 517000], sizes: [[100, "100 m"], [250, "250 m, faster"]] },
     { k: "humber_fine", t: "Humber", d: "Where the Ouse and the Trent meet.", box: [480000, 418000, 490000, 428000], sizes: [[100, "100 m"], [250, "250 m, faster"]] },
-    { k: "arran", t: "Arran, the north", d: "Goat Fell and the glens, down to Brodick. 17 by 23 km, the most that deer fit in.", box: [189000, 629000, 206000, 652000], sizes: [[250, "250 m"], [100, "100 m, slower"]] },
+    { k: "arran", t: "Arran, the north", d: "Goat Fell and the glens, down to Brodick. 19 by 21 km, the most that deer fit in.", box: [186000, 630000, 205000, 651000], sizes: [[250, "250 m"], [100, "100 m, slower"]] },
     { k: "island", t: "Invented island", d: "Made from random noise. Every number in it is invented.", sizes: [[64, "120 m"], [32, "240 m, faster"], [128, "60 m, slower"]] },
   ];
   const CELLS: [number, string][] = [[100, "100 m"], [250, "250 m"], [1000, "1 km, coarse"]], MOST = 40000;
@@ -53,6 +53,7 @@
   }
   function ready(p: Place) {
     set(p.k);
+    if (p.k === "arran") { size = picker.cell = 250; eat ||= "scottish"; }
     if (p.box) { picker.box = [...p.box]; picker.pin = p.pin ?? null; box = p.box; }
     if (picker.img) picker.look();
     picker.draw();
@@ -112,7 +113,7 @@
         <label>Trees<select id="model" bind:value={model}><option value="light">10 diameter classes, faster</option><option value="shared">20 fixed diameter classes, as before 24 December</option><option value="full">40 diameter classes</option><option value="height">20 height classes, weald's older rules</option></select></label>
         <label>Storms and fire<select id="disturbance" bind:value={disturbance}><option value="reset">Random, 1 in 300 years</option><option value="storm+fire">Storms and fire, early models</option><option value="storm">Storms, early model</option><option value="fire">Fire, early model</option><option value="none">None</option></select></label>
         {#if !island}<label>Water and weather<select id="water" bind:value={water}><option value="recorded">Wet and dry years</option><option value="average">Average year, repeated</option><option value="bucket">Older rules, faster</option></select></label>{/if}
-        {#if !island}<label title="Let them go with the deer tool once the world runs">Deer you let go<select id="eat" bind:value={eat} disabled={roomy}><option value="">{roomy ? "None: over 400 km² or 500 m" : "Leave trees alone"}</option><option value="scottish">Eat young trees, Scottish tastes</option><option value="hainich">Eat young trees, German tastes</option></select></label>{/if}
+        {#if !island}<label title="Let them go with the deer tool once the world runs. Two studies, in Scotland and in Germany, disagree on which trees they pick">Deer you let go<select id="eat" bind:value={eat} disabled={roomy}><option value="">{roomy ? "None: over 400 km² or 500 m" : "Leave trees alone"}</option><option value="scottish">Eat young trees, Scottish</option><option value="hainich">Eat young trees, German</option></select></label>{/if}
         {#if !island}<label title="Leave it empty for a world without dates. A dated year from 1950 to 2025 has the weather it really had">First year<input class="txt" id="begins" type="number" min="1000" max="2100" placeholder="No date" bind:value={begins}></label>{/if}
         <label>Numbers<select id="precision" bind:value={precision}><option value="float32">32-bit, faster, for trying things</option><option value="float64">64-bit, for runs to keep</option></select></label>
       </div>
