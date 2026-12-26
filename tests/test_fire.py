@@ -288,3 +288,13 @@ def test_ground_burned_in_parts_gets_its_fuel_back_at_each_parts_own_age():
         fire.spread = real
     since = np.where(last > 0, 29 - last, 100).mean()
     assert 100 * (1 - f.ever[j, i, k]) + f.years[j, i, k] == pytest.approx(since, abs=0.3)
+
+
+def test_a_fire_goes_through_every_stand_of_a_kind_of_ground():
+    """Two stands to a kind burn by the same share as one, and lose trees."""
+    w = build(ISLAND | {"stands": 2})
+    w.advance(15 * YEAR)
+    trees = w.parts[1]
+    was = float(trees.seen["ba"].sum())
+    assert spring_fire(w)["ok"]
+    assert trees.ledger["burned"].sum() > 0 and float(trees.seen["ba"].sum()) < was

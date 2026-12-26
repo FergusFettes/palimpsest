@@ -264,7 +264,8 @@ class Trees(Process):
 
     def _burn(self, event, key):
         draw = np.random.SeedSequence(key).generate_state(1)[0]
-        self.trees, killed = self.runner.burn(self.trees, np.asarray(event["burned"]), np.asarray(event["fire_intensity"]), seed=draw)
+        burned = np.repeat(np.asarray(event["burned"]), self.stands, 2)
+        self.trees, killed = self.runner.burn(self.trees, burned, np.asarray(event["fire_intensity"]), seed=draw)
         gone = killed.sum((0, 1, 2), dtype=float)
         self.ledger["burned"] += gone
         return int(gone.sum())
