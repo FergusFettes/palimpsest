@@ -18,13 +18,15 @@ parts:
   - {when: barred, say: "No young {one} starts under {bar|%} of full light, and none grows under {dark|0}."}
   - {say: "Young ones start in any light. None grows under {dark|0} of full light."}
   text:
+  - {when: counted, say: "Light falls through the crowns layer by layer, each metre of leaves taking its share. A young {one} starts only where {bar|%} of full light reaches the ground. Seedlings die of shade: where the light is {young_dark|%} of full, {young_dies|%} die a year, more in deeper shade and none above {young_free|%}. Taller young ones have a limit of their own. A growing tree goes by the light at its own top, and in {half|0} of full light ours grows half as fast as in the open. Its own shade is that of its leaves, by the thickness of the trunk. {own}"}
+  - {when: counted_open, say: "Light falls through the crowns layer by layer, each metre of leaves taking its share. Young ones start in any light, but seedlings die of shade: where the light is {young_dark|%} of full, {young_dies|%} die a year, more in deeper shade and none above {young_free|%}. Taller young ones have a limit of their own. A growing tree goes by the light at its own top, and in {half|0} of full light ours grows half as fast as in the open. Its own shade is that of its leaves, by the thickness of the trunk. {own}"}
   - {when: barred, say: "Light falls through the crowns layer by layer, each metre of leaves taking its share. A young {one} starts only where {bar|%} of full light reaches the ground. A growing tree goes by the light at its own top, and one that gets under {dark|0} stops. In {half|0} of full light ours grows half as fast as in the open. Its own shade is that of its leaves, by the thickness of the trunk. {own}"}
   - {say: "Light falls through the crowns layer by layer, each metre of leaves taking its share. Young ones start however dark it is. A growing tree goes by the light at its own top, and one that gets under {dark|0} stops. In {half|0} of full light ours grows half as fast as in the open. Its own shade is that of its leaves, by the thickness of the trunk. {own}"}
   math: |
     light at a height = exp(−0.25 × leaf above it ÷ ground)
     leaf of a tree (both sides) = fol_c2 × fol94_a1 × trunk^fol94_a2
     young ones start where light on the ground ≥ 0.1 × kly94 − 0.4
-  numbers: {kly94: "young ones' need for light, 1 to 9", kla94: "grown trees' need for light, 1 to 9", shade_tol: "how much shade it bears, 0 to 1; shapes how tall it grows for its trunk", fol94_a1: "leaf on a trunk of 1 cm | kg", fol94_a2: "how leaf rises with the trunk", fol_c2: "leaf surface in a kg | m²"}
+  numbers: {kly94: "young ones' need for light, 1 to 9", kla94: "grown trees' need for light, 1 to 9", shade_tol: "how much shade it bears, 0 to 1; shapes how tall it grows for its trunk", shade_score: "shade it bears as others scored it, 1 to 5; where nobody counted its young, their darkest light is read off this", fol94_a1: "leaf on a trunk of 1 cm | kg", fol94_a2: "how leaf rises with the trunk", fol_c2: "leaf surface in a kg | m²"}
   chart: light
 - key: seed
   title: Seed
@@ -57,7 +59,9 @@ parts:
   title: Trunk and height
   spot: trunk
   ours: "{d20} cm thick at 20 years, {d40} at 40. {h40} m tall by then, and never over {h_max}."
-  text: Ours adds trunk first and height follows. With every need met it adds up to {peak} cm of trunk a year, a figure set for all trees that {group} alike. In shade it grows taller for its trunk. Light, warmth, drought and wet ground each cut growth, and the cuts are multiplied and then softened by a square root. The charts show {a} {one} in the open with nothing holding it back, which is about how it does on good lowland ground. {own}
+  text:
+  - {when: today, say: "Ours adds trunk first and height follows. With every need met it adds up to {peak} cm of trunk a year, a figure set for all trees that {group} alike. In shade it grows taller for its trunk. Light, warmth, drought and wet ground each cut growth, and the cuts are multiplied and then softened by a square root. The charts show {a} {one} in the open with nothing holding it back, which is about how it does on good lowland ground. In a year it also lays down no more wood than the light its leaves catch can make. A crown covers {crown30|0} m² on a trunk of 30 cm, by crowns measured in woods. {own}"}
+  - {say: "Ours adds trunk first and height follows. With every need met it adds up to {peak} cm of trunk a year, a figure set for all trees that {group} alike. In shade it grows taller for its trunk. Light, warmth, drought and wet ground each cut growth, and the cuts are multiplied and then softened by a square root. The charts show {a} {one} in the open with nothing holding it back, which is about how it does on good lowland ground. {own}"}
   math: |
     trunk a year = kG × D × (1 − H ÷ h_max) ÷ (2H + slope × D) × R
     R = √(light × warmth × drought × wet)
@@ -84,12 +88,16 @@ parts:
 - key: drought
   title: Drought
   spot: roots
-  ours: Grows less as summers dry. Nothing starts or grows once {kdrtol|0} of the water it wants is missing.
+  ours:
+  - {when: line, say: "Grows less as summers dry: with a tenth of its water missing, {dry10|%} of what it could."}
+  - {say: "Grows less as summers dry. Nothing starts or grows once {kdrtol|0} of the water it wants is missing."}
   text:
+  - {when: line, say: "Ours goes by one number for the year, the share of the water it wants that the soil could not give. Growth falls in a straight line as that rises, and is gone at {dry_end|0}. How steep the line is was read from the rings of oak, beech and pine, at the harder of two readings; the other trees are lent the steepest. {own} Roots do not come into it, so deep ones are no help."}
   - {when: wet, say: "Ours goes by one number for the year, the share of the water it wants that the soil could not give. Growth falls as that rises, and stops at {kdrtol|0}. No young ones start past it either. The number is one expert's judgement. {own} Roots do not come into it, so deep ones are no help."}
   - {say: "Ours goes by one number for the year, the share of the water it wants that the soil could not give. Growth falls as that rises, and stops at {kdrtol|0}. No young ones start past it either. The number is one expert's judgement. {own} Roots do not come into it, so deep ones are no help. This world has the same weather every year, so there are no drought years."}
-  math: |
-    drought = 1 − (share of water missing ÷ kdrtol), and 0 past it; growth goes with its square root
+  math:
+  - {when: line, say: "growth × (1 − b × share of water missing), and 0 where that runs out"}
+  - {say: "drought = 1 − (share of water missing ÷ kdrtol), and 0 past it; growth goes with its square root"}
   numbers: {kdrtol: "missing water at which it stops | share of what it wants"}
   chart: drought
 - key: wet
@@ -120,6 +128,6 @@ skipped:
 tests:
   text: Our numbers are read from the model as it runs now. {A} {one} in the open, with nothing holding it back.
 # weald's traits of a tree that nothing in our worlds reads.
-unused: [kligha, cast, lc, max_age, gdd5min_est, alpha_min, ntol, est_max, soil_yr, root_depth, ellenberg_r, kddmin, cpa_a1, cpa_b1, cpa_a2, cpa_b2, fol_a1max, fol_a1min, fol_a2, fol_c1, tcmax_est, sat_lim, root_beta, sat_growth, sat_lim_repeated, very_poor_esc, shade_score]
+unused: [kligha, cast, lc, max_age, gdd5min_est, alpha_min, ntol, est_max, soil_yr, root_depth, ellenberg_r, kddmin, cpa_a1, cpa_b1, cpa_a2, cpa_b2, fol_a1max, fol_a1min, fol_a2, fol_c1, tcmax_est, sat_lim, root_beta, sat_growth, sat_lim_repeated, very_poor_esc]
 floods: {rates.FLOOD_FULL: "flood at which harm is full | days a year", rates.FLOOD_HAZARD: "deaths then, of a tree that bears no water | a year"}
 fires: {fire_f: "how high a fire of a strength scorches", bark_slope: "bark for each cm of trunk | cm", bark_0: "bark of the thinnest trunk | cm"}

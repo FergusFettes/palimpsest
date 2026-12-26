@@ -63,26 +63,26 @@ def _worded(x, words: dict, own: str = ""):
 def world(settings: dict | None = None) -> dict:
     """The settings of a world that change its trees; those left out are as a new world on the made-up island has them."""
     from ..build import DEFAULTS, DISTURBANCE
-    from ..models.trees import MODELS
+    from ..models.trees import MODELS, RULES
 
-    s = {k: (settings or {}).get(k, DEFAULTS[k]) for k in ("model", "ground", "disturbance", "browsing", "storm_adapt")}
-    if s["model"] not in MODELS or s["disturbance"] not in DISTURBANCE or s["ground"] not in ("", "wet", "dry") or s["browsing"] not in ("", "scottish", "hainich"):
+    s = {k: (settings or {}).get(k, DEFAULTS[k]) for k in ("world", "model", "rules", "ground", "disturbance", "browsing", "storm_adapt")}
+    if s["model"] not in MODELS or s["rules"] not in RULES or s["disturbance"] not in DISTURBANCE or s["ground"] not in ("", "wet", "dry") or s["browsing"] not in ("", "scottish", "hainich"):
         raise ValueError("no such trees")
-    return s | {"storm_adapt": float(s["storm_adapt"])}
+    return s | {"storm_adapt": float(s["storm_adapt"])} | ({"rules": "before"} if s["model"] == "height" else {})
 
 
 @lru_cache(4)
-def _model(model: str, wet: bool, disturbance: str, adapt: float):
+def _model(model: str, wet: bool, disturbance: str, adapt: float, rules: str = "today", pet_form: str = "thornthwaite"):
     from weald.core.model import Model
     from weald.ground.contract import DEFAULT_CLASSES
     from weald.processes import rates
     from weald.run import recipe
     from weald.taxa.library import load
 
-    from ..models.trees import MODELS
+    from ..models.trees import grown_by
 
     rec = recipe.load("forclim-like")
-    cfg = recipe.to_config(rec, **MODELS[model] | {"wet_rule": "limits" if wet else "weald", "storm_adapt": adapt, "disturbance": disturbance, "dispersal": "two_dt", "support_m": 300.0})
+    cfg = recipe.to_config(rec, **grown_by(model, rules, pet_form) | {"wet_rule": "limits" if wet else "weald", "storm_adapt": adapt, "disturbance": disturbance, "dispersal": "two_dt", "support_m": 300.0})
     lib = load(rec.get("taxa", "british15"))
     return Model(cfg, lib.arrays(rates.BOUND_TRAITS) | lib.optional(rates.OPTIONAL_TRAITS), 100.0, lib.names, DEFAULT_CLASSES), lib
 
@@ -91,12 +91,14 @@ def _grown(m, i, years=151):
     """Trunk (cm) and height (m) by year of a tree in the open with nothing holding it back."""
     from weald.processes import rates
 
+    from ..models.trees import in_the_open
+
     p = {k: np.asarray(v, float) for k, v in m.params0.items()}
     if not m.dbh_bins:
         h = rates.logistic_height(np.arange(years), p["h_max"][i], p["r"][i])
         return np.asarray(rates.dbh(h, p["h_max"][i]), float), h
     slope, scale = m._slope(p, 1.0)
-    d, h = rates._grow_np(p["h_max"], np.asarray(scale, float), np.asarray(slope, float), years - 1)
+    d, h = in_the_open(m, np.asarray(scale, float), np.asarray(slope, float), years - 1)
     return np.r_[rates.D_REC, d[:, i]], np.r_[rates.H0, h[:, i]]
 
 
@@ -111,10 +113,18 @@ def _values(name: str, m, lib, s: dict, page: dict) -> dict:
     light = np.linspace(0, 1, 2001)
     grow = np.sqrt(_lit(m, i, light) / _lit(m, i, 1.0))
     a, k = rates.SIZE_MORT
+    bar = float(rates.est_threshold({"kly94": p["kly94"]}))
+    if m.cfg.young_hazel_seed is not None and name == "hazel":
+        bar = m.cfg.young_hazel_seed
+    if "yl0" in p:
+        v |= {"young_dark": p["yl0"], "young_dies": m.cfg.young_p0, "young_free": min(1.0, m.cfg.young_m * p["yl0"])}
+    if "dl_b" in p:
+        v |= {"dry10": max(0.0, 1 - 0.1 * p["dl_b"]), "dry_end": min(1.0, 1 / p["dl_b"])}
+    v["crown30"] = float(rates.crown_area(p["h_max"] / 2, p | {"d0": 30 - float(rates.dbh(p["h_max"] / 2, p["h_max"]))}))
     v |= {f"rates.{n}": getattr(rates, n) for n in dir(rates) if n.isupper() and isinstance(getattr(rates, n), int | float)}
     v["rates.CREG_A"] = rates.CREG_A.get(name)
     v |= {
-        "config.disturbance_interval": m.cfg.disturbance_interval, "bar": float(rates.est_threshold({"kly94": p["kly94"]})), "dark": light[np.argmax(grow > 0)], "half": light[np.argmax(grow >= 0.5)],
+        "config.disturbance_interval": m.cfg.disturbance_interval, "bar": bar, "dark": light[np.argmax(grow > 0)], "half": light[np.argmax(grow >= 0.5)],
         "h_mat": p["h_mat"], "first": int(np.argmax(h >= p["h_mat"])), "carry": round(np.pi / 2 * p["disp_m"]), "support": m.cfg.support_m, "crop_over": round(p["seed_m2"] / page.get("crop", p["seed_m2"])), "peak": rates.KG_PEAK[1 if p["h_max"] >= rates.KG_TALL else 0],
         "enter": 1e4 * float(rates.forclim94_recruits(1.0, 1.0, {"kly94": p["kly94"]})), "d20": round(d[20]), "h20": h[20], "h22": h[22], "h50": h[50], "half25": 100 * h[25] / p["h_max"], "d40": round(d[40]), "h40": round(h[40]), "h41": h[41], "dieold": a * (page["thick"] / p["d_max"]) ** k, "dieoldpc": 100 * a * (page["thick"] / p["d_max"]) ** k,
         "wet_days": round(float(rates.wet_limit_sat(p["wl_tol"]))) if not p["sat_lim_repeated"] == 1 else p["sat_lim"], "flooded": 1 - np.exp(-rates.FLOOD_HAZARD * (1 - p["wl_tol"])), "reach": browse.REACH, "taste": (browse.HAINICH if s["browsing"] == "hainich" else browse.SCOTTISH)[name],
@@ -143,12 +153,14 @@ def _charts(name: str, m, lib) -> dict:
     a, k = rates.SIZE_MORT
     full = lambda t: _lit(m, names.index(t), 1.0)  # noqa: E731
     past = lambda t, r: 1 / (1 + (r / of("disp_m", t)) ** 2)  # noqa: E731
+    line = m.cfg.drought_form == "line"
+    parched = lambda t: np.clip(1 - of("dl_b", t) * dry, 0, 1) if line and t not in m.cfg.drought_keep else np.sqrt(np.clip(1 - dry / of("kdrtol", t), 0, 1))  # noqa: E731
     return {
         "trunk": dict(title="Trunk in the open", x=years, xs="years", ys="cm", lines=[{"name": "ours", "y": d[years].round(1).tolist()}]),
         "height": dict(title="Its height", x=years, xs="years", ys="m", lines=[{"name": "ours", "y": h[years].round(1).tolist()}]),
         "light": dict(title="Growth in shade, of that in full light", x=100 * light, xs="% light", ys="%", lines=lines(beside("birch", "beech"), lambda t: 100 * np.sqrt(_lit(m, names.index(t), light) / full(t)))),
         "warmth": dict(title="Growth by summer warmth, of the most it can be", x=dd, xs="degree-days", ys="%", lines=lines(beside("birch", "lime"), lambda t: 100 * np.sqrt(np.clip(1 - np.exp((of("kddmin94", t) - dd) * rates.GDD_K), 0, 1)))),
-        "drought": dict(title="Growth as water runs short", x=100 * dry, xs="% of its water missing", ys="%", lines=lines(beside("pine", "alder"), lambda t: 100 * np.sqrt(np.clip(1 - dry / of("kdrtol", t), 0, 1)))),
+        "drought": dict(title="Growth as water runs short", x=100 * dry, xs="% of its water missing", ys="%", lines=lines(beside("pine", "alder"), lambda t: 100 * parched(t))),
         "carry": dict(title="Seed still flying past a distance", x=far, xs="m", ys="%", lines=lines(beside("birch", "elm"), lambda t: 100 * (past(t, far) - past(t, far[-1])) / (1 - past(t, far[-1])))),
         "death": dict(title="Deaths a year by thickness of trunk", x=thick, xs="cm", ys="%", lines=[{"name": "ours, of age", "y": (100 * a * (thick / of("d_max", name)) ** k).round(3).tolist()}]),
     }  # fmt: skip
@@ -199,9 +211,9 @@ def tree(name: str, settings: dict | None = None) -> dict:
 
     page, s = told(name), world(settings)
     wet = s["ground"] == "wet"
-    m, lib = _model(s["model"], wet, s["disturbance"], s["storm_adapt"])
+    m, lib = _model(s["model"], wet, s["disturbance"], s["storm_adapt"], s["rules"], "thornthwaite" if s["world"] == "island" else "runs")
     rec, values = provenance.BOOK.records(), _values(name, m, lib, s, page)
-    now = values | {"barred": values["bar"] > 0, "soaks": wet and values["wet_days"] >= 183, "wet": wet, "browsing": bool(s["browsing"]), "storm": "storm" in s["disturbance"], "fire": "fire" in s["disturbance"], "reset": s["disturbance"] == "reset"}
+    now = values | {"counted": "young_dark" in values and values["bar"] > 0, "counted_open": "young_dark" in values, "line": s["rules"] == "today" and name not in m.cfg.drought_keep, "today": s["rules"] == "today", "barred": values["bar"] > 0, "soaks": wet and values["wet_days"] >= 183, "wet": wet, "browsing": bool(s["browsing"]), "storm": "storm" in s["disturbance"], "fire": "fire" in s["disturbance"], "reset": s["disturbance"] == "reset"}
     fill = lambda t: re.sub(r"\{([^}|]+)\|?([^}]*)\}", lambda x: WAYS[x[2]](values[x[1]]), t)  # noqa: E731
     charts = _charts(name, m, lib)
 
@@ -232,7 +244,7 @@ def tree(name: str, settings: dict | None = None) -> dict:
         drawn = [drawn] if isinstance(drawn, str) else drawn
         parts.append({
             "key": p["key"], "title": p["title"], "spot": p["spot"], "real": say(p["real"]), "ours": say(p["ours"]), "fault": say(p["fault"]) if wrong else "", "life": say(p["life"]), "text": say(p["text"]), "note": say(p.get("note")),
-            "math": p.get("math", "").rstrip(), "faults": say(p.get("faults")) if wrong else "", "numbers": told_of,
+            "math": (next((o["say"] for o in p["math"] if "when" not in o or now[o["when"]]), "") if isinstance(p.get("math"), list) else p.get("math", "")).rstrip(), "faults": say(p.get("faults")) if wrong else "", "numbers": told_of,
             "charts": [charts[c] | {"x": np.asarray(charts[c]["x"], float).round(3).tolist(), "points": [{"name": n, "at": at} for n, at in POINTS.get(name, {}).get(c, {}).items()]} for c in drawn],
         })  # fmt: skip
     kinds = {n["name"]: n["kind"] for p in parts for n in p["numbers"]}

@@ -388,6 +388,9 @@ class World:
         self.waiting = [Command(**c) for c in meta["waiting"]]
         if self.digest() != meta["digest"]:
             raise ValueError(f"{path} did not load to the state it was saved from")
+        for p in self.parts:  # what a part has come to publish since this was saved
+            if new := {k: v for k, v in p.publish().items() if k not in past}:
+                self.board.post(self.covered[p.name], new, p.events)
         self._show()
         return self
 
