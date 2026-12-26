@@ -111,6 +111,7 @@ class Process:
     suffers: tuple[str, ...] = ()  # events that strike this process as soon as they are published
     drifts = False  # takes `drift(how)`: seed from outside the map
     knobs: tuple[dict, ...] = ()  # experimenter settings: key, label, min, max, step, value, unit
+    shut: dict = {}  # knobs that may only stand at 0 in this world, and why
 
     def start(self, grid: Grid, seed: int) -> Fields:
         """Every field in `writes`, as it stands at time 0."""

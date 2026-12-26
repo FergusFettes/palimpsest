@@ -230,10 +230,14 @@ def build(given: dict | None = None, fresh: bool = True) -> World:
         ground = WoldGround.square(s["square"], s["size"])
     if s["past"] is not None:
         ground.go_back(s["past"])
+    if s["world"] != "island" and s["rules"] == "today" and s["model"] != "height":
+        ground.shut = {"warmer": "a warmer run would work out evaporation by another formula than the one today's drought rule was drawn on"}
     knobs = {k["key"]: k for k in ground.knobs}
     for k, v in s["climate"].items():
         if k not in knobs or not knobs[k]["min"] <= float(v) <= knobs[k]["max"]:
             raise ValueError(f"climate {k}={v} is not allowed here")
+        if v and k in ground.shut:
+            raise ValueError(ground.shut[k])
         ground.turn(k, float(v))
     if s["world"] != "island":
         ground.flood(s["ground"] == "wet")

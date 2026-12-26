@@ -155,7 +155,18 @@ def test_a_square_of_britain_grows_and_names_what_it_filled_in():
     text = " ".join(n["text"] for n in w.parts[0].notes())
     for k in ("soil_maturity", "gdd55", "flood_days", "wetness[class]", "Met Office"):
         assert k in text
-    assert w.experiment(Experiment(w.t, "ground", "warmer", 2.0))["ok"]
+    assert w.experiment(Experiment(w.t, "ground", "wetter", 1.2))["ok"]
+
+
+@have_store
+def test_a_warmer_run_is_refused_while_drought_is_worked_on_the_maps_own_evaporation():
+    w = build(dict(world="britain", size=10))
+    said = w.experiment(Experiment(w.t, "ground", "warmer", 2.0))
+    assert not said["ok"] and "evaporation" in said["reason"] and w.parts[0].values["warmer"] == 0
+    assert w.experiment(Experiment(w.t, "ground", "warmer", 0.0))["ok"]
+    with pytest.raises(ValueError, match="evaporation"):
+        build(dict(world="britain", size=10, climate={"warmer": 1.0}))
+    assert build(dict(world="britain", size=10, rules="before", climate={"warmer": 1.0})).parts[0].values["warmer"] == 1
 
 
 @have_store
