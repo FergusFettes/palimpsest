@@ -2,8 +2,9 @@
 uv run --no-sync python tools/rannoch/futures.py check SEED [YEARS] [GROWN]     wights' 138 again on our trees: no bog, our own wild wood where the map has wood, its seed; deer 0, 2, 5, 10
 uv run --no-sync python tools/rannoch/futures.py run SEED mapped [YEARS]        from the map's kinds of wood, on mapped peat (dry or wet: wold's two bounds, dropped 26 Dec)
 BOGWOOD=thin: pine and birch live on bog at a tenth of their growth, A GUESS (weald's wet_slope hard, wet_slope_guess 0.1); unless given no tree lives on it. Weald's tree line stands always: tallest height by exposure, growth by warmth and wind with no floor.
+STAGE=hill or lowland: weald's seedlings of every kind, year by year to 1.3 m, bitten by the deer, in place of one number of years. BRACKEN=stays: bracken keeps the ground it has when the deer come and has none on bog, till weald has mended its spread (wights 148).
 PACE=12: years from seed to 1.3 m where nothing bites, 6 unless given. HARD=1: birch, willow, aspen and juniper die in shade by weald's hard pair. DEER="0 2": these numbers alone.
-To {check,run3}/SEED[-BOG][-thin][-paceN][-hard]-DEER.npz; run/ and run2/ hold earlier goes: no tree line, and in run/ seed from past the edge was assumed"""
+To {check,run3}/SEED[-BOG][-thin][-paceN][-hard][-STAGE][-stays]-DEER.npz; run/ and run2/ hold earlier goes: no tree line, and in run/ seed from past the edge was assumed"""
 
 import json
 import os
@@ -16,18 +17,22 @@ import jax.numpy as jnp
 import numpy as np
 
 from palimpsest.build import build
-from palimpsest.models import drift
+from palimpsest.models import drift, floor
 from palimpsest.models import trees as rules
+from weald.processes import rates
+from wights import browse
 
 HOME = Path(os.environ.get("RANNOCH", "rannoch")).expanduser()
 MAP = Path("cover-today-100m-wider.npz").expanduser()
 BOX, CHECK = (253000, 749000, 264000, 760000), (253300, 749300, 263200, 759200)  # the second is wights' square to the hectare
 WOOD = {"broadleaf": [("birch", 5, (10, 80)), ("rowan", 2, (10, 60)), ("willow", 2, (10, 50)), ("aspen", 1, (10, 80))], "native_pine": [("pine", 1, (20, 200))],
         "native_planted": [("pine", 1, (10, 40)), ("birch", 1, (10, 40))], "plantation": [("pine", 1, (15, 50))]}  # which trees and ages, and how thick: ours, for the map tells none
+HEIGHTS = np.array(rates.SEEDLING_EDGES[1:]) - 0.05  # m, the middle of each class of seedlings
 COVER = 70  # % under crowns
 DEER = tuple(float(v) for v in os.environ.get("DEER", "0 2 5 10").split())
 THIN = os.environ.get("BOGWOOD", "") == "thin"
 PACE, HARD = float(os.environ.get("PACE", 6)), bool(os.environ.get("HARD"))
+STAGE, STAYS = os.environ.get("STAGE", ""), os.environ.get("BRACKEN", "") == "stays"
 STEP = 5  # years between the frames kept
 REACH = 1.0  # times weald's distance of near seed
 PICK = "scottish"  # what deer pick among trees
@@ -84,6 +89,61 @@ def tree_line():
     rules.BoardGround.forcing = forcing
 
 
+def seedlings_stand():
+    """weald grows its seedlings by the year (weald 425a46a). What the deer take of every kind they take of its seedlings too, which are then not thinned again as they come through, as wights' own runs have it (wights a8d6b34, arena.py)."""
+    if STAGE not in ("hill", "lowland"):
+        raise SystemExit(f"STAGE is hill or lowland, not {STAGE}")
+    rules.TODAY |= {"seedling_stage": True, "seedling_end": STAGE}
+    was = rules.BoardGround.forcing
+
+    def forcing(self, years):
+        out = was(self, years)
+        if "browse_lost" not in out:
+            return out
+        each = (*out["browse_lost"].shape, len(HEIGHTS))
+        return out | {"est_scale": np.ones_like(out["est_scale"])} | {to: np.broadcast_to(out[of][..., None], each) for to, of in (("seedling_bitten", "browse_lost"), ("seedling_killed", "browsed"))}
+
+    rules.BoardGround.forcing = forcing
+
+
+def eaten_too(trees, deer):
+    """The deer find weald's own seedlings, by kind and height, where they were reckoned from those that came through."""
+    was, tell = deer._greet, trees.publish
+    count = lambda: np.asarray(trees.trees["sdl"], float).sum(2) / trees.grid.cell_ha  # noqa: E731
+    last = [count()]
+
+    def publish():
+        last[0] = count()
+        return tell()
+
+    def greet(fields):
+        was(fields | {"recruits": np.zeros_like(fields["recruits"])})
+        deer.came[:] = 0
+        deer.offer = deer.offer + browse.BITE * browse.SEEDLING_LEAF * (last[0] * (HEIGHTS / 0.5) ** 1.5).sum(-1)  # wights' browse.seedlings_offer
+        deer.food.browse = deer.offer.sum(-1)
+        deer.food.lay(deer.crowns, deer.air)
+
+    trees.publish, deer._greet = publish, greet
+
+
+def bracken_stays():
+    """Bracken stands where it stood when the deer came, and never on bog: a stand-in for its spread, which weald is mending."""
+    was = floor.Floor._month
+
+    def month(self, y, m, much):
+        k = list(self.runner.model.gl_names).index("bracken")
+        here = np.array(self.state["gl_here"][..., k])
+        if y >= 0:
+            self.stood = getattr(self, "stood", here)
+            here = self.stood
+        on = here * np.array([c.name != "bog" for c in self.ground.classes])
+        s, gone = self.state, jnp.asarray(on == 0)
+        self.state = s | {"gl_here": s["gl_here"].at[..., k].set(jnp.asarray(on, s["gl_here"].dtype))} | {q: s[q].at[..., k].set(jnp.where(gone, 0.0, s[q][..., k])) for q in ("gl_live", "gl_dead", "gl_ref")}
+        return was(self, y, m, much)
+
+    floor.Floor._month = month
+
+
 def seed_from(trees, amount):
     trees.arriving = trees.ground.seed_in = amount.astype("f4")
 
@@ -130,6 +190,8 @@ def one(box, seed, bog, start, held, years):
     w = world(box, seed, bog=bog, deer=0, held=held, browsing=PICK, floor="weald")
     trees, deer = part(w, "trees"), part(w, "deer")
     seed_from(trees, coming)
+    if STAGE:
+        eaten_too(trees, deer)
     if none is not None:
         silent(trees, none)
     trees.take(SimpleNamespace(trees={k: jnp.asarray(v) for k, v in state.items()}))
@@ -150,13 +212,11 @@ def one(box, seed, bog, start, held, years):
     g = part(w, "ground")
     f = g.publish()
     return dict(years=np.arange(0, years + 1, STEP), taxa=np.array(trees.taxa), open=open_, wood=kept, bog=g.bog.on if g.bog else np.zeros_like(open_), height=f["elevation"], slope=g.steepness(),
-                head=json.dumps(dict(seed=seed, bog=bog, held=held, pace=PACE, hard=HARD, thin=THIN, tree_line=True, start=told, label=g.bog.label if g.bog else "", versions={k: str(v)[:12] for k, v in w.settings["versions"].items()}))) \
+                head=json.dumps(dict(seed=seed, bog=bog, held=held, pace=PACE, hard=HARD, thin=THIN, tree_line=True, stage=STAGE, bracken="stays" if STAYS else "spreads", start=told, label=g.bog.label if g.bog else "", versions={k: str(v)[:12] for k, v in w.settings["versions"].items()}))) \
         | {k: np.stack([r[k] for r in rows]).astype("f4") for k in rows[0]}
 
 
 def main(what, seed, *more):
-    from wights import browse
-
     t0, seed, check = time.time(), int(seed), what == "check"
     browse.SEEDLING_YEARS = PACE  # read anew at every use
     if HARD:
@@ -165,13 +225,17 @@ def main(what, seed, *more):
         rules.TODAY |= {"wet_slope": "hard", "wet_slope_guess": 0.1}
     if not check:
         tree_line()
+    if STAGE:
+        seedlings_stand()
+    if STAYS:
+        bracken_stays()
     box, bog, more = (CHECK, "", more) if check else (BOX, more[0], more[1:])
     years, grown = int(more[0]) if more else 100, int(more[1]) if len(more) > 1 else 600
     out = HOME / ("run3" if what == "run" else what)
     out.mkdir(parents=True, exist_ok=True)
     start = begun(box, seed, bog, grown if check else 0)
     print(f"{what} {seed} {bog}: start in {time.time() - t0:.0f} s; {start[2].sum()} open cells, {start[3].sum()} of wood; {start[-1]}", flush=True)
-    name = "-".join([str(seed), *([bog] if bog else []), *(["thin"] if THIN else []), *([f"pace{PACE:g}"] if PACE != 6 else []), *(["hard"] if HARD else [])])
+    name = "-".join([str(seed), *([bog] if bog else []), *(["thin"] if THIN else []), *([f"pace{PACE:g}"] if PACE != 6 else []), *(["hard"] if HARD else []), *([STAGE] if STAGE else []), *(["stays"] if STAYS else [])])
     for held in DEER:
         r = one(box, seed, bog, start, held, years)
         part_ = out / f".{name}-{held:g}.part.npz"
