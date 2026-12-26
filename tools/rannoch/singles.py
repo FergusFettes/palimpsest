@@ -5,7 +5,6 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 
-from palimpsest import build as builder
 from palimpsest.models import trees as rules
 from weald.processes.registry import get
 
@@ -14,56 +13,116 @@ HEIGHTS = np.array([1.35, 1.6, 2.0, 2.5, 3.2, 4.0, 6.0, 10.0, 18.0])  # m, betwe
 
 
 class Singles(rules.Trees):
-    full = None  # share of the wooded patches with no place left, by year
+    """The trees are kept packed, a row to each stand that has ground, and are spread over cells and kinds of ground only where others are told."""
+
+    full = None  # share of the stands with trees that have no place left, by year
 
     def begin(self, fields):
         kept = self.cfg
         self.cfg = {k: v for k, v in kept.items() if k not in ("n_bins", "bin_move")} | dict(representation="individuals", patch_m2=PATCH, slots=SLOTS, vigour_sd=0.1)
-        super().begin(fields)
+        make = rules.make
+
+        def packed(*a, **k):
+            self._pack(make(*a, **k))
+            return self._runner
+
+        rules.make = packed
+        try:
+            super().begin(fields)
+        finally:
+            rules.make = make
         self.cfg = kept | {"slots": SLOTS}
-        self.full, self._places = [], jax.jit(lambda s: (((s["n"] > 0).all(-1) & (s["frac"] > 0)).sum(), (s["n"] > 0).any(-1).sum()))
+        self.full, self._places = [], jax.jit(lambda n: ((n > 0).all(-1).sum(), (n > 0).any(-1).sum()))
+
+    def _pack(self, r):
+        """weald's runner, stepping packed trees and handing them back packed."""
+        self._runner, m = r, r.model
+        own = lambda: jax.enable_x64(self.precision == "float64")  # noqa: E731
+        with own():
+            one = m.init_state((1,), jnp.ones((1, m.C)))
+
+        def nothing(year0=0):
+            f = r.forcing(range(year0, year0 + 1))
+            frac = np.asarray(f["site_fraction"][0])
+            self.stands_at = lay = r._layout(frac, f)
+            rows = len(np.asarray(lay.idx))
+            soil = np.broadcast_to(np.asarray(f["soil_maturity"][0])[..., None], frac.shape)
+            with own():
+                zero = {k: jnp.zeros((rows, 1, *v.shape[2:]), v.dtype) for k, v in one.items() if k not in ("frac", "soil")}
+                return zero | {k: lay.gather(jnp.asarray(v, one[k].dtype)) for k, v in (("frac", frac), ("soil", soil))}
+
+        step = jax.jit(r._scan_compact_impl)
+
+        def run(years, seed=0, state=None):
+            raws = []
+            for y in years:
+                f = r.forcing(range(y, y + 1))
+                if not np.array_equal(np.asarray(f["site_fraction"][0]), self._frac):
+                    raise SystemExit("packed trees do not move with their ground")
+                with own():
+                    state, (raw, area) = step(state, r._compact_forcing(f, self.stands_at), jnp.arange(y, y + 1), r.params, jnp.uint32(int(seed) % 2**32), self.stands_at)
+                r.ground.accept(y, r.export(raw[-1], area[-1]))
+                raws.append((np.asarray(raw[0]), np.asarray(area[0])))
+            return state, np.stack([a for a, _ in raws]), np.stack([b for _, b in raws])
+
+        self._frac = np.asarray(r.forcing(range(0, 1))["site_fraction"][0])
+        r.init_state, r.run = nothing, run
 
     def take(self, other):
         """Set down the size classes' trees one by one."""
         old = {k: np.asarray(v, float) for k, v in other.trees.items() if k in ("n", "h", "d")}
-        self.trees, self.acts = self.runner.init_state(0), 0
-        speaks = np.maximum(np.asarray(self.runner.model.speaks(self.trees["frac"]), float), 1e-9)
+        new, self.acts, m, at = self.runner.init_state(0), 0, self.runner.model, np.asarray(self.stands_at.idx)
+        speaks = np.asarray(m.speaks(new["frac"]), float)[:, 0]
         rng, put = np.random.default_rng([20261226, self.seed]), np.zeros(len(self.taxa))
-        for t in np.flatnonzero(old["n"].any((0, 1, 2, 4))):
-            for k in np.flatnonzero(old["n"][:, :, :, t].any((0, 1, 2))):
-                n = old["n"][:, :, :, t, k]
-                h, d = ((old[q][:, :, :, t, k] * n).sum() / n.sum() for q in ("h", "d"))
-                stems = np.floor(n / speaks + rng.random(n.shape))
-                self.trees, moved = self.runner.plant(self.trees, self.taxa[t], stems, float(h), dbh=float(d), seed=int(rng.integers(2**31)))
-                put[t] += float((np.asarray(moved, float).sum(-1) * speaks).sum())
+        own = {k: np.array(new[k])[:, 0] for k in ("n", "h", "tx", "d0", "vig")}
+        free = np.zeros(len(at), int)
+        rows = {k: v.reshape(-1, *v.shape[3:])[at] for k, v in old.items()}  # stand, tree, size
+        for t, k in zip(*np.nonzero(rows["n"].any(0)), strict=True):
+            n = rows["n"][:, t, k]
+            h, d = ((rows[q][:, t, k] * n).sum() / n.sum() for q in ("h", "d"))
+            stems = np.floor(n / speaks + rng.random(n.shape)).astype(int)
+            who = np.repeat(np.arange(len(at)), stems)
+            slot = free[who] + np.arange(len(who)) - np.repeat(np.cumsum(stems) - stems, stems)
+            if slot.size and slot.max() >= SLOTS:
+                raise SystemExit("more trees to set down than places")
+            own["n"][who, slot], own["h"][who, slot], own["tx"][who, slot] = 1, h, t
+            own["d0"][who, slot] = d - float(rules.rates.dbh(jnp.asarray(h), m.params0["h_max"][t]))
+            own["vig"][who, slot] = rng.standard_normal(len(who))
+            free += stems
+            put[t] += (stems * speaks).sum()
+        self.trees = new | {k: jnp.asarray(v[:, None], new[k].dtype) for k, v in own.items()}
         self.ledger = {k: np.zeros(len(self.taxa)) for k in self.ledger} | {"planted": put}
         self.seen = self._see()
 
     def run(self, t0, t1, fields):
         super().run(t0, t1, fields)
-        full, held = self._places(self.trees)
+        full, held = self._places(self.trees["n"])
         self.full.append(float(full) / max(float(held), 1.0))
+
+    def seedlings_ha(self):
+        """weald's own seedlings a hectare of cell, by tree and height class."""
+        sdl = self.trees["sdl"] * self.runner.model.speaks(self.trees["frac"])[..., None, None]
+        return np.asarray(self.stands_at(sdl), float).sum(2) / self.grid.cell_ha
 
     def _observe(self, state):
         m = self.runner.model
         area = m.stand_area(state["frac"])
         none = jnp.zeros((*area.shape, m.T))
-        return m.observe(state, self.runner.params, none, {"deaths": none}, area, speak=m.speaks(state["frac"]))
+        return m.observe(state, m.live(self.runner.params), none, {"deaths": none}, area, dense=self.stands_at, speak=m.speaks(state["frac"]))
 
     def _stand(self, trees, params):
-        m = self.runner.model
+        m, lay, (ny, nx) = self.runner.model, self.stands_at, self.grid.shape
         h, n, pe, _ = m._elements(trees, m.live(params))
         d = rules.rates.stem_dbh(h, pe)
         light = get("light", "layered_beer_lambert").fn(m._tau(trees, h, n, pe, m.stand_area(trees["frac"])))[1] if self.lit else ()
-        ny, nx, C, S = h.shape
         T, K = m.T, len(HEIGHTS) + 1
         size = jnp.searchsorted(jnp.asarray(HEIGHTS, h.dtype), h, side="right")
-        at = ((jnp.arange(ny * nx)[:, None] * T + trees["tx"].reshape(ny * nx, C * S)) * K + size.reshape(ny * nx, C * S)).ravel()
+        at = ((jnp.asarray(lay.cell)[:, None, None] * T + trees["tx"]) * K + size).ravel()
         n = (n * m.speaks(trees["frac"])[..., None]).ravel()
         add = lambda v: jax.ops.segment_sum(v, at, num_segments=ny * nx * T * K).reshape(ny, nx, T, K)  # noqa: E731
         stems = add(n)
         mean = lambda v: add(n * jnp.broadcast_to(v, h.shape).ravel()) / jnp.maximum(stems, 1e-9)  # noqa: E731
-        return mean(h), stems, mean(d), light
+        return mean(h), stems, mean(d), 1 - lay(1 - light) if self.lit else ()
 
     def _young(self, h, n, d):
         none = np.zeros((*self.grid.shape, len(self.taxa)))
@@ -73,9 +132,9 @@ class Singles(rules.Trees):
 
 def world(make):
     """The same world, its trees one by one."""
-    was = builder.Trees
-    builder.Trees = Singles
+    was = rules.Trees
+    rules.Trees = Singles
     try:
         return make()
     finally:
-        builder.Trees = was
+        rules.Trees = was

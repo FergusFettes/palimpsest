@@ -116,7 +116,7 @@ def seedlings_stand():
 def eaten_too(trees, deer):
     """The deer find weald's own seedlings, by kind and height, where they were reckoned from those that came through."""
     was, tell = deer._greet, trees.publish
-    count = lambda: np.asarray(trees.trees["sdl"] * trees.runner.model.speaks(trees.trees["frac"])[..., None, None], float).sum(2) / trees.grid.cell_ha  # noqa: E731
+    count = trees.seedlings_ha if SINGLE else lambda: np.asarray(trees.trees["sdl"], float).sum(2) / trees.grid.cell_ha
     last = [count()]
 
     def publish():
@@ -146,7 +146,7 @@ def plants_hold(trees, deer):
 
     def forcing(years):
         out = was(years)
-        return out | {"est_scale": out["est_scale"] * kept[0][None, ..., None]}
+        return out if kept[0] is None else out | {"est_scale": out["est_scale"] * kept[0][None, ..., None]}  # none yet: the trees are only being set down
 
     trees.ground.forcing, trees.run = forcing, run
     trees.held_back = kept
