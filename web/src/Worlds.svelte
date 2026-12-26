@@ -18,19 +18,21 @@
     { k: "affric", t: "Glen Affric", d: "Native pinewood, lochs and high hills. 10 km, 100 m cells.", box: [214000, 818000, 224000, 828000], pin: { n: "Glen Affric", x: 222722, y: 824319 } },
     { k: "lakes_fine", t: "Lake District", d: "South of Helvellyn, down to Grasmere.", box: [327000, 507000, 337000, 517000], sizes: [[100, "100 m"], [250, "250 m, faster"]] },
     { k: "humber_fine", t: "Humber", d: "Where the Ouse and the Trent meet.", box: [480000, 418000, 490000, 428000], sizes: [[100, "100 m"], [250, "250 m, faster"]] },
+    { k: "arran", t: "Arran, the north", d: "Goat Fell and the glens, down to Brodick. 17 by 23 km, the most that deer fit in.", box: [189000, 629000, 206000, 652000], sizes: [[250, "250 m"], [100, "100 m, slower"]] },
     { k: "island", t: "Invented island", d: "Made from random noise. Every number in it is invented.", sizes: [[64, "120 m"], [32, "240 m, faster"], [128, "60 m, slower"]] },
   ];
   const CELLS: [number, string][] = [[100, "100 m"], [250, "250 m"], [1000, "1 km, coarse"]], MOST = 40000;
   const NAMES: Record<string, string> = { lakes_fine: "Lake District", humber_fine: "Humber", humber: "Humber", island: "Island", britain: "Britain", place: "Place" };
 
   let canvas: HTMLCanvasElement, picker: Picker, loading: Promise<void> | null = null;
-  let place = $state("affric"), size = $state(100), model = $state("light"), precision = $state("float32"), disturbance = $state("reset"), water = $state("recorded"), begins = $state<number | null>(null), box = $state.raw<Box>(PLACES[0].box!), menu = $state.raw<Menu | null>(null);
+  let place = $state("affric"), size = $state(100), model = $state("light"), precision = $state("float32"), disturbance = $state("reset"), water = $state("recorded"), eat = $state(""), begins = $state<number | null>(null), box = $state.raw<Box>(PLACES[0].box!), menu = $state.raw<Menu | null>(null);
 
-  const spot = $derived(PLACES.find((p) => p.k === place)), island = $derived(place === "island"), own = $derived(!!spot && !spot.pin); // own: a world with its own ground, not one cut for a box
+  const spot = $derived(PLACES.find((p) => p.k === place)), island = $derived(place === "island"), own = $derived(!!spot && !spot.pin && spot.k !== "arran"); // own: a world with its own ground, not one cut for a box
   const sizes = $derived(spot?.sizes ?? CELLS), wide = $derived((box[2] - box[0]) / 1000), high = $derived((box[3] - box[1]) / 1000);
   const cells = $derived(island ? size * size : (wide * high * 1e6) / size ** 2);
   const bad = $derived(island ? "" : cells > MOST ? `That is ${fmt(cells)} cells and the most is ${fmt(MOST)}. Use larger cells or a smaller box.`
     : (Math.min(wide, high) * 1000) / size < 10 ? `Too small. Each side needs at least ${size / 100} km at this cell size.` : "");
+  const roomy = $derived(!island && (wide * high > 400 || size > 500)); // more than deer are run on
   const estimate = $derived.by(() => {
     const v = (120000 / cells) * ({ light: 0.55, shared: 0.5, full: 0.28, height: 1 }[model] ?? 1) * (island || water === "bucket" ? 1 : 0.7);
     return `${fmt(cells)} cells. Roughly ${v < 10 ? fmt(Math.max(1, v)) : fmt(Math.round(v / 10) * 10)} years a second once it runs. ${own || size === 1000 ? "" : "The first time, the ground takes about 10 to 40 seconds to cut. After that it is kept."}`;
@@ -78,8 +80,8 @@
   function begin(then: "play" | "paint") {
     close();
     const b = box, p = picker.pin, o: Wanted = { world: own ? place : "place", size, model, precision, disturbance, seed: dice() };
-    if (!island) { o.water = water === "bucket" ? "bucket" : "engine"; o.weather = water === "recorded" ? "recorded" : "average"; if (begins) o.begins = begins; }
-    if (!own) { o.box = b; o.name = p && p.x >= b[0] && p.x <= b[2] && p.y >= b[1] && p.y <= b[3] ? p.n : toRef(((b[0] + b[2]) / 2e4) | 0, ((b[1] + b[3]) / 2e4) | 0); }
+    if (!island) { o.water = water === "bucket" ? "bucket" : "engine"; o.weather = water === "recorded" ? "recorded" : "average"; if (begins) o.begins = begins; if (eat && !roomy) o.browsing = eat; }
+    if (!own) { o.box = b; o.name = p && p.x >= b[0] && p.x <= b[2] && p.y >= b[1] && p.y <= b[3] ? p.n : spot?.k === "arran" ? "Arran" : toRef(((b[0] + b[2]) / 2e4) | 0, ((b[1] + b[3]) / 2e4) | 0); }
     fresh(o, then);
   }
   const named = (x: Old, n?: string) => n || x.square || NAMES[x.world] || x.world;
@@ -110,6 +112,7 @@
         <label>Trees<select id="model" bind:value={model}><option value="light">10 diameter classes, faster</option><option value="shared">20 fixed diameter classes, as before 24 December</option><option value="full">40 diameter classes</option><option value="height">20 height classes, weald's older rules</option></select></label>
         <label>Storms and fire<select id="disturbance" bind:value={disturbance}><option value="reset">Random, 1 in 300 years</option><option value="storm+fire">Storms and fire, early models</option><option value="storm">Storms, early model</option><option value="fire">Fire, early model</option><option value="none">None</option></select></label>
         {#if !island}<label>Water and weather<select id="water" bind:value={water}><option value="recorded">Wet and dry years</option><option value="average">Average year, repeated</option><option value="bucket">Older rules, faster</option></select></label>{/if}
+        {#if !island}<label title="Let them go with the deer tool once the world runs">Deer you let go<select id="eat" bind:value={eat} disabled={roomy}><option value="">{roomy ? "None: over 400 km² or 500 m" : "Leave trees alone"}</option><option value="scottish">Eat young trees, Scottish tastes</option><option value="hainich">Eat young trees, German tastes</option></select></label>{/if}
         {#if !island}<label title="Leave it empty for a world without dates. A dated year from 1950 to 2025 has the weather it really had">First year<input class="txt" id="begins" type="number" min="1000" max="2100" placeholder="No date" bind:value={begins}></label>{/if}
         <label>Numbers<select id="precision" bind:value={precision}><option value="float32">32-bit, faster, for trying things</option><option value="float64">64-bit, for runs to keep</option></select></label>
       </div>
