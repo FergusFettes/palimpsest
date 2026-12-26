@@ -20,7 +20,8 @@ from ..parts import YEAR, Grid, Process
 from .layers import BEDROCK, HABITAT, SUPERFICIAL, classes, layer, shared, slope_deg
 
 TREE_FIELDS = ("site_fraction", "tas", "pr", "pet", "t_cold", "t_warm", "gdd5", "gdd55", "moisture", "aet_pet_tm",
-               "swc_top", "swc_sub", "soil_maturity", *CLASS_FIELDS)
+               "swc_top", "swc_sub", "soil_maturity", "rsds", *CLASS_FIELDS)
+SUN = 9.84  # MJ a m2 a day, the year's mean on Britain's land: weald's own, for a place whose map holds none
 STATIC = ("elevation", "cell_soil_depth")
 
 
@@ -148,7 +149,7 @@ class Island(GroundPart):
             precip=self.values["rain"] * (1 + elev / 1000), soil_depth=depth, site_fraction=frac, elevation=elev,
             classes=self.classes)
         f = g.forcing(range(0, 1))
-        return {k: f[k][0] for k in TREE_FIELDS} | {"elevation": elev, "cell_soil_depth": depth}
+        return {k: f[k][0] for k in TREE_FIELDS if k != "rsds"} | {"rsds": np.full(self.grid.shape, SUN), "elevation": elev, "cell_soil_depth": depth}
 
     def steepness(self):
         return slope_deg(self.elev, self.grid.cell_m)
@@ -318,9 +319,16 @@ class WoldGround(GroundPart):
             "gdd55": (np.maximum(tas - water.TM_DTT, 0.0) * syn.MONTH_DAYS).sum(-1),
             "aet_pet_tm": water.forclim_bucket(*two, water.AWC_PER_M * depth),
             "site_fraction": f["site_fraction[class]"], "soil_depth": depth, "base_status": f["base_status[class]"],
-            "soil_maturity": np.full(self.grid.shape, SOIL_MATURITY),
+            "soil_maturity": np.full(self.grid.shape, SOIL_MATURITY), "rsds": self.sun(),
             "elevation": f["elevation"], "cell_soil_depth": f["soil_depth"],
         }
+
+    def sun(self):
+        """The year's mean sunshine on a level surface, MJ a m2 a day, today's at every date."""
+        got = self.raw_tile.fields.get("rsds")
+        if got is None:
+            return np.full(self.grid.shape, SUN)
+        return np.nan_to_num((got.astype(float) * syn.MONTH_DAYS).sum(-1) / np.sum(syn.MONTH_DAYS), nan=SUN)
 
     def steepness(self):
         return np.nan_to_num(self.raw_tile.fields["slope"])

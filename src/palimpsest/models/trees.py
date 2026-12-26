@@ -31,6 +31,11 @@ NAMES = {"birch": ("Betula pendula and pubescens", "silver downy"), "pine": ("Pi
 HEIGHT = dict(establishment="weald", gdd_scale="forclim", growth_state="height", canopy="weald", light_curve="weald", bin_axis="height", bin_flux="centre")  # weald's rules before 22 December 2026
 MODELS = {"light": dict(n_bins=10, bin_move="mean"), "shared": dict(n_bins=20), "full": dict(n_bins=40), "height": dict(n_bins=20) | HEIGHT}
 CROWNS = {k: dict(crowns=k, leaf_crown=(("hazel", 16.6),)) for k in ("counted", "crowded")}  # weald's counted crowns, hazel's leaf spread over its counted stool crown as weald's hazel bench has it
+RULES = ("today", "before")  # which of weald's rules grow the trees: those Arran is grown by at 100 m, or those every world had before 26 December 2026
+TODAY = CROWNS["crowded"] | dict(crown_elm="own", crown_hazel_cm2=19.0,
+    young_light="counted", young_p0=0.05, young_m=10.0, young_k="today", young_hazel_l0=0.026, young_hazel_seed=0.1,
+    mortality=("background_max_age", "slow_growth_forclim", "cold_dieback", "flood_stress", "shade_young"),
+    drought_form="line", drought_end="hard", drought_keep=("alder",), growth_budget="light")
 PLANTED_PER_HA = 2500.0
 REACH = 1500.0  # m seed falls within, whatever the size of the cells: a wood must not spread by its squares
 MOST_STEMS_HA = 10_000.0  # young trees have small crowns: without a limit, 80% cover of seedlings is a million stems
@@ -51,11 +56,17 @@ BITES = ("browse_lost", "browsed", "est_scale")  # by species, what browsers tak
 YOUNG = ("young_stems", "young_dbh", "young_height", "recruits")  # by species, and the first three by size: what a browser needs to know of the trees
 
 
+def grown_by(model, rules, pet_form):
+    """weald's settings for trees counted this finely under these rules."""
+    return MODELS[model] | (TODAY | {"drought_slopes": pet_form} if rules == "today" else {})
+
+
 class BoardGround:
     """weald's Ground, fed from the board. The fields hold for every year asked for; a year before the first asks what the last ones were like."""
 
-    def __init__(self, grid, classes, fields, stands=1):
-        """stands: how many equal ones each kind of ground of a cell is parted into, alike but for chance."""
+    def __init__(self, grid, classes, fields, stands=1, pet_form=None):
+        """stands: how many equal ones each kind of ground of a cell is parted into, alike but for chance. pet_form: weald's name for the evaporation its drought is worked on."""
+        self.pet_form = pet_form
         self.stands, self.of = stands, len(classes)
         classes = tuple(c for c in classes for _ in range(stands))
         self.yearly, self.crowns, self.seed_in = "year_tas" in fields, None, None
@@ -101,12 +112,13 @@ class Trees(Process):
     drifts = True
     blows = True
 
-    def __init__(self, classes, model="light", exchange_years=5, precision="float64", seed=None, native=None, yearly=(), wet=False, disturbance="reset", storm_adapt=0.0, browsed=False, past=None, lit=False, stands=1, crowns="", shelter=""):
+    def __init__(self, classes, model="light", exchange_years=5, precision="float64", seed=None, native=None, yearly=(), wet=False, disturbance="reset", storm_adapt=0.0, browsed=False, past=None, lit=False, stands=1, crowns="", shelter="", rules="today", pet_form="runs"):
         """exchange_years: how often others hear of the trees, where every year is alike. Where years differ they hear each year.
         yearly: the fields of each year's own weather and water, if something publishes them.
         native: a function from species names to how native each is in each cell, or None for a world that is nowhere.
         disturbance: "reset" is weald's own stand-in for storms and fire, a stand wiped once in 300 years. Under anything else it is off.
         browsed: something eats the young trees. It is told of them each year, and tells what it took.
+        rules: today or before. crowns, shelter: weald's own words, over those. pet_form: whose evaporation the ground's drought is worked on; each has its own slopes.
         storm_adapt: how far trees are used to the wind of their place, 0 to 1. At 0 a gust fells as many on a hilltop as in a sheltered lowland."""
         self.stands = stands  # to a kind of ground; crowns, shelter: weald's own words for how wide crowns are and how far bramble turns browsers away, or its defaults
         self.pace = exchange_years * YEAR
@@ -115,7 +127,8 @@ class Trees(Process):
         self.eaten, self.past = browsed, past  # past: years before 1950, for the notes alone
         self.precision = precision
         self.classes, self.kinds, self.outside = tuple(c for c in classes for _ in range(stands)), classes, seed or None
-        self.cfg = MODELS[model] | {"wet_rule": "limits" if wet else "weald"} | (CROWNS[crowns] if crowns else {}) | ({"browse_shelter": shelter} if shelter else {})
+        self.pet_form = pet_form
+        self.cfg = grown_by(model, rules, pet_form) | {"wet_rule": "limits" if wet else "weald"} | (CROWNS[crowns] if crowns else {}) | ({"browse_shelter": shelter} if shelter else {})
         self.native = native
         self.filming, self._film = False, []
         self.disturbance = disturbance
@@ -147,7 +160,7 @@ class Trees(Process):
         return list(load_taxa(recipe.load("forclim-like").get("taxa", "british15")).names)
 
     def begin(self, fields):
-        self.ground = BoardGround(self.grid, self.kinds, fields, self.stands)
+        self.ground = BoardGround(self.grid, self.kinds, fields, self.stands, self.pet_form)
         self.runner = make(recipe.load("forclim-like"), self.ground, dtype=self.precision, observe="stand", seed_rain=0.0, **({"chunk": 1} if self.ground.yearly else {}),
                            dispersal="two_dt", support_m=REACH, disturbance=self.disturbance, **self.wind, **self.cfg)
         self.taxa = list(self.runner.lib.names)

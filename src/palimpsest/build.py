@@ -23,9 +23,9 @@ WATER = ("bucket", "engine")  # weald's monthly bucket on the average year, or w
 CELLS = (100, 250, 1000)  # metres, for a place anyone picks
 MOST_CELLS, LEAST_SIDE = 40_000, 10
 SIZES["place"] = {c: f"{c} m cells" for c in CELLS}
-DEFAULTS = {"world": "island", "size": 64, "square": "", "box": [], "name": "", "start": [], "model": "light", "precision": "float64", "seed": 1, "scientific": False, "exchange_years": 5, "begins": 0, "past": None, "lived": [], "grown": "", "water_steps": 0, "level_years": 0, "by_square": False, "opened": {}, "climate": {}, "drift": {}, "water": "", "weather": "", "streams": "", "ground": "", "rain": "", "deer": None, "browsing": "", "held": None, "twig_mix": 0.6, "meets": 1, "body": "working", "wolves": "middle", "floor": "", "disturbance": "reset", "starts": 1.0, "leafy": 0.2, "storm_adapt": 0.0, "stands": 1, "crowns": "", "shelter": ""}
+DEFAULTS = {"world": "island", "size": 64, "square": "", "box": [], "name": "", "start": [], "model": "light", "rules": "today", "precision": "float64", "seed": 1, "scientific": False, "exchange_years": 5, "begins": 0, "past": None, "lived": [], "grown": "", "water_steps": 0, "level_years": 0, "by_square": False, "opened": {}, "climate": {}, "drift": {}, "water": "", "weather": "", "streams": "", "ground": "", "rain": "", "deer": None, "browsing": "", "held": None, "twig_mix": 0.6, "meets": 1, "body": "working", "wolves": "middle", "floor": "", "disturbance": "reset", "starts": 1.0, "leafy": 0.2, "storm_adapt": 0.0, "stands": 1, "crowns": "", "shelter": ""}
 DISTURBANCE = ("reset", "none", "fire", "storm", "storm+fire")
-OLD = {"water": "bucket", "weather": "average", "streams": "river", "ground": "dry", "rain": "terraclimate", "deer": -1, "water_steps": 1, "level_years": 1, "body": "default"}  # what a run saved without a word on them was made with
+OLD = {"water": "bucket", "weather": "average", "streams": "river", "ground": "dry", "rain": "terraclimate", "deer": -1, "water_steps": 1, "level_years": 1, "body": "default", "rules": "before"}  # what a run saved without a word on them was made with
 
 
 def _git(*args) -> str | None:
@@ -137,7 +137,7 @@ def settle(given: dict) -> dict:
     if not 0 <= s["leafy"] <= 1:
         raise ValueError("leafy, the speed of fire in broadleaves in leaf beside bare ones, must be between 0 and 1")
     from .models.deer import BODIES, CHOICES, WOLVES
-    from .models.trees import CROWNS
+    from .models.trees import CROWNS, RULES
 
     if s["browsing"] not in ("", *CHOICES):
         raise ValueError(f"browsing must be one of {', '.join(CHOICES)}, or nothing for deer that leave trees alone")
@@ -145,6 +145,10 @@ def settle(given: dict) -> dict:
         raise ValueError("floor must be weald, for its ground plants as the deer's grass and heather, bramble, for those and bramble among them, or nothing for wights' stand-in")
     if isinstance(s["stands"], bool) or s["stands"] not in range(1, 17):
         raise ValueError("stands is how many each kind of ground of a cell is parted into, 1 to 16")
+    if s["rules"] not in RULES:
+        raise ValueError(f"rules must be one of {', '.join(RULES)}")
+    if s["model"] == "height":  # weald's trees of before 22 December, which today's rules cannot grow
+        s["rules"] = "before"
     if s["crowns"] not in ("", *CROWNS):
         raise ValueError(f"crowns must be one of {', '.join(CROWNS)}, or nothing for weald's own default")
     if s["shelter"] not in ("", "none", "half", "full"):
@@ -238,7 +242,7 @@ def build(given: dict | None = None, fresh: bool = True) -> World:
 
         water = Water(ground.root, ground.box, ground.grid.land, ground.publish()["site_fraction"], ground.classes, s["seed"], s["weather"], s["streams"], s["ground"] == "wet", s["rain"], s["begins"], s["lived"], s["water_steps"], s["level_years"], s["by_square"])
         s["streams"] = water.streams
-    trees = Trees(ground.classes, s["model"], int(s["exchange_years"]), s["precision"], {} if s["opened"] else s["drift"], native, water.writes if water else (), wet=s["ground"] == "wet", disturbance=s["disturbance"], storm_adapt=s["storm_adapt"], browsed=bool(s["browsing"]), past=s["past"], lit=bool(s["floor"]), stands=s["stands"], crowns=s["crowns"], shelter=s["shelter"])
+    trees = Trees(ground.classes, s["model"], int(s["exchange_years"]), s["precision"], {} if s["opened"] else s["drift"], native, water.writes if water else (), wet=s["ground"] == "wet", disturbance=s["disturbance"], storm_adapt=s["storm_adapt"], browsed=bool(s["browsing"]), past=s["past"], lit=bool(s["floor"]), stands=s["stands"], crowns=s["crowns"], shelter=s["shelter"], rules=s["rules"], pet_form="thornthwaite" if s["world"] == "island" else "runs")
     parts = [ground, trees, *([water] if water else [])]
     recorded = s["weather"] == "recorded"
     if trees.burns:
