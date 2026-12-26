@@ -31,11 +31,11 @@ def half(v):
 
 
 def main():
-    out, lost = ["# Rannoch on weald's seedling stage, bracken as weald mended it", "", "% of all open ground with a fifth or more under crowns after 100 years, mapped peat, tree line on. Mean of the seeds and their range. Bracken creeps 0.4 m a year, needs warmth and leaves peat and shade (weald a95d6a7).", ""], []
+    out, lost = ["# Rannoch on weald's seedling stage, bracken as weald mended it", "", "% of all open ground with a fifth or more under crowns after 100 years, mapped peat, tree line on. Mean of the seeds and their range. Bracken creeps 0.4 m a year, needs warmth and leaves shade (weald a95d6a7), and is barred from mapped bog by us (BRACKEN=nobog).", ""], []
     halves = ["## Deer a km² at which the share is half of no deer's", "", "| seedlings | trees on bog | deer | forecast |", "|" + "---|" * 4]
     curve = ["## The curve", "", "| seedlings | trees on bog | deer | seeds | wooded % | of no deer's | forecast % | " + " | ".join(f"{a} to {b} m" if b < 2000 else f"over {a} m" for a, b in BANDS) + " | today's wood still wooded |", "|" + "---|" * (8 + len(BANDS))]
     for (end, k), told in FORECAST.items():
-        v = {(s, d): wooded(f"{s}-mapped{k}-{end}-mended-{d}") for s in SEEDS for d in DEER}
+        v = {(s, d): wooded(f"{s}-mapped{k}-{end}-nobog-{d}") for s in SEEDS for d in DEER}
         lost += [f"{s}{k}-{end}-{d}" for (s, d), x in v.items() if x is None]
         none = [v[s, 0][0] for s in SEEDS if v[s, 0]]
         for d, f in zip(DEER, told, strict=True):
@@ -47,8 +47,8 @@ def main():
     held = ["## What the mend did, nothing else changed (6 years to 1.3 m)", "", "| trees on bog | deer | old spread | mended | change, seed by seed | forecast | ranges part |", "|" + "---|" * 7]
     for k in ("", "-thin"):
         for d, f in MOVED.items():
-            both = [(wooded(f"{s}-mapped{k}-{d}"), wooded(f"{s}-mapped{k}-mended-{d}")) for s in SEEDS]
-            lost += [f"{s}{k}-mended-{d}" for s, x in zip(SEEDS, both, strict=True) if None in x]
+            both = [(wooded(f"{s}-mapped{k}-{d}"), wooded(f"{s}-mapped{k}-nobog-{d}")) for s in SEEDS]
+            lost += [f"{s}{k}-nobog-{d}" for s, x in zip(SEEDS, both, strict=True) if None in x]
             if both := [(a[0], b[0]) for a, b in both if a and b]:
                 a, b = np.array(both).T
                 held.append(f"| {k[1:] or 'none'} | {d} | {say(a, 1)} | {say(b, 1)} | {', '.join(f'{x:+.1f}' for x in b - a)} | {f:+g} | {'yes' if b.min() > a.max() or a.min() > b.max() else 'no'} |")
