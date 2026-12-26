@@ -189,6 +189,18 @@ def read(folder):
     return out
 
 
+def settled(was, now):
+    """Whether the order of what matters stands since the last telling; the rule was set before the first."""
+    why = [] if min(was["r2"], now["r2"]) >= 0.85 else ["the curve foretells under 0.85 of the spread"]
+    for title in ("over 0 to 12 deer", "at 1 to 5 deer"):
+        a, b = was["order"][title], now["order"][title]
+        big = [k for k in NAMES if max(a[k], b[k]) >= 5]
+        why += [f"{k} moved {a[k]:.0f} to {b[k]:.0f} % {title}" for k in big if abs(a[k] - b[k]) > 5]
+        why += [f"{j} and {k} changed places {title}" for i, j in enumerate(big) for k in big[i + 1 :] if (a[j] - a[k]) * (b[j] - b[k]) < 0 and max(abs(a[j] - a[k]), abs(b[j] - b[k])) > 3]
+    why += [f"the band at {d} deer moved" for d in ("0", "2", "5", "10") if max(abs(x - y) for x, y in zip(was["bands"][d], now["bands"][d], strict=True)) > 4]
+    return f"**{'SETTLED' if not why else 'NOT SETTLED'}** since {was['runs']} runs{': ' + '; '.join(why) if why else ''}."
+
+
 def tell():
     from pathlib import Path
 
@@ -202,7 +214,7 @@ def tell():
     r2 = 1 - (miss**2).mean() / y.var()
     out = ["# What matters at Rannoch", "", f"{len(runs)} runs, a seed each. The fitted curve foretells a run it has not seen to {np.sqrt((miss**2).mean()):.1f} points, {r2:.3f} of the spread (mark 0.85: {'met' if r2 >= 0.85 else 'MISSED'}).", "",
            "## Wooded share of open ground, by deer, over all our guesses", "", "| deer | middle | nine runs in ten | runs within 10 % of it | under 5 % wooded |", "|" + "---|" * 5]
-    rng, m = np.random.default_rng(6), 20000
+    rng, m, now = np.random.default_rng(6), 20000, {"runs": len(runs), "r2": r2, "bands": {}, "order": {}}
     for d in (0, 1, 2, 3, 4, 5, 7, 10, 12, 17):
         u = rng.random((m, N))
         u[:, 0] = d / 18
@@ -210,10 +222,12 @@ def tell():
         mean = curve(u)
         v = back(mean + rng.choice(np.arcsin(np.sqrt(y / 100)) - curve.unseen(), m))
         lo, mid, hi = np.percentile(v, [5, 50, 95])
+        now["bands"][str(d)] = [lo, hi]
         near = [r["wooded"] for r in runs if abs(r["deer"] - d) <= max(0.5, 0.1 * d)]
         out.append(f"| {d} | {mid:.1f} | {lo:.1f} to {hi:.1f} | {len(near)}: {np.percentile(near, 5):.1f} to {np.percentile(near, 95):.1f} | {100 * (v < 5).mean():.0f} % |")
     for title, lo, hi in (("over 0 to 12 deer", 0, 12), ("at 1 to 5 deer", 1, 5), ("without deer", 0, 0.01), ("at 9 to 11 deer", 9, 11)):
         s = owed(curve, lo, hi, float((miss[(x[:, 0] * 18 >= lo - 1) & (x[:, 0] * 18 <= hi + 1)] ** 2).mean()))
+        now["order"][title] = {k: 100 * a for k, (a, _) in s.items()}
         out += ["", f"## What moves it, {title}", "", "| guess | share of the spread it owes, others with it | alone |", "|" + "---|" * 3]
         out += [f"| {k} | {100 * a:.0f} % | {100 * b:.0f} % |" for k, (a, b) in sorted(s.items(), key=lambda q: -q[1][0])]
     out += ["", "## One guess moved from end to end, points of wooded share, the others over all their range", "", "| guess | no deer | 2 deer | 5 | 10 |", "|" + "---|" * 5]
@@ -229,10 +243,17 @@ def tell():
         out.append(f"| {k} | " + " | ".join(row) + " |")
     left = np.array([r["n"] >= 480 for r in runs])  # the laptop's draws; the rest are the rented box's, its trees on the card
     if left.any() and not left.all():
-        d = miss[left].mean() - miss[~left].mean()
-        out += ["", f"The laptop's {left.sum()} runs less the box's {(~left).sum()}, after the curve: {d:+.2f} points, give or take {2 * np.sqrt(miss[left].var() / left.sum() + miss[~left].var() / (~left).sum()):.2f}."]
+        deer = np.array([r["deer"] for r in runs])
+        for title, on in (("at every number of deer", deer >= 0), ("at 3 to 7 deer", (deer >= 3) & (deer <= 7))):
+            a, b = miss[left & on], miss[~left & on]
+            if min(len(a), len(b)) > 4:
+                out += ["", f"The laptop's {len(a)} runs less the box's {len(b)} {title}, after the curve: {a.mean() - b.mean():+.2f} points, give or take {2 * np.sqrt(a.var() / len(a) + b.var() / len(b)):.2f}."]
     short = [r for r in runs if r["deer"] >= 1 and r["stood"] < 0.9 * r["deer"]]
     out += ["", f"Herds under nine tenths of their number: {len(short)} of {sum(r['deer'] >= 1 for r in runs)}; with one day's bite {sum(r['one_day'] for r in short)}. " + "; ".join(f"{a} to {b} deer: {sum(a <= r['deer'] < b for r in short)} of {sum(a <= r['deer'] < b for r in runs)}" for a, b in ((1, 5), (5, 9), (9, 12), (12, 18))) + "."]
+    past = Path(F.HOME) / "what-told.json"
+    told = [q for q in (json.loads(past.read_text()) if past.exists() else []) if q["runs"] < len(runs)]
+    out[4:4] = [settled(told[-1], now) if told else "The first telling: nothing yet to hold it against.", ""]
+    past.write_text(json.dumps([*told, now]))
     (Path(F.HOME) / "what.md").write_text("\n".join(out) + "\n")
     print("\n".join(out))
 
