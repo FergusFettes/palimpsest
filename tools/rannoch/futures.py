@@ -4,9 +4,10 @@ uv run --no-sync python tools/rannoch/futures.py run SEED mapped [YEARS]        
 BOGWOOD=thin: pine and birch live on bog at a tenth of their growth, A GUESS (weald's wet_slope hard, wet_slope_guess 0.1); unless given no tree lives on it. Weald's tree line stands always: tallest height by exposure, growth by warmth and wind with no floor.
 STAGE=hill or lowland: weald's seedlings of every kind, year by year to 1.3 m, bitten by the deer, in place of one number of years. BRACKEN=stays: bracken keeps the ground it has when the deer come and has none on bog (wights 148). BRACKEN=mended: weald as it is from a95d6a7; BRACKEN=nobog: that, and none on bog, whose water our yearly weather may tell as less than full, where weald bars it by wetness alone.
 HOLDS=0 takes off what is on by default (orch, 26 December): weald's ground plants hold seedlings back, by the share weald itself takes off establishment where trees and ground plants grow in one model (gl_est, its last whole year).
+ENTRY=low or high: young trees come by the seed that lands (weald 1d28e7b), at that end of the field counts, in place of a flat 3.6 a hectare a year for any kind and seed. The counts hold their turf, deaths and waiting, so with the ground plants' hold on, TURF must name what the plants of the counted grassland leave of establishment.
 SINGLE=1: every tree by itself, singles.py.
 PACE=12: years from seed to 1.3 m where nothing bites, 6 unless given. HARD=1: birch, willow, aspen and juniper die in shade by weald's hard pair. DEER="0 2": these numbers alone.
-To {check,run3}/SEED[-BOG][-thin][-paceN][-hard][-STAGE]-BRACKEN[-holds][-single]-DEER.npz; run/ and run2/ hold earlier goes: no tree line, and in run/ seed from past the edge was assumed"""
+To {check,run3}/SEED[-BOG][-thin][-paceN][-hard][-STAGE]-BRACKEN[-holds][-single][-seedENTRY]-DEER.npz; run/ and run2/ hold earlier goes: no tree line, and in run/ seed from past the edge was assumed"""
 
 import json
 import os
@@ -37,6 +38,7 @@ PACE, HARD = float(os.environ.get("PACE", 6)), bool(os.environ.get("HARD"))
 STAGE, BRACKEN = os.environ.get("STAGE", ""), os.environ.get("BRACKEN", "")
 STAYS = BRACKEN == "stays"
 SINGLE = os.environ.get("SINGLE", "") == "1"
+ENTRY, TURF = os.environ.get("ENTRY", ""), float(os.environ.get("TURF", 0))
 HOLDS = os.environ.get("HOLDS", "1") == "1"
 assert BRACKEN in ("stays", "mended", "nobog"), "from weald a95d6a7 on, say BRACKEN=mended, nobog or stays"
 LINE = 0.0  # the tree line's strength, -1 to 1: two points of windiness either way, and the height and growth the wind leaves by a power of 0.7 to 1.3; a guess
@@ -96,6 +98,15 @@ def tree_line():
     rules.BoardGround.forcing = forcing
 
 
+def by_seed():
+    """Young trees by the seed that lands, each kind by its own field counts."""
+    if ENTRY not in ("low", "high"):
+        raise SystemExit(f"ENTRY is low or high, not {ENTRY}")
+    if HOLDS and not TURF > 0:
+        raise SystemExit("ENTRY with the ground plants' hold on: name TURF")
+    rules.TODAY |= {"establishment": "counted_young", "entry_cap": "none", "young_end": ENTRY, "count_once": True}
+
+
 def seedlings_stand():
     """weald grows its seedlings by the year (weald 425a46a). What the deer take of every kind they take of its seedlings too, which are then not thinned again as they come through, as wights' own runs have it (wights a8d6b34, arena.py)."""
     if STAGE not in ("hill", "lowland"):
@@ -146,7 +157,7 @@ def plants_hold(trees, deer):
 
     def forcing(years):
         out = was(years)
-        return out if kept[0] is None else out | {"est_scale": out["est_scale"] * kept[0][None, ..., None]}  # none yet: the trees are only being set down
+        return out if kept[0] is None else out | {"est_scale": out["est_scale"] * kept[0][None, ..., None] / (TURF if ENTRY else 1.0)}  # none yet: the trees are only being set down
 
     trees.ground.forcing, trees.run = forcing, run
     trees.held_back = kept
@@ -246,7 +257,7 @@ def one(box, seed, bog, start, held, years):
     g = part(w, "ground")
     f = g.publish()
     return dict(years=np.arange(0, years + 1, STEP), taxa=np.array(trees.taxa), open=open_, wood=kept, bog=g.bog.on if g.bog else np.zeros_like(open_), height=f["elevation"], slope=g.steepness(),
-                head=json.dumps(dict(seed=seed, bog=bog, held=held, pace=PACE, hard=HARD, thin=THIN, tree_line=True, stage=STAGE, bracken=BRACKEN, holds=HOLDS, single=SINGLE, start=told, label=g.bog.label if g.bog else "", versions={k: str(v)[:12] for k, v in w.settings["versions"].items()}))) \
+                head=json.dumps(dict(seed=seed, bog=bog, held=held, pace=PACE, hard=HARD, thin=THIN, tree_line=True, stage=STAGE, bracken=BRACKEN, holds=HOLDS, single=SINGLE, entry=ENTRY, turf=TURF, start=told, label=g.bog.label if g.bog else "", versions={k: str(v)[:12] for k, v in w.settings["versions"].items()}))) \
         | ({"full": np.array(trees.full)} if SINGLE else {}) | {k: np.stack([r[k] for r in rows]).astype("f4") for k in rows[0]}
 
 
@@ -261,6 +272,8 @@ def main(what, seed, *more):
         tree_line()
     if STAGE:
         seedlings_stand()
+    if ENTRY:
+        by_seed()
     if BRACKEN != "mended":
         bracken_held(STAYS)
     box, bog, more = (CHECK, "", more) if check else (BOX, more[0], more[1:])
@@ -269,7 +282,7 @@ def main(what, seed, *more):
     out.mkdir(parents=True, exist_ok=True)
     start = begun(box, seed, bog, grown if check else 0)
     print(f"{what} {seed} {bog}: start in {time.time() - t0:.0f} s; {start[2].sum()} open cells, {start[3].sum()} of wood; {start[-1]}", flush=True)
-    name = "-".join([str(seed), *([bog] if bog else []), *(["thin"] if THIN else []), *([f"pace{PACE:g}"] if PACE != 6 else []), *(["hard"] if HARD else []), *([STAGE] if STAGE else []), BRACKEN, *(["holds"] if HOLDS else []), *(["single"] if SINGLE else [])])
+    name = "-".join([str(seed), *([bog] if bog else []), *(["thin"] if THIN else []), *([f"pace{PACE:g}"] if PACE != 6 else []), *(["hard"] if HARD else []), *([STAGE] if STAGE else []), BRACKEN, *(["holds"] if HOLDS else []), *(["single"] if SINGLE else []), *([f"seed{ENTRY}"] if ENTRY else [])])
     for held in DEER:
         r = one(box, seed, bog, start, held, years)
         part_ = out / f".{name}-{held:g}.part.npz"
