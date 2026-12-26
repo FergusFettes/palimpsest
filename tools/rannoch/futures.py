@@ -37,6 +37,7 @@ STAGE, BRACKEN = os.environ.get("STAGE", ""), os.environ.get("BRACKEN", "")
 STAYS = BRACKEN == "stays"
 HOLDS = os.environ.get("HOLDS", "") == "1"
 assert BRACKEN in ("stays", "mended", "nobog"), "from weald a95d6a7 on, say BRACKEN=mended, nobog or stays"
+LINE = 0.0  # the tree line's strength, -1 to 1: two points of windiness either way, and the height and growth the wind leaves by a power of 0.7 to 1.3; a guess
 STEP = 5  # years between the frames kept
 REACH = 1.0  # times weald's distance of near seed
 PICK = "scottish"  # what deer pick among trees
@@ -83,7 +84,7 @@ def tree_line():
     """Weald's tree line, and the exposure of each hectare it stands on, both as in its own Rannoch runs (weald 896f684; dams.py: windiness by Quine & White 1993, share of the zone's growth by Worrell 1987)."""
     rules.TODAY |= {"exposure_height": True, "esc_climate": True, "esc_floor": False}
     with np.load(HOME / "exposure.npz") as z:
-        by_cell = {k: z[k] for k in ("dams", "gyc_share")}
+        by_cell = {"dams": z["dams"] + 2 * LINE, "gyc_share": z["gyc_share"] ** (1 + 0.3 * LINE)}
     was = rules.BoardGround.forcing
 
     def forcing(self, years):
