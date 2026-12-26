@@ -202,7 +202,7 @@ def test_the_reset_and_fire_cannot_both_be_on():
     with pytest.raises(ValueError, match="cannot run beside"):
         build(ISLAND | {"disturbance": "reset+fire"})
     used = {d: build(dict(world="island", size=32, disturbance=d)).parts[1].runner.cfg.disturbance for d in ("reset", "none", "fire")}
-    assert all(d == was for d, was in used.items())
+    assert used == {"reset": "reset", "none": "none", "fire": "none"}  # our fires burn between weald's years, so weald itself is told of none
 
 
 @needs_wights

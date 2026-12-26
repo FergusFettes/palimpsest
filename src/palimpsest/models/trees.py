@@ -46,6 +46,7 @@ LONGEST = 800  # years a growth curve runs
 OPENED = 24  # ages a box opened from a history starts with
 I = {k: i for i, k in enumerate(RAW)}  # noqa: E741
 SIZES = (0, 6, 17, 27, 37, 47, 57, 67, 77, 88)  # cm; the lower ends of ten groups of trunks, between the size classes of the 20-class trees
+OF_ITSELF = {"fire": "none", "storm+fire": "storm"}  # what weald clears within its own year: our fires burn between years, by `burn`, and weald refuses a fire it is told of but given no field for
 STOPS = {"grows": ("Grows here", "#2f7d4f"), "cold": ("Too cold", "#4a7fb5"), "dry": ("Too dry", "#d9a441"), "wet": ("Too wet", "#6a5a9c"),
          "full": ("Would grow, but trees cover half the cell or more", "#9aa89a"), "seed": ("Would grow, but no seed gets here", "#c9654f"), "room": ("Would grow, and has room and seed", "#cfe0a8")}
 THERE = 0.25  # m² of trunk a hectare from which a species counts as growing in a cell
@@ -186,7 +187,7 @@ class Trees(Process):
     def begin(self, fields):
         self.ground = BoardGround(self.grid, self.kinds, fields, self.stands, self.pet_form)
         self.runner = make(recipe.load("forclim-like"), self.ground, dtype=self.precision, observe="stand", seed_rain=0.0, **({"chunk": 1} if self.ground.yearly else {}),
-                           dispersal="two_dt", support_m=REACH, disturbance=self.disturbance, **self.wind, **self.cfg)
+                           dispersal="two_dt", support_m=REACH, disturbance=OF_ITSELF.get(self.disturbance, self.disturbance), **self.wind, **self.cfg)
         self.taxa = list(self.runner.lib.names)
         self.native = self.native and self.native(self.taxa)
         self.usual = drift.usual(self.taxa, "" if self.native is None else "today")

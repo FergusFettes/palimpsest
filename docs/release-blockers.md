@@ -19,7 +19,7 @@ Checked on 26 December 2026 at `11c43c4`, over that day's files and the history 
 ### 3. The history
 
 - **Work address:** every commit on every branch has a work address as author and committer, and `pyproject.toml` had it until today.
-- **Home folder:** in old `pyproject.toml`, `uv.lock` and `tools/rannoch/dams.py`, and in `data/raw/.hashes.json`, committed once by mistake in `04d6985`.
+- **Home folder:** in old `pyproject.toml`, `uv.lock` and `tools/rannoch/dams.py`, and in `data/raw/.hashes.json`, committed by mistake in `04d6985` and taken out when that branch was merged.
 - **Private folders:** `~/worldtree`, `~/tmp`, `~/wkt`, `~/orchestrator` and agents' scratch folders in old files; `~/orchestrator` in the words of commits too.
 - **Inside talk:** some 34 lines of commit messages name the librarian and 66 the orchestrator. The cleaner leaves them.
 - **Secrets:** none found by pattern: keys, tokens, passwords, private keys, addresses of machines.
@@ -32,16 +32,16 @@ Checked on 26 December 2026 at `11c43c4`, over that day's files and the history 
 uv run python scripts/clean_history.py ../palimpsest-clean "Name <address>"
 ```
 
-- **Only main goes.** Seven branches hold work that main lacks: `feat/ground-view`, `feat/ground-holds`, `feat/notes`, `feat/rannoch-boxes` (the most), `feat/rannoch-curve`, `feat/rannoch-entry`, `feat/rannoch-singles`. Merge them first or leave them in the old repository.
+- **Only main goes.** `feat/rannoch-boxes` is merged, and with it `feat/ground-holds`, `feat/rannoch-singles` and `feat/rannoch-entry`, which it holds. Three are left for the old repository: `feat/rannoch-curve`, a forecast whose runs were replaced by those on mended bracken; `feat/notes`, half done and not tested; `feat/ground-view`, 711 commits behind, 19 files in conflict.
 - **Old pins stay as written.** Old commits name commits of wold and weald from before their own histories were cleaned, so they cannot be installed.
 
 ## Should be mended
 
 ### 4. Credits owed
 
-There is no page that credits data, and none on the map.
+A place's "What this rests on" prints the licence and credits of its wold store. Nothing else does: no file in the repository, not the map of Britain, not the rivers and names drawn over a place.
 
-- **The map of Britain and the river lines** now come from wold's published data, CC BY 4.0, "with every attribution below": Ordnance Survey, BGS, the Met Office, HydroLAKES, the Environment Agency and others, listed in that release's `LICENSE`. The page draws them and names only the Ordnance Survey, without its set words, "Contains OS data © Crown copyright and database right 2026".
+- **The map of Britain and the river lines** now come from wold's published data, CC BY 4.0, "with every attribution below": Ordnance Survey, BGS, the Met Office, HydroLAKES, the Environment Agency and others, listed in that release's `LICENSE`. The map of Britain is drawn before any place is chosen, without them. The Ordnance Survey's set words are "Contains OS data © Crown copyright and database right 2026".
 - **Rivers and names** from OS Open Rivers and OS Open Names, OGL v3, need the same words; Open Names adds Royal Mail and National Statistics.
 - **Fire records:** the shares in checks 1.3 and 1.4 and `tools/fire_record.py` are from the Forestry Commission (OGL) and the Scottish Government. The second was read from a copy on the Cairngorms park's site, and its licence was not confirmed.
 - **Svelte** (MIT) is built into `src/palimpsest/page/app.js` without its notice.
@@ -63,7 +63,7 @@ There is no page that credits data, and none on the map.
 
 - **Notes nobody else can open:** `seed-from-outside-1.md`, `native-ranges-1.md`, `hazel-stools-1.md` and `hazel-in-shade-1.md` in `docs/parked.md`, `deer-for-profile-1.md` in `profiles/deer.yaml`; "the librarian" in `docs/parked.md` and `docs/sources.tsv`.
 - **`landsim`**, a private forerunner, is named in checks 3.1 and 3.2, `checks/woods.py` and seven files of `tools/`. Checks 3.1 and 3.2 also need runs that are not in git.
-- **`tools/`:** scripts for one laptop and one rented machine, with `/work/...` paths. They no longer name a home folder, but few would run for anyone else. Simplest is to leave `arran/box`, `beech`, `clock` and `drop_test.sh` out of the copy.
+- **`tools/`:** scripts for one laptop and one rented machine, with `/work/...` paths. They no longer name a home folder, but few would run for anyone else. Simplest is to leave `arran/box`, `beech`, `clock`, `night` and `drop_test.sh` out of the copy.
 
 ### 8. What a stranger gets
 

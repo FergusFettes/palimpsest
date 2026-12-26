@@ -5,3 +5,4 @@ runs/
 .DS_Store
 .jaxcache/
 node_modules/
+/data/
