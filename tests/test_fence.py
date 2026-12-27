@@ -64,3 +64,15 @@ def test_a_world_beside_itself_without_deer():
     before = s.world.digest()
     r = s.act("without", {})
     assert r["deer"] > 0 and len(r["rows"]) == 4 and len(r["maps"]) == 2 and s.world.digest() == before
+
+
+def test_hungry_wolves_are_held_back_by_nothing_but_their_appetite():
+    kept = {}
+    for ways in ("middle", "hunger"):
+        w = build(ISLAND | {"wolves": ways, "deer": 200})
+        assert w.experiment(Experiment(0, "deer", "wolf", 3.0))["ok"] and deer(w).wolves.n == 3
+        w.advance(YEAR)
+        kept[ways] = deer(w).killed
+    assert 200 > kept["hunger"] > 1.3 * kept["middle"] > 0
+    w = build(ISLAND | {"wolves": "hunger"})
+    assert w.experiment(Experiment(0, "deer", "wolf", 40.0))["ok"] and deer(w).wolves.n == 40

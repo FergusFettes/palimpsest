@@ -18,6 +18,7 @@ function spot(who: number, cell: number): [number, number] {
 class Herder {
   many = $state(500);
   up = $state(true); // the fence tool puts up, or takes down
+  howl = $state(6); // wolves to let go
   keep = $state(5); // deer a km2
   herd = $derived(app.E?.h.deer ?? null);
   chosen = $state.raw<{ who: number; kind: number } | null>(null); // the deer asked about
@@ -248,9 +249,9 @@ class Herder {
   /** A pack on ground that has none. */
   wolves() {
     app.during("Letting the wolves go", async () => {
-      const r = await app.send<{ wolves: number }>("experiment", { part: "deer", knob: "wolves", value: 1 });
+      const r = await app.send<{ wolves: number }>("experiment", { part: "deer", knob: "wolf", value: this.howl });
       if (!r) return;
-      app.say(r.wolves > 0 ? `${app.tell(r.year)}: a pack of ${r.wolves} wolves let go.` : "Every pack's ground is taken.");
+      app.say(r.wolves > 0 ? `${app.tell(r.year)}: ${r.wolves} wolves let go.` : "No wolves were let go.");
       if (app.speed > 1) app.speed = 1;
     });
   }
