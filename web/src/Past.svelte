@@ -11,7 +11,7 @@
   type Side = { run: string; key: string };
   let events = $state(false); // rings where something first happened
   let list: Entry[] = $state([]), sides: Side[] = $state([]), got: Record<string, Run> = $state.raw({});
-  let year = $state(11700), playing = $state(false), speed = $state(8), trouble = $state(""), said = $state(false), isles = $state(false), relief = $state(true), coast = $state(true), rivers = $state(true);
+  let year = $state(11700), playing = $state(false), speed = $state(8), trouble = $state(""), none = $state(false), said = $state(false), isles = $state(false), relief = $state(true), coast = $state(true), rivers = $state(true);
   let mark: Event | null = $state.raw(null);
   type Spot = { e: number; n: number };
   let point: Spot | null = $state(null), pinned: Spot | null = $state(null), over = $state(0); // under the pointer; clicked and kept; the map the pointer is on
@@ -114,7 +114,7 @@
       if (!stop) requestAnimationFrame(tick);
     };
     requestAnimationFrame(tick);
-    ask<{ histories: Entry[]; worlds: { id: string }[]; said: boolean; isles: boolean }>("/menu").then((m) => { said = m.said; isles = m.isles; if (isles) ask<Kept[]>("/isles").then((d) => (deer = d)).catch(() => {}); nav.known(m.worlds); list = m.histories; if (!list.length) trouble = "No national run is kept here yet."; }).catch((e: Error) => (trouble = e.message));
+    ask<{ histories: Entry[]; worlds: { id: string }[]; said: boolean; isles: boolean }>("/menu").then((m) => { said = m.said; isles = m.isles; if (isles) ask<Kept[]>("/isles").then((d) => (deer = d)).catch(() => {}); nav.known(m.worlds); list = m.histories; if (!list.length) { none = true; if (nav.home && !nav.covered && !nav.waiting.length) app.worlds = true; } }).catch((e: Error) => (trouble = e.message));
     return () => (stop = true);
   });
 
@@ -214,7 +214,7 @@
   <div id="pair">
     {#each sides as s, k (k)}
       {#if got[s.run]}<PastMap {solo} tops={tiles} {grounds} {lay} need={async (n) => { await need(n); return got[n] ?? null; }} seek={(bp) => { playing = false; year = bp; }} marks={events} reading={!lines} {nums} {ticks} {dock} faults={got[s.run].h.faults} can={(e, n, bp, name) => openBox(s.run, bp, e, n, name)} run={got[s.run]} key={s.key} list={wide.some((x) => x.name === s.run) ? wide : list} year={years[i]} {relief} {at} {mark} {pick} hover={(p) => { point = p; if (p) over = k; }} {pinned} pin={(p) => (pinned = p)} {lines} {coast} {rivers} {cut} {cutting} recut={(c) => { cut = c; if (c) cutting = false; }} box={opening ? (e, n, bp) => openBox(s.run, bp, e, n) : null} {pins} first={k && diff ? got[sides[0].run] ?? null : null} change={(r, key) => change(k, r, key)} />{/if}
-    {:else}<p class="p note">{trouble || "Reading the map of Britain…"}</p>{/each}
+    {:else}{#if none}<div class="p note"><p>No history of all Britain is kept on this machine, so there is none to play back. You can still grow a wood on a place of your choice.</p><button class="b go" id="choose" onclick={() => (app.worlds = true)}>Choose a place</button></div>{:else}<p class="p note">{trouble || "Reading the map of Britain…"}</p>{/if}{/each}
     {#if trouble && sides.length}<p class="p note">{trouble}</p>{/if}
   </div>
   {#if years.length}

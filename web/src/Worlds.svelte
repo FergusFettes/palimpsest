@@ -15,7 +15,7 @@
   type Menu = { worlds: (Old & { id: string })[]; runs: Old[]; starts?: { name: string; title: string }[]; woods: { place: string; size: number; years: number; names: string[] }[]; histories: { name: string; title: string; frames: number }[]; maps: boolean; records: boolean };
 
   const PLACES: Place[] = [
-    { k: "affric", t: "Glen Affric", d: "Native pinewood, lochs and high hills. 10 km, 100 m cells.", box: [214000, 818000, 224000, 828000], pin: { n: "Glen Affric", x: 222722, y: 824319 } },
+    { k: "affric", t: "Glen Affric", d: "Native pinewood, lochs and high hills. 10 km across.", box: [214000, 818000, 224000, 828000], pin: { n: "Glen Affric", x: 222722, y: 824319 } },
     { k: "lakes_fine", t: "Lake District", d: "South of Helvellyn, down to Grasmere.", box: [327000, 507000, 337000, 517000], sizes: [[100, "100 m"], [250, "250 m, faster"]] },
     { k: "humber_fine", t: "Humber", d: "Where the Ouse and the Trent meet.", box: [480000, 418000, 490000, 428000], sizes: [[100, "100 m"], [250, "250 m, faster"]] },
     { k: "rum", t: "Rum", d: "The whole island, with its own hills and burns. 108 km² of land.", box: [129000, 790000, 143500, 805500], sizes: [[250, "250 m"], [100, "100 m, slower"]] },
@@ -112,6 +112,7 @@
     <div id="side">
       <FindPlace {found} />
       <div id="places">{#each PLACES as p (p.k)}<button class="place" data-k={p.k} aria-pressed={place === p.k} onclick={() => ready(p)}><b>{p.t}</b><small>{p.d}</small></button>{/each}</div>
+      {#if !island && menu && (bare || !menu.records)}<p id="lacks">{bare ? "This machine has no raw maps, so real places have 1 km cells only" : "Cells of 100 m and 250 m work here"}{menu.records ? "." : bare ? ", and no weather records, so every year is the average year." : ", but there are no weather records, so every year is the average year."} The README says which files to get.</p>{/if}
       <div class="opts">
         <label>Cell size<select id="size" bind:value={size} onchange={() => (picker.cell = size)}>{#each sizes as [v, t] (v)}<option value={v}>{t}</option>{/each}</select></label>
         {#if !island}<label id="widelab">Width and height, km<span class="two"><input class="txt" id="bw" type="number" min="1" aria-label="Width, km" value={wide} oninput={(e) => measure(+e.currentTarget.value, high)}><input class="txt" id="bh" type="number" min="1" aria-label="Height, km" value={high} oninput={(e) => measure(wide, +e.currentTarget.value)}></span></label>{/if}
@@ -125,7 +126,6 @@
         <label>Numbers<select id="precision" bind:value={precision}><option value="float32">32-bit, faster, for trying things</option><option value="float64">64-bit, for runs to keep</option></select></label>
       </div>
       <p id="est" class={{ bad }}>{bad || estimate}</p>
-      {#if !island && menu && (bare || !menu.records)}<p id="lacks">{bare ? "This machine has no raw maps, so real places have 1 km cells only" : "Cells of 100 m and 250 m work here"}{menu.records ? "." : bare ? ", and no weather records, so every year is the average year." : ", but there are no weather records, so every year is the average year."} The README says which files to get.</p>{/if}
       <div class="go2"><button class="b go" id="new" disabled={!!bad} onclick={() => begin("play")}>Start from bare ground</button><button class="b" id="newpaint" disabled={!!bad} onclick={() => begin("paint")}>Paint a forest first</button></div>
       <div id="menu">
         {#if menu?.woods.length}<h3>Grown woods</h3>{#each menu.woods as x (x.names[0])}<button class="run" title="One of {x.names.length} woods grown there with different luck, picked at random" onclick={() => { close(); fresh({ wood: x.names[(Math.random() * x.names.length) | 0], seed: dice() }, "play"); }}><b>{x.place}</b><small>{fmt(x.years)} years grown, {x.size < 1000 ? `${x.size} m` : `${x.size / 1000} km`} cells</small></button>{/each}<small>For trying storms, fire, drought or deer on a full-grown wood. Not for how a wood grows up.</small>{/if}
