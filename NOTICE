@@ -1,0 +1,92 @@
+palimpsest
+Copyright 2026 Fergus Fettes, under the Apache License 2.0 (see LICENSE).
+
+Other people's work comes with it, or is fetched or drawn by it, under terms of its own.
+
+
+1. DATA IN THIS REPOSITORY
+
+checks/data/pollen_england.csv
+  Pollen counts summed by site and 500 years from the Neotoma Paleoecology Database, https://www.neotomadb.org, CC BY 4.0,
+  https://creativecommons.org/licenses/by/4.0/. The work of the data's contributors, and of the European Pollen Database among
+  Neotoma's constituent databases, is gratefully acknowledged. Changed: counts were added up, and 11 kinds of tree told apart.
+
+Shares of fires by size and season in checks/, tools/fire_record.py
+  Forestry Commission (2023), Wildfire statistics for England: report to 2020-21. Contains public sector information licensed
+  under the Open Government Licence v3.0.
+
+
+2. DATA FETCHED OR DRAWN
+
+The map of Britain, the ground of real places, river lines and place names come from wold's published data,
+https://huggingface.co/datasets/fergusfettes/wold-gb, CC BY 4.0, or from files of the same sources on your own machine.
+wold's data is made from:
+
+BGS Geology 625k bedrock and superficial, 625k bedrock v5.17, superficial v1.10 (as served by ogcapi.bgs.ac.uk)
+  Open Government Licence v3, https://www.bgs.ac.uk/bgs-intellectual-property-rights/open-government-licence/
+  Contains British Geological Survey materials (c) UKRI 2026
+
+BGS Soil Parent Material Model, 1 km, V1, 2014
+  Open Government Licence v3, https://www.bgs.ac.uk/datasets/soil-parent-material-model/
+  Contains British Geological Survey materials (c) UKRI 2026
+
+CHELSA v2.1 monthly climatologies 1981-2010 (tas, tasmin, tasmax, pr, rsds), V.2.1, 1981-2010
+  CC0 1.0, https://creativecommons.org/publicdomain/zero/1.0/
+  Karger, D.N. et al. (2017) Climatologies at high resolution for the earth's land surface areas. Sci. Data 4, 170122; Karger, D.N. et al. (2021) CHELSA V2.1, EnviDat doi:10.16904/envidat.228
+
+HadUK-Grid v1.3.0.ceda 1 km monthly 30-year climatology 1981-2010, v1.3.0.ceda, v20240514, mon-30y 198101-201012
+  Open Government Licence v3, http://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/
+  Met Office; Hollis, D. et al. (2019) HadUK-Grid - A new UK dataset of gridded climate observations. Geosci. Data J. 6, 151-159. Contains public sector information licensed under the Open Government Licence v3.0
+
+HadUK-Grid v1.3.2.ceda: monthly rain at 5 km, 1950 to 2025, v1.3.2.ceda, files of 2026-05-12
+  Open Government Licence v3, http://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/
+  Met Office: HadUK-Grid Gridded Climate Observations on a 5km grid over the UK, v1.3.2.ceda (1836-2025). NERC EDS Centre for Environmental Data Analysis. Contains public sector information licensed under the Open Government Licence v3.0
+
+HydroLAKES v1.0 lake polygons (10 ha and larger), v1.0
+  CC BY 4.0, https://www.hydrosheds.org/products/hydrolakes
+  Messager, M.L. et al. (2016) Estimating the volume and age of water stored in global lakes using a geo-statistical approach. Nat. Commun. 7, 13603
+
+Bathymetrical Survey of the Scottish Fresh-Water Lochs, areas of lakes before their dams, read by hand, Murray and Pullar 1910, volume 2, surveyed 1902 to 1904; Haweswater from a survey of 1894
+  public domain, https://creativecommons.org/publicdomain/mark/1.0/
+  Murray, J. and Pullar, L. (1910) Bathymetrical Survey of the Scottish Fresh-Water Lochs, volume 2. Edinburgh, Challenger Office
+
+OS Open Names (named places; here, names of water bodies), GB CSV, OS Downloads API
+  Open Government Licence v3.0, https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/
+  Contains OS data © Crown copyright and database right 2026. Contains Royal Mail data © Royal Mail copyright and database right 2026. Contains National Statistics data © Crown copyright and database right 2026
+
+OS Open Rivers (watercourse links with form and name), GB GeoPackage, OS Downloads API
+  Open Government Licence v3.0, https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/
+  Contains OS data © Crown copyright and database right 2026
+
+OS Terrain 50 (ASCII grid, 10 km tiles), OS Downloads API, Terrain50 GB
+  Open Government Licence v3.0, https://www.ordnancesurvey.co.uk/products/os-terrain-50
+  Contains OS data © Crown copyright and database right 2026
+
+OS VectorMap District: surface water and tidal water areas, VectorMap District GB shapefile
+  Open Government Licence v3.0, https://www.ordnancesurvey.co.uk/products/os-vectormap-district
+  Contains OS data © Crown copyright and database right 2026
+
+River Habitat Survey, survey details and summary results, Environment Agency download, 2025-10-03
+  Open Government Licence v3, https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/
+  © Environment Agency copyright and/or database right. All rights reserved.
+
+
+3. CODE BUILT INTO THE PAGE, src/palimpsest/page/app.js
+
+Svelte, https://svelte.dev, MIT License
+Copyright (c) 2016-2026 Svelte Contributors (https://github.com/sveltejs/svelte/graphs/contributors)
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+esm-env, https://github.com/benmccann/esm-env, MIT License
+Copyright 2022 Benjamin McCann
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the “Software”), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED “AS IS”, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.

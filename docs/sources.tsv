@@ -19,5 +19,5 @@ en-r043			The Mens and The Cut after the storm of October 1987 (English Nature R
 os-open-rivers	Ordnance Survey		OS Open Rivers		data	drawing: river lines and names (data, held by wold)	
 os-open-names	Ordnance Survey		OS Open Names		data	drawing and search: place names (data, held by wold)	
 weald	Fettes	2026	weald, the tree model (code)	https://github.com/FergusFettes/weald	full	rule: the dispersal curve added up for seed from outside (models/drift.py)	
-neotoma	Neotoma Paleoecology Database		Pollen counts of 38 sites in England and on the North Sea shelf	https://www.neotomadb.org (CC BY 4.0)	data	test: the joined history against pollen (checks/c3_1, c3_2)	checks/data/pollen_england.csv
+neotoma	Neotoma Paleoecology Database		Pollen counts of 37 sites in England and on the North Sea shelf	https://www.neotomadb.org (CC BY 4.0)	data	test: the joined history against pollen (checks/c3_1, c3_2)	checks/data/pollen_england.csv
 githumbi2022	Githumbi et al.	2022	European pollen-based REVEALS land-cover reconstructions for the Holocene	https://doi.org/10.5194/essd-14-1581-2022	secondhand	test: pollen shed for each unit of crown and its fall speed, as landsim's priors/pollen.yaml gives them (checks/woods.py)	

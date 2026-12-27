@@ -4,7 +4,7 @@ version = "0.1.0"
 description = "Runs separate land models together as one world, with players, replay and a live viewer"
 readme = "README.md"
 license = "Apache-2.0"
-license-files = ["LICENSE"]
+license-files = ["LICENSE", "NOTICE"]
 authors = [
     { name = "Fergus Fettes" }
 ]
