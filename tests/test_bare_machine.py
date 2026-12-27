@@ -5,7 +5,7 @@ import json
 import pytest
 
 from palimpsest.build import settle
-from palimpsest.models import cuts
+from palimpsest.models import cuts, engine  # noqa: F401  engine copies cuts.RAW when first imported, so before any test replaces it
 from palimpsest.server import Hub
 
 SQUARE = dict(world="britain", square="SE82", size=10, water="engine")
