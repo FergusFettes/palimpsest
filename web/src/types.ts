@@ -21,7 +21,7 @@ export type Day = { start: number; first: number; second: number; how: string; m
 /** One deer's month, or why it cannot be told. */
 export type Told = { none?: string; ended?: { day: number; cause: string }; home?: [number, number]; born?: number; day?: number; days?: (Day | null)[] };
 /** The deer at the end of a packet, and how many each season shows. */
-export type Herd = { all: number; most: number; hinds: number; stags: number; calves: number; births: number; deaths: number; shots: number[][]; wolves?: number; packs?: number; killed?: number; grounds?: [number, number, number, number][] /* m east and south of the corner, grown, pups */ };
+export type Herd = { held?: number; fenced?: number[]; all: number; most: number; hinds: number; stags: number; calves: number; births: number; deaths: number; shots: number[][]; wolves?: number; packs?: number; killed?: number; grounds?: [number, number, number, number][] /* m east and south of the corner, grown, pups */ };
 export type World = Head & { c: number; land: Uint8Array; elev: Uint16Array; rgb: number[][] };
 
 export type Layer = {

@@ -18,7 +18,18 @@ import numpy as np
 from . import history
 from . import starts as grown
 from .build import build, load, settle, title
-from .commands import RULES, WORK_MAX, Blow, Command, Drift, Experiment, Light, Paint
+from .commands import (
+    RULES,
+    WORK_MAX,
+    Blow,
+    Command,
+    Drift,
+    Experiment,
+    Fence,
+    Light,
+    Paint,
+)
+from .compare import canopy, measure
 from .parts import YEAR
 
 GROUND, STARTS = "ground.bin", "starts"
@@ -252,6 +263,10 @@ class Live:
                 r = w.light(Light.from_dict(q | {"time": w.t}))
             elif what == "blow":
                 r = w.blow(Blow.from_dict(q | {"time": w.t}))
+            elif what == "fence":
+                r = w.fence(Fence.from_dict(q | {"time": w.t}))
+            elif what == "without":
+                return self.without()
             elif what == "drift":
                 r = w.drift(Drift.from_dict(q | {"time": w.t}))
                 r = r | {"notes": [n for p in w.parts for n in p.notes()]}
@@ -277,6 +292,24 @@ class Live:
     def _first_drift(self) -> dict:
         """The seed from outside as it was set before time began."""
         return next((e["how"] for e in reversed(self.world.experiments) if e["type"] == "drift" and e["ok"] and e["at"] == 0), self.settings["drift"])
+
+    def without(self) -> dict:
+        """This world beside the same one had no deer ever been let go: its seed, its weather, and all else that was done to it."""
+        w = self.world
+        if not self.deer:
+            raise ValueError("this world has no deer")
+        other = build(self.settings | {"start": self.start(), "drift": self._first_drift(), "deer": 0})
+        for e in sorted(w.log + w.experiments, key=lambda e: e["seq"]):
+            if not e.get("ok", True) or e["type"] == "fence" or e.get("part") == "deer" or (e["at"] == 0 and e["type"] in ("paint", "drift")):
+                continue
+            other.advance(e["at"])
+            other.repeat(e)
+        other.advance(w.t)
+        fenced = self.deer.fenced
+        return {"year": w.t // YEAR, "deer": self.deer.herd.n, "held": self.deer.held or 0, "nx": w.grid.nx, "ny": w.grid.ny, "land_km2": float(w.grid.land.sum() * w.grid.cell_ha / 100),
+                "fenced_ha": 0 if fenced is None else float(fenced.sum() * w.grid.cell_ha),
+                "rows": [measure(w, None), measure(other, None)] + ([] if fenced is None else [measure(w, fenced), measure(other, fenced)]),
+                "maps": [base64.b64encode(canopy(x)).decode() for x in (w, other)]}
 
     def again(self) -> dict:
         """Settings for this world from year 0: its place, seed and starting forest, and nothing done to it since."""

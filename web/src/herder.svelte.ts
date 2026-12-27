@@ -17,6 +17,8 @@ function spot(who: number, cell: number): [number, number] {
 
 class Herder {
   many = $state(500);
+  up = $state(true); // the fence tool puts up, or takes down
+  keep = $state(5); // deer a km2
   herd = $derived(app.E?.h.deer ?? null);
   chosen = $state.raw<{ who: number; kind: number } | null>(null); // the deer asked about
   shot = $state(0); // the season it is asked about, in the year on show
@@ -214,6 +216,35 @@ class Herder {
 
   release() { this.#turn("release", this.many); }
   take() { this.#turn("take", 1); }
+  fence(area: object | null, up: boolean) {
+    app.during(up ? "Putting up the fence" : "Taking down the fence", async () => {
+      const r = await app.send<{ did: Record<string, number> }>("fence", { area: area ?? { shape: "all" }, up });
+      if (r) { this.up = true; app.say(r.did["fenced ha"] ? `${app.tell(r.year)}: ${fmt(r.did["fenced ha"])} ha now fenced.` : `${app.tell(r.year)}: no fences left.`); }
+    });
+  }
+  /** Bring the herd to so many a km2, and cull to it each autumn; 0 leaves it alone from now on. */
+  hold(km2: number) {
+    const n = Math.round(this.keep * km2), now = this.herd?.all ?? 0, off = !!this.herd?.held && this.herd.held === this.keep;
+    app.during(off ? "Letting the herd be" : "Setting the herd", async () => {
+      if (!off && now < n) await app.send("experiment", { part: "deer", knob: "release", value: Math.min(n - now, this.herd?.most ?? 1000) });
+      const r = await app.send("experiment", { part: "deer", knob: "hold", value: off ? 0 : this.keep });
+      if (r) app.say(off ? `${app.tell(r.year)}: the herd is left to itself.` : `${app.tell(r.year)}: about ${fmt(n)} deer, brought back to ${fmt(this.keep, 1)} a km² each autumn.`);
+      if (!now && app.speed > 5) app.speed = 5;
+    });
+  }
+  /** Edges of fenced ground. */
+  fences(x: CanvasRenderingContext2D) {
+    const f = this.herd?.fenced, W = app.W!, map = app.map, c = W.cell_m;
+    if (!f?.length) return;
+    const on = new Set(f);
+    x.beginPath();
+    for (const i of f) {
+      const a = i % W.nx, b = (i / W.nx) | 0, side = (q: boolean, x0: number, y0: number, x1: number, y1: number) => { if (!q) { x.moveTo(...map.toPx(x0 * c, y0 * c)); x.lineTo(...map.toPx(x1 * c, y1 * c)); } };
+      side(b > 0 && on.has(i - W.nx), a, b, a + 1, b); side(b < W.ny - 1 && on.has(i + W.nx), a, b + 1, a + 1, b + 1);
+      side(a > 0 && on.has(i - 1), a, b, a, b + 1); side(a < W.nx - 1 && on.has(i + 1), a + 1, b, a + 1, b + 1);
+    }
+    x.lineCap = "round"; x.strokeStyle = "#f7f6f0"; x.lineWidth = 5; x.stroke(); x.strokeStyle = "#1c2733"; x.lineWidth = 2; x.stroke();
+  }
   /** A pack on ground that has none. */
   wolves() {
     app.during("Letting the wolves go", async () => {

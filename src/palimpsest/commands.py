@@ -264,6 +264,22 @@ class Blow:
         return asdict(self)
 
 
+@dataclass(frozen=True)
+class Fence:
+    """A deer fence put up round an area, or taken down inside it, by whoever runs the world. Not a command: it is free."""
+
+    time: int
+    area: dict  # as in Paint
+    up: bool
+
+    @classmethod
+    def from_dict(cls, d: dict) -> Fence:
+        return cls(int(d["time"]), Paint.from_dict({"time": d["time"], "area": d.get("area"), "how": {"mode": "clear"}}).area, bool(d["up"]))
+
+    def as_dict(self) -> dict:
+        return asdict(self)
+
+
 class Refused(Exception):
     pass
 

@@ -66,6 +66,7 @@
       for (let a = -x.canvas.height / r; a < x.canvas.width / r; a += 9) { x.moveTo(a, x.canvas.height / r); x.lineTo(a + x.canvas.height / r, 0); }
       x.stroke(); x.restore();
     }
+    herder.fences(x);
     if (app.show.deer) herder.marks(x, app.part);
     if (pick?.r) ring(x, ...map.toPx(pick.mx, pick.my), pick.r * s, "#b0134f");
     else if (pick) {

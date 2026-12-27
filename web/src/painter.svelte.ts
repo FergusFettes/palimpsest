@@ -1,6 +1,7 @@
 // The tree painter: a mix of species and ages, how dense, on which ground, and a brush, an outline or the whole map.
 import { app } from "./app.svelte";
 import type { XY } from "./atlas.js";
+import { herder } from "./herder.svelte";
 import { values } from "./layers";
 import { ask } from "./server";
 import { fmt, sum } from "./util";
@@ -44,7 +45,7 @@ class Painter {
 
   total = $derived(sum(this.rows.map((r) => r.share)));
   ready = $derived(this.mode === "clear" || this.total > 0);
-  form = $derived(app.tool === "paint" ? this.shape : "brush"); // clearing and planting only have the brush
+  form = $derived(app.tool === "fence" ? "outline" : app.tool === "paint" ? this.shape : "brush"); // clearing and planting only have the brush
 
   limits = $derived.by(() => {
     const pair = (a: number | null, b: number | null, lo: number, hi: number): XY | null => (a === null && b === null ? null : [Math.max(lo, a ?? lo), Math.min(hi, b ?? hi)]);
@@ -167,7 +168,8 @@ class Painter {
   up() {
     const points = this.stroke!.map(([x, y]): XY => [Math.round(x * 10) / 10, Math.round(y * 10) / 10]);
     this.stroke = null;
-    if (app.tool !== "paint") app.work(points);
+    if (app.tool === "fence") { if (points.length > 2) herder.fence({ shape: "outline", points }, herder.up); else app.say("Drag a line round the ground you want."); }
+    else if (app.tool !== "paint") app.work(points);
     else if (this.shape === "brush") this.apply({ shape: "brush", points, radius: app.radius });
     else if (points.length > 2) this.apply({ shape: "outline", points });
     else app.say("Drag a line around the ground you want.");

@@ -1,4 +1,5 @@
 // What is open, what is shown, and how time runs. Panels read this and redraw themselves; the map is drawn by hand.
+import type { Beside } from "./compare";
 import type { Around, Atlas, River, Show, XY } from "./atlas.js";
 import { paint } from "./layers";
 import { blower } from "./blower.svelte";
@@ -59,6 +60,7 @@ class App {
   hover = $state.raw<{ x: number; y: number } | null>(null);
   dragging = $state(false);
   view = $state("forest");
+  beside = $state.raw<Beside | null>(null); // this world and the same one without deer
   split = $state(false); // two maps of this world side by side
   other = $state("height"); // the layer of the second
   month = $state(-1);
@@ -80,8 +82,8 @@ class App {
   recorded = $derived(this.W?.kind === "recorded");
   layer = $derived(this.G && (this.G.layers.find((l) => l.key === this.view) ?? this.G.layers[0]));
   second = $derived(this.G && (this.G.layers.find((l) => l.key === this.other) ?? this.G.layers[0]));
-  tools = $derived(!this.W ? [] : ["look", ...this.W.tools.map((t) => t.kind), ...(this.W.can_paint ? ["paint"] : []), ...(this.W.can_drift ? ["seed"] : []), ...(this.W.can_light ? ["fire"] : []), ...(this.W.can_blow ? ["storm"] : []), ...(this.W.can_deer ? ["deer"] : [])]);
   actor = $derived(this.E?.h.actors.find((a) => a.name === this.me));
+  tools = $derived(!this.W ? [] : ["look", ...(this.W.can_paint && (!this.actor || this.actor.free) ? [] : this.W.tools.map((t) => t.kind)), ...(this.W.can_paint ? ["paint"] : []), ...(this.W.can_drift ? ["seed"] : []), ...(this.W.can_light ? ["fire"] : []), ...(this.W.can_blow ? ["storm"] : []), ...(this.W.can_deer ? ["deer", "fence"] : [])]);
   radius = $derived(this.tool === "look" ? this.brush.look : this.brush.act); // metres; 0 when inspecting is one cell
   least = $derived(this.tool === "look" && this.W ? 0.6 * this.W.cell_m : SMALLEST); // the smallest brush the slider gives above none
   cost = $derived(area(this.radius) * (this.W?.tools.find((t) => t.kind === this.tool)?.per_ha ?? 0));
@@ -462,6 +464,11 @@ class App {
 
   setOther(k: string) { this.other = k; paint(); }
 
+  /** Grow this world again without deer, and set the two side by side. */
+  compare() {
+    this.setPlay(false);
+    this.during("Growing the same wood without deer", async () => { this.beside = await ask<Beside>(this.at("without")); });
+  }
   setSplit(on: boolean) {
     this.split = on;
     if (on && this.tool === "paint") this.setTool("look");

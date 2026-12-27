@@ -25,7 +25,7 @@
   const NAMES: Record<string, string> = { lakes_fine: "Lake District", humber_fine: "Humber", humber: "Humber", island: "Island", britain: "Britain", place: "Place" };
 
   let canvas: HTMLCanvasElement, picker: Picker, loading: Promise<void> | null = null;
-  let place = $state("affric"), size = $state(100), model = $state("light"), precision = $state("float32"), disturbance = $state("reset"), plants = $state(false), water = $state("recorded"), eat = $state(""), wolves = $state("middle"), begins = $state<number | null>(null), box = $state.raw<Box>(PLACES[0].box!), menu = $state.raw<Menu | null>(null);
+  let place = $state("affric"), size = $state(100), model = $state("light"), precision = $state("float32"), disturbance = $state("reset"), plants = $state(false), water = $state("recorded"), eat = $state("scottish"), wolves = $state("middle"), begins = $state<number | null>(null), box = $state.raw<Box>(PLACES[0].box!), menu = $state.raw<Menu | null>(null);
 
   const spot = $derived(PLACES.find((p) => p.k === place)), island = $derived(place === "island"), bare = $derived(!!menu && !menu.maps), own = $derived(island || (!bare && !!spot && !spot.pin && spot.k !== "rum")); // own: a world with its own ground, not one cut for a box
   const sizes = $derived(island ? spot!.sizes! : bare ? CELLS.slice(-1) : (spot?.sizes ?? CELLS)), wide = $derived((box[2] - box[0]) / 1000), high = $derived((box[3] - box[1]) / 1000);
@@ -116,15 +116,17 @@
       <div class="opts">
         <label>Cell size<select id="size" bind:value={size} onchange={() => (picker.cell = size)}>{#each sizes as [v, t] (v)}<option value={v}>{t}</option>{/each}</select></label>
         {#if !island}<label id="widelab">Width and height, km<span class="two"><input class="txt" id="bw" type="number" min="1" aria-label="Width, km" value={wide} oninput={(e) => measure(+e.currentTarget.value, high)}><input class="txt" id="bh" type="number" min="1" aria-label="Height, km" value={high} oninput={(e) => measure(wide, +e.currentTarget.value)}></span></label>{/if}
+        {#if !island}<label title="Let them go with the deer tool once the world runs. Two studies, in Scotland and in Germany, disagree on which trees they pick">Deer you let go<select id="eat" bind:value={eat} disabled={roomy}><option value="">{roomy ? "None: over 400 km² or 500 m" : "Leave trees alone"}</option><option value="scottish">Eat young trees, Scottish</option><option value="hainich">Eat young trees, German</option></select></label>{/if}
+      </div>
+      <details id="more"><summary>More choices: weather, storms, ground plants, wolves, dates</summary><div class="opts">
         <label>Trees<select id="model" bind:value={model}><option value="light">10 size classes, faster</option><option value="shared">20 fixed size classes, as before 24 December</option><option value="full">40 size classes</option><option value="height">20 height classes, weald's older rules</option></select></label>
         <label>Storms and fire<select id="disturbance" bind:value={disturbance}><option value="reset">Random, 1 in 300 years</option><option value="storm+fire">Storms and fire, early models</option><option value="storm">Storms, early model</option><option value="fire">Fire, early model</option><option value="none">None</option></select></label>
         <label title="Grass, heather, bracken and wet grass under the trees, month by month. Deer that eat young trees have plants of their own instead">Ground plants<select id="plants" bind:value={plants} disabled={fed || model === "height"}><option value={false}>None</option><option value={true}>Four kinds, early model</option></select></label>
         {#if !island}<label>Water and weather<select id="water" bind:value={water}><option value="recorded" disabled={menu?.records === false}>Wet and dry years</option><option value="average">Average year, repeated</option><option value="bucket">Older rules, faster</option></select></label>{/if}
-        {#if !island}<label title="Let them go with the deer tool once the world runs. Two studies, in Scotland and in Germany, disagree on which trees they pick">Deer you let go<select id="eat" bind:value={eat} disabled={roomy}><option value="">{roomy ? "None: over 400 km² or 500 m" : "Leave trees alone"}</option><option value="scottish">Eat young trees, Scottish</option><option value="hainich">Eat young trees, German</option></select></label>{/if}
         {#if !island}<label title="Let them go with the deer tool. How much wolves eat and find is poorly known: these are the two ends and the middle">Wolves you let go<select id="wolves" bind:value={wolves} disabled={roomy}><option value="few">Take few deer</option><option value="middle">Middling</option><option value="many">Take many deer</option></select></label>{/if}
         {#if !island}<label title="Leave it empty for a world without dates. A dated year from 1950 to 2025 has the weather it really had">First year<input class="txt" id="begins" type="number" min="1000" max="2100" placeholder="No date" bind:value={begins}></label>{/if}
         <label>Numbers<select id="precision" bind:value={precision}><option value="float32">32-bit, faster, for trying things</option><option value="float64">64-bit, for runs to keep</option></select></label>
-      </div>
+      </div></details>
       <p id="est" class={{ bad }}>{bad || estimate}</p>
       <div class="go2"><button class="b go" id="new" disabled={!!bad} onclick={() => begin("play")}>Start from bare ground</button><button class="b" id="newpaint" disabled={!!bad} onclick={() => begin("paint")}>Paint a forest first</button></div>
       <div id="menu">
