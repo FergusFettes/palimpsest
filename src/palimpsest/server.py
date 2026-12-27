@@ -35,7 +35,7 @@ def laid(root: Path) -> list[dict]:
     out = []
     for x in histories(root):
         p = root / FOLDER / f"{x['name']}.npz"
-        out.append(x | _reach(p, p.stat().st_mtime_ns))
+        out.append(x | _reach(p, p.stat().st_mtime_ns) | {"arms": p.with_suffix(".told.json").exists()})
     return out
 
 

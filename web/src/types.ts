@@ -21,7 +21,7 @@ export type Day = { start: number; first: number; second: number; how: string; m
 /** One deer's month, or why it cannot be told. */
 export type Told = { none?: string; ended?: { day: number; cause: string }; home?: [number, number]; born?: number; day?: number; days?: (Day | null)[] };
 /** The deer at the end of a packet, and how many each season shows. */
-export type Herd = { held?: number; fenced?: number[]; all: number; most: number; hinds: number; stags: number; calves: number; births: number; deaths: number; shots: number[][]; wolves?: number; packs?: number; killed?: number; grounds?: [number, number, number, number][] /* m east and south of the corner, grown, pups */ };
+export type Herd = { kills?: [number, number][][];  held?: number; fenced?: number[]; all: number; most: number; hinds: number; stags: number; calves: number; births: number; deaths: number; shots: number[][]; wolves?: number; packs?: number; killed?: number; grounds?: [number, number, number, number][] /* m east and south of the corner, grown, pups */ };
 export type World = Head & { c: number; land: Uint8Array; elev: Uint16Array; rgb: number[][] };
 
 export type Layer = {
@@ -36,7 +36,7 @@ export type Actor = { name: string; policy: string | null; free: boolean; work: 
 export type PacketHead = { why?: string; fate?: Record<string, number>; times: number[]; layers: string[]; ms?: number; mean: number[]; stats: string[]; actors: Actor[]; deer?: Herd; felt?: Record<keyof Felt, (number | null)[]> };
 /** One year as drawn: a byte a cell for each picture. */
 export type Felt = Partial<Record<"warm" | "summer" | "winter" | "rain" | "drink" | "deer" | "born" | "died" | "fat" | "wolves" | "killed", number>>;
-export type Frame = { t: number; felt?: Felt; cover: Uint8Array; height: Uint8Array; taxon: Uint8Array; blown?: Uint8Array; burned?: Uint8Array; end?: End; deer?: Uint16Array[] };
+export type Frame = { t: number; felt?: Felt; cover: Uint8Array; height: Uint8Array; taxon: Uint8Array; blown?: Uint8Array; burned?: Uint8Array; end?: End; deer?: Uint16Array[]; kills?: [number, number][] /* season, cell: deer that wolves killed that year */ };
 /** The last year of a packet, which also says what every species has. */
 export type End = { h: PacketHead; frame: Frame; total: Uint8Array; share: Uint8Array; i: number };
 

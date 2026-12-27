@@ -53,7 +53,7 @@ class Herder {
     this.#shots = (f.deer ?? []).map(Herder.read);
     this.#walk.clear();
   }
-  clear() { this.drop(); this.#from = null; this.#last = new Map(); this.#shots = []; this.#walk.clear(); }
+  clear() { this.drop(); this.#from = null; this.#trod = null; this.#last = new Map(); this.#shots = []; this.#walk.clear(); }
 
   #between(a: number, b: number): Walk {
     const key = a * 16 + b, old = this.#walk.get(key);
@@ -180,7 +180,8 @@ class Herder {
   /** Draw them, `part` of the way through the year on show. */
   marks(x: CanvasRenderingContext2D, part: number) {
     const n = this.#shots.length;
-    if (!n || !app.W) return;
+    if (!app.W) return;
+    if (!n) return this.#packs(x, part);
     const map = app.map, { w, e, size } = this.#now(part), W = map.el.clientWidth, H = map.el.clientHeight;
     for (let i = 0; i < w.n; i++) {
       const dx = w.to[2 * i] - w.from[2 * i], [a, b] = map.toPx(w.from[2 * i] + e * dx, w.from[2 * i + 1] + e * (w.to[2 * i + 1] - w.from[2 * i + 1]));
@@ -191,19 +192,54 @@ class Herder {
       if (w.who[i] === this.chosen?.who && x.globalAlpha > 0.5) { x.beginPath(); x.arc(a, b, z / 2 + 5, 0, 7); x.lineWidth = 4; x.strokeStyle = "#f7f6f0"; x.stroke(); x.lineWidth = 2; x.strokeStyle = "#b0134f"; x.stroke(); }
     }
     x.globalAlpha = 1;
-    this.#packs(x);
+    this.#packs(x, part);
     if (this.chosen) this.#trail(x);
   }
 
-  /** A flag in the middle of each pack's ground. The wolves have no places of their own, so none are drawn. */
-  #packs(x: CanvasRenderingContext2D) {
-    x.font = "600 12.5px 'Avenir Next',sans-serif"; x.textAlign = "center"; x.textBaseline = "middle";
-    for (const [e, s, grown, pups] of this.herd?.grounds ?? []) {
-      const [a, b] = app.map.toPx(e, s), t = `${grown} ${grown === 1 ? "wolf" : "wolves"}${pups ? `, ${pups} ${pups === 1 ? "pup" : "pups"}` : ""}`, w = x.measureText(t).width + 16;
-      x.fillStyle = "#f7f6f0"; x.fillRect(a - w / 2 - 1.5, b - 12.5, w + 3, 25);
-      x.fillStyle = "#1c2733"; x.fillRect(a - w / 2, b - 11, w, 22);
-      x.fillStyle = "#fffbf0"; x.fillText(t, a, b + 0.5);
+  #trod: { f: Frame; packs: string; stops: [number, number][][] } | null = null;
+  /** Where each pack is at the end of each season, last year's end first: at its last kill, or where it was if it made none. Metres. */
+  #stops(f: Frame): [number, number][][] {
+    const g = this.herd?.grounds ?? [], packs = g.map((p) => `${p[0]},${p[1]}`).join(" "), old = this.#trod;
+    if (old?.f === f && old.packs === packs) return old.stops;
+    const before = new Map(old && old.f.t < f.t ? old.packs.split(" ").map((p, i) => [p, old.stops[i]?.at(-1)]) : []);
+    const nearest = (a: number, b: number) => g.reduce((k, p, i) => (Math.hypot(p[0] - a, p[1] - b) < Math.hypot(g[k][0] - a, g[k][1] - b) ? i : k), 0);
+    const stops = g.map((p): [number, number][] => [before.get(`${p[0]},${p[1]}`) ?? [p[0], p[1]]]), last: Map<number, [number, number]>[] = g.map(() => new Map());
+    if (g.length) for (const [s, c] of f.kills ?? []) { const q = spot(c, c); last[nearest(...q)].set(s, q); }
+    stops.forEach((way, k) => { for (let s = 0; s < 4; s++) way.push(last[k].get(s) ?? way[s]); });
+    this.#trod = { f, packs, stops };
+    return stops;
+  }
+
+  /** Each pack, going from kill to kill with its number over it, and a mark where each deer of the season fell. The model knows the kills and the
+      pack's ground, but no wolf's own place: how they spread and the way they take are made up. */
+  #packs(x: CanvasRenderingContext2D, part: number) {
+    const f = app.F, map = app.map, g = this.herd?.grounds ?? [];
+    if (!f || !g.length && !f.kills?.length) return;
+    const slow = this.#slow, at = slow ? part * 4 : 0, k = Math.min(3, Math.floor(at + 1e-6)), t = slow ? Math.min(1, at - k) : part, e = t * t * (3 - 2 * t), size = Math.max(24, Math.min(48, 20 + 60 * map.cam.s)), stops = this.#stops(f);
+    x.lineCap = "round";
+    for (const [s, c] of f.kills ?? []) {
+      if (slow && s !== k) continue;
+      const [a, b] = map.toPx(...spot(c, c)), r = Math.max(2.5, size / 8);
+      x.globalAlpha = 0.9 * (slow ? Math.min(1, 4 * (1 - t) + (part >= 1 ? 1 : 0)) : 0.7);
+      for (const [ink, w] of [["#fffbf0", 4], ["#b0134f", 2]] as const) { x.beginPath(); x.moveTo(a - r, b - r); x.lineTo(a + r, b + r); x.moveTo(a + r, b - r); x.lineTo(a - r, b + r); x.strokeStyle = ink; x.lineWidth = w; x.stroke(); }
     }
+    x.globalAlpha = 1;
+    x.font = "600 12.5px 'Avenir Next',sans-serif"; x.textAlign = "center"; x.textBaseline = "middle";
+    g.forEach(([, , grown, pups], i) => {
+      const from = slow ? stops[i][k] : stops[i][0], to = slow ? stops[i][k + 1] : stops[i][4], far = Math.hypot(to[0] - from[0], to[1] - from[1]) * map.cam.s, n = grown + pups;
+      const [a, b] = map.toPx(from[0] + e * (to[0] - from[0]), from[1] + e * (to[1] - from[1])), right = to[0] >= from[0], moving = far > 4 && t > 0.02 && t < 0.98;
+      let top = b;
+      for (let j = n - 1; j >= 0; j--) {
+        const z = size * (j >= grown ? 0.62 : 1), q = 0.62 * size * Math.sqrt(j), turn = j * 2.4 + i, stride = moving ? Math.floor((e * far) / (0.22 * size) + j * 0.7) & 1 : 0;
+        const u = a + q * Math.cos(turn), v = b + 0.6 * q * Math.sin(turn);
+        top = Math.min(top, v - z / 2);
+        x.drawImage(wolf(right, moving ? 1 + stride : 0), u - z / 2, v - z / 2 - stride * z * 0.05, z, z);
+      }
+      const text = `${grown} ${grown === 1 ? "wolf" : "wolves"}${pups ? `, ${pups} ${pups === 1 ? "pup" : "pups"}` : ""}`, w = x.measureText(text).width + 16;
+      x.fillStyle = "#f7f6f0"; x.fillRect(a - w / 2 - 1.5, top - 26.5, w + 3, 23);
+      x.fillStyle = "#1c2733"; x.fillRect(a - w / 2, top - 25, w, 20);
+      x.fillStyle = "#fffbf0"; x.fillText(text, a, top - 14.5);
+    });
     x.textAlign = "start"; x.textBaseline = "alphabetic";
   }
 
@@ -281,6 +317,23 @@ function picture(kind: number, right: boolean) {
     const b = new Path2D(BODY), h = new Path2D(HORNS);
     x.strokeStyle = "#fffbf0"; x.lineWidth = 2.6; x.stroke(b); if (kind === 1) { x.lineWidth = 3; x.stroke(h); }
     x.fillStyle = x.strokeStyle = COLOUR[kind]; x.fill(b); if (kind === 1) { x.lineWidth = 1.3; x.stroke(h); }
+    made.set(key, c);
+  }
+  return c;
+}
+
+const WOLF = "M4.500 13L2 16.500L1.500 19L3.200 18.500L5.800 15.200C6.500 14.800 9 14.600 13.500 14.800L17 14L19 12.300L22.800 12L23 10.800L20.300 9.600L19.800 7.600L18.300 9L15.500 10.300C12 11 8 10.800 5.500 11.500Z";
+const LEGS = ["M6.500 14L5.500 17L6.300 21M8 14.500L7.800 17.500L8.500 21M14.500 14L14.300 21M16.300 13.500L16.500 21", "M6.500 14L4.500 17L2.800 20M8 14.500L9 17.500L10.500 20.500M14.500 14L12.500 17.500L11.500 20.500M16.300 13.500L18.500 17L20.500 19.500", "M6.500 14L7.500 17L9 20.500M8 14.500L6 17L5.500 20.500M14.500 14L15.800 17.500L17 20.500M16.300 13.500L15 17L13.500 20"]; // standing, and two strides
+/** A wolf, standing or in one of two strides. */
+function wolf(right: boolean, pose: number) {
+  const key = 100 + pose * 2 + +right;
+  let c = made.get(key);
+  if (!c) {
+    c = document.createElement("canvas"); c.width = c.height = 64;
+    const x = c.getContext("2d")!, b = new Path2D(WOLF), l = new Path2D(LEGS[pose]); x.scale(64 / 24, 64 / 24); x.lineJoin = x.lineCap = "round";
+    if (!right) { x.translate(24, 0); x.scale(-1, 1); }
+    x.strokeStyle = "#fffbf0"; x.lineWidth = 2.6; x.stroke(b); x.lineWidth = 3.8; x.stroke(l);
+    x.strokeStyle = x.fillStyle = "#3d454d"; x.lineWidth = 1.7; x.stroke(l); x.fill(b);
     made.set(key, c);
   }
   return c;

@@ -147,6 +147,7 @@ class Deer(Process):
         self.fenced = None  # cells inside a deer fence
         self.killed = 0  # by wolves, since the last film
         self.filming, self._film = False, []
+        self._fell = []  # month and cell of each deer wolves killed
         self.kept, self.ended = {}, {}  # while filmed: by month, what it takes to live it over; by animal, its last day and what it died of
         self.births = self.deaths = 0  # since the last film
         self.culled = 0  # taken in autumn from a held herd since this world was opened
@@ -278,7 +279,7 @@ class Deer(Process):
         h.month = t
         if not self.wolves.packs:
             return
-        was = h.a["ident"].copy()
+        was, stood = h.a["ident"].copy(), h.a["cell"].copy()
         n = self.wolves.month()
         self.killed += n
         self.deaths += n
@@ -286,7 +287,9 @@ class Deer(Process):
         if n and self.filming:
             from wights.herd import day_of
 
-            self.ended |= {int(who): (int(day_of(t)), BY_WOLVES) for who in np.setdiff1d(was, h.a["ident"])}
+            gone = ~np.isin(was, h.a["ident"])
+            self.ended |= {int(who): (int(day_of(t)), BY_WOLVES) for who in was[gone]}
+            self._fell += [(t, int(c)) for c in stood[gone]]
 
     def resettle(self, fields):
         """The floor under a wood set down since `begin`: its plants have their years again in that wood's light, before any deer."""
@@ -441,6 +444,11 @@ class Deer(Process):
 
     def film(self) -> list:
         out, self._film = self._film, []
+        return out
+
+    def felled(self) -> list:
+        """Month and cell of each deer killed by wolves since last asked."""
+        out, self._fell = self._fell, []
         return out
 
     def counts(self) -> dict:
