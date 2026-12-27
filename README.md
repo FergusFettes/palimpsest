@@ -32,6 +32,8 @@ habitats, so how many the land carries is not a finding: numbers boom and crash,
 same recorded year as the trees: high ground is no colder to them, and so far a hard winter hardly shows in how many die (1963: 20 % against 19.5 in an average year). Drought does not touch their grass. Cells up to 500 m and places up to 400 km². A thousand
 deer cost about half a second a year. `deer: 500` in a world's settings starts with some.
 
+**Fences, held herds, and with or without deer.** The *Fence* tool keeps deer out of whatever you draw a line round, by whole cells; no fence leaks or is jumped. *Keep at* in the Deer tool lets go enough deer for a density and culls back to it each autumn. The two trees in the top bar grow the same world again without deer, with the same luck, and set the two beside each other to read or print.
+
 **Rivers** are the Ordnance Survey's lines at the width wold gives their mean flow; point at one for its name, width and flow. Where wold's flow is far from what the river's length can carry, as on the lower Trent and the Don beside it, none is shown. The national network is wold's, kept outside git; a copy with the right checksum is kept in `~/.cache/palimpsest/rivers/`.
 
 **Painting trees.** *Paint* sets down a mix of species, each with a share and a range of ages, by crown cover or by trees per hectare, with a brush, inside an
