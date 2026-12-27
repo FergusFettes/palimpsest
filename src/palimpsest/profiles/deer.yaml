@@ -4,7 +4,7 @@ name: Red deer
 latin: Cervus elaphus
 line: Every deer here is one animal, followed a day at a time from birth to death. Nothing steers the herd as a whole; what you see on the map is what these rules add up to.
 switches: These deer have three of wights' switches on. A hind conceives by her weight and how crowded it is, each deer has its own size for life, and a larger hind pays more to carry a calf. wights' plain deer have them off.
-# On the drawing: spot is a place of web/src/stag.ts, to a section or a rule's title; ours filled as below, real from tree-lib's deer-for-profile-1.md.
+# On the drawing: spot is a place of web/src/stag.ts, to a section or a rule's title; ours filled as below, real from a reading of the literature.
 boxes:
 - {key: rut, title: Antlers and the rut, spot: antlers, to: The rut, real: "New antlers every year, 1.4 kg the pair at best on a Scottish hill. A stag loses 11 % of his carcass weight in a month of rut.", ours: "From {rut_from|day} to {rut_to|before} stags eat {rut_eat|%} of what they could and go into winter thin. No fights, no harems and no antlers to grow."}
 - {key: trees, title: Young trees, spot: tree, to: trees, when: browsing, quiet: "The deer in this world leave trees alone.", real: "They bite mostly 30 to 60 cm up, and at most about 2 m. Under Dutch pines young trees stood 60 cm tall after ten years, and 250 behind a fence.", ours: "They bite up to {browse.REACH} m. A bitten tree loses that share of its growth, and {browse.KILL|%} of those bitten bare die."}

@@ -36,15 +36,9 @@ uv run python scripts/clean_history.py ../palimpsest-clean "Name <address>"
 
 ## Should be mended
 
-### 4. Credits owed
+### 4. Credits: settled
 
-A place's "What this rests on" prints the licence and credits of its wold store. Nothing else does: no file in the repository, not the map of Britain, not the rivers and names drawn over a place.
-
-- **The map of Britain and the river lines** now come from wold's published data, CC BY 4.0, "with every attribution below": Ordnance Survey, BGS, the Met Office, HydroLAKES, the Environment Agency and others, listed in that release's `LICENSE`. The map of Britain is drawn before any place is chosen, without them. The Ordnance Survey's set words are "Contains OS data © Crown copyright and database right 2026".
-- **Rivers and names** from OS Open Rivers and OS Open Names, OGL v3, need the same words; Open Names adds Royal Mail and National Statistics.
-- **Fire records:** the shares in checks 1.3 and 1.4 and `tools/fire_record.py` are from the Forestry Commission (OGL) and the Scottish Government. The second was read from a copy on the Cairngorms park's site, and its licence was not confirmed.
-- **Svelte** (MIT) is built into `src/palimpsest/page/app.js` without its notice.
-- **Clears it:** a short `NOTICE`, and a line in the page's "What this rests on".
+`NOTICE` names everyone whose data or code comes with palimpsest or is drawn by it, wold's whole list and the licences of Svelte and esm-env among them, and goes into the package. The page names them on the map of Britain and in "What this world rests on". **Left:** the Scottish fire records' own page and licence (checks 1.3 and 1.4, `tools/fire_record.py`).
 
 ### 5. The pollen file
 
@@ -52,7 +46,6 @@ A place's "What this rests on" prints the licence and credits of its wold store.
 - **Origin and licence:** Neotoma Paleoecology Database, CC BY 4.0, confirmed on its site. It may be redistributed with credit.
 - **No sealed site is in it.** By their coordinates all 37 are in England or on the shelf off it; Scotland, Wales, Ireland and Man, which are shut, are absent. Checks 3.1 and 3.2 use every row and have been scored.
 - **Owed:** Neotoma asks for a table that names each dataset, its DOI, its first publication and its constituent database. The file has site names only. The script reads the dataset numbers and drops them, so it can write them out where the raw files are.
-- **To mend:** `docs/sources.tsv` says 38 sites; the file has 37 names.
 
 ### 6. The Plant Atlas
 
@@ -60,14 +53,14 @@ A place's "What this rests on" prints the licence and credits of its wold store.
 
 ### 7. Names only we understand
 
-- **Notes nobody else can open:** `seed-from-outside-1.md`, `native-ranges-1.md`, `hazel-stools-1.md` and `hazel-in-shade-1.md` in `docs/parked.md`, `deer-for-profile-1.md` in `profiles/deer.yaml`; "the librarian" in `docs/parked.md` and `docs/sources.tsv`.
+- **Notes nobody else can open:** no longer named, and nor is the librarian, outside this file.
 - **`landsim`**, a private forerunner, is named in checks 3.1 and 3.2, `checks/woods.py` and seven files of `tools/`. Checks 3.1 and 3.2 also need runs that are not in git.
 - **`tools/`:** scripts for one laptop and one rented machine, with `/work/...` paths. They no longer name a home folder, but few would run for anyone else. Simplest is to leave `arran/box`, `beech`, `clock`, `night` and `drop_test.sh` out of the copy.
 
 ### 8. What a stranger gets
 
-- Tried with nothing but the published data: the island, and squares and places at 1 km with the average year.
-- **Not without raw maps:** cells of 100 m and 250 m, recorded weather, dates of the past, bogs, rivers and finding a place by name. Recorded weather is the default for real places, so the first try fails with a message that says to choose the average.
+- **The first try works,** tried on 27 December 2026 in Chrome with nothing but the published data (181 MB, fetched once): the page opened blank where no history of Britain is kept, and now asks for a place; Glen Affric at 1 km then grew.
+- **Not without raw maps and records:** cells of 100 m and 250 m, recorded weather, dates of the past, bogs, rivers and finding a place by name. The page says so and offers only what the machine can do. A world asked to have recorded weather is still refused where there is none.
 - `.github/workflows/quick.yaml` runs nightly since 27 December 2026, without deer.
 
 ## Done on 26 December 2026
