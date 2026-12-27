@@ -247,6 +247,9 @@ class Hub:
                 return pack(*_with_place(s)), "bin"
         if what == "years":
             return js({"ends": s.ends()})
+        if what == "plants":
+            b = s.plants(int(q["i"])) if s.kind == "live" else None
+            return (b, "bin") if b is not None else js({"none": True})
         if what == "ground":
             b = s.ground()
             return (b, "bin") if b is not None else js({"none": True})
