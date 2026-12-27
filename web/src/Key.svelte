@@ -9,7 +9,7 @@
   let { l, aside = false }: { l: Layer; aside?: boolean } = $props();
   const W = $derived(app.W!), month = $derived(app.month);
   const turn = (m: number) => app.setView(app.view, m);
-  const name = $derived((l.key === "basal" && app.solo !== null ? `${cap(W.detail.labels[app.solo])} alone` : l.key === "stops" && app.solo !== null ? `What stops ${W.detail.labels[app.solo]}` : l.label) + (l.months ? `, ${month < 0 ? "whole year" : MONTH[month]}` : ""));
+  const name = $derived((l.key === "basal" && app.solo !== null ? `${cap(W.detail.labels[app.solo])} alone` : l.key === "stops" && app.solo !== null ? `What stops ${W.detail.labels[app.solo]}` : l.label) + (l.kinds ? `, ${l.kinds[app.kind]}` : "") + (l.months ? `, ${month < 0 ? "whole year" : MONTH[month]}` : ""));
   const ends = $derived(l.ramp ? range(l) : null), digits = $derived(!ends ? 0 : ends[1] - ends[0] < 3 ? 2 : ends[1] - ends[0] < 12 ? 1 : 0);
 
   const swatches = $derived.by((): [string, string][] => {
@@ -44,6 +44,7 @@
     {#if l.key === "stops"}<select aria-label="Species" value={app.solo} onchange={(e) => { app.solo = +e.currentTarget.value; e.currentTarget.blur(); }}>{#each W.detail.labels as t, k (t)}<option value={k}>{cap(t)}</option>{/each}</select>{#if app.year < app.asked}<small>As in {app.tell(app.asked)}, not the year on show</small>{/if}{/if}
     <div id="swatches">{#each swatches as [t, c], i (i)}<span><i style:background={c}></i>{cap(t)}</span>{/each}{#if holes}<span>{l.key === "stops" ? "Hatched: no ground for trees" : "Hatched: no data"}</span>{/if}</div>
   {/if}
+  {#if l.kinds}<div id="kinds">{#each l.kinds as k, i (k)}<button class="tab" aria-pressed={app.kind === i} onclick={() => app.setKind(i)}>{cap(k)}</button>{/each}</div>{/if}
   {#if l.months}
     <div id="months">
       {#each bars as b, m (m)}<button title={b.title} aria-pressed={month === m} onclick={() => turn(m)}><b style:height="{b.high}px"></b>{MONTH[m][0]}</button>{/each}

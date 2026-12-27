@@ -23,7 +23,7 @@ WATER = ("bucket", "engine")  # weald's monthly bucket on the average year, or w
 CELLS = (100, 250, 1000)  # metres, for a place anyone picks
 MOST_CELLS, LEAST_SIDE = 40_000, 10
 SIZES["place"] = {c: f"{c} m cells" for c in CELLS}
-DEFAULTS = {"world": "island", "size": 64, "square": "", "box": [], "name": "", "start": [], "model": "light", "rules": "today", "precision": "float64", "seed": 1, "scientific": False, "exchange_years": 5, "begins": 0, "past": None, "lived": [], "grown": "", "water_steps": 0, "level_years": 0, "by_square": False, "opened": {}, "climate": {}, "drift": {}, "water": "", "weather": "", "streams": "", "ground": "", "rain": "", "deer": None, "browsing": "", "held": None, "twig_mix": 0.6, "meets": 1, "body": "working", "wolves": "middle", "floor": "", "disturbance": "reset", "starts": 1.0, "leafy": 0.2, "storm_adapt": 0.0, "stands": 1, "crowns": "", "shelter": "", "bog": ""}
+DEFAULTS = {"world": "island", "size": 64, "square": "", "box": [], "name": "", "start": [], "model": "light", "rules": "today", "precision": "float64", "seed": 1, "scientific": False, "exchange_years": 5, "begins": 0, "past": None, "lived": [], "grown": "", "water_steps": 0, "level_years": 0, "by_square": False, "opened": {}, "climate": {}, "drift": {}, "water": "", "weather": "", "streams": "", "ground": "", "rain": "", "deer": None, "browsing": "", "held": None, "twig_mix": 0.6, "meets": 1, "body": "working", "wolves": "middle", "floor": "", "disturbance": "reset", "starts": 1.0, "leafy": 0.2, "storm_adapt": 0.0, "stands": 1, "crowns": "", "shelter": "", "bog": "", "plants": False}
 DISTURBANCE = ("reset", "none", "fire", "storm", "storm+fire")
 OLD = {"water": "bucket", "weather": "average", "streams": "river", "ground": "dry", "rain": "terraclimate", "deer": -1, "water_steps": 1, "level_years": 1, "body": "default", "rules": "before"}  # what a run saved without a word on them was made with
 
@@ -166,6 +166,12 @@ def settle(given: dict) -> dict:
         raise ValueError("shelter must be none, half or full, or nothing")
     if s["shelter"] and not (s["browsing"] and s["floor"] == "bramble"):
         raise ValueError("shelter is bramble's from deer that browse: it needs browsing, and floor bramble")
+    if not isinstance(s["plants"], bool):
+        raise ValueError("plants must be true or false")
+    if s["plants"] and s["floor"]:
+        raise ValueError("deer that browse graze ground plants of their own: leave plants out, or let the deer leave trees alone")
+    if s["plants"] and (s["grown"] or s["model"] == "height"):
+        raise ValueError("ground plants need a world begun with them, and trees kept by trunk")
     if s["body"] not in BODIES:
         raise ValueError(f"body must be one of {', '.join(BODIES)}")
     if s["wolves"] not in WOLVES:
@@ -257,7 +263,7 @@ def build(given: dict | None = None, fresh: bool = True) -> World:
 
         water = Water(ground.root, ground.box, ground.grid.land, ground.publish()["site_fraction"], ground.classes, s["seed"], s["weather"], s["streams"], s["ground"] == "wet", s["rain"], s["begins"], s["lived"], s["water_steps"], s["level_years"], s["by_square"], ground.bog)
         s["streams"] = water.streams
-    trees = Trees(ground.classes, s["model"], int(s["exchange_years"]), s["precision"], {} if s["opened"] else s["drift"], native, water.writes if water else (), wet=s["ground"] == "wet", disturbance=s["disturbance"], storm_adapt=s["storm_adapt"], browsed=bool(s["browsing"]), past=s["past"], lit=bool(s["floor"]), stands=s["stands"], crowns=s["crowns"], shelter=s["shelter"], rules=s["rules"], pet_form="thornthwaite" if s["world"] == "island" else "runs")
+    trees = Trees(ground.classes, s["model"], int(s["exchange_years"]), s["precision"], {} if s["opened"] else s["drift"], native, water.writes if water else (), wet=s["ground"] == "wet", disturbance=s["disturbance"], storm_adapt=s["storm_adapt"], browsed=bool(s["browsing"]), past=s["past"], lit=bool(s["floor"]), stands=s["stands"], crowns=s["crowns"], shelter=s["shelter"], rules=s["rules"], pet_form="thornthwaite" if s["world"] == "island" else "runs", plants=s["plants"])
     parts = [ground, trees, *([water] if water else [])]
     recorded = s["weather"] == "recorded"
     if trees.burns:

@@ -25,7 +25,7 @@
   const NAMES: Record<string, string> = { lakes_fine: "Lake District", humber_fine: "Humber", humber: "Humber", island: "Island", britain: "Britain", place: "Place" };
 
   let canvas: HTMLCanvasElement, picker: Picker, loading: Promise<void> | null = null;
-  let place = $state("affric"), size = $state(100), model = $state("light"), precision = $state("float32"), disturbance = $state("reset"), water = $state("recorded"), eat = $state(""), wolves = $state("middle"), begins = $state<number | null>(null), box = $state.raw<Box>(PLACES[0].box!), menu = $state.raw<Menu | null>(null);
+  let place = $state("affric"), size = $state(100), model = $state("light"), precision = $state("float32"), disturbance = $state("reset"), plants = $state(false), water = $state("recorded"), eat = $state(""), wolves = $state("middle"), begins = $state<number | null>(null), box = $state.raw<Box>(PLACES[0].box!), menu = $state.raw<Menu | null>(null);
 
   const spot = $derived(PLACES.find((p) => p.k === place)), island = $derived(place === "island"), own = $derived(!!spot && !spot.pin && spot.k !== "rum"); // own: a world with its own ground, not one cut for a box
   const sizes = $derived(spot?.sizes ?? CELLS), wide = $derived((box[2] - box[0]) / 1000), high = $derived((box[3] - box[1]) / 1000);
@@ -33,6 +33,7 @@
   const bad = $derived(island ? "" : cells > MOST ? `That is ${fmt(cells)} cells and the most is ${fmt(MOST)}. Use larger cells or a smaller box.`
     : (Math.min(wide, high) * 1000) / size < 10 ? `Too small. Each side needs at least ${size / 100} km at this cell size.` : "");
   const roomy = $derived(!island && (wide * high > 400 || size > 500)); // more than deer are run on
+  const fed = $derived(!island && !roomy && !!eat); // deer that browse graze plants of their own
   const estimate = $derived.by(() => {
     const v = (120000 / cells) * ({ light: 0.55, shared: 0.5, full: 0.28, height: 1 }[model] ?? 1) * (island || water === "bucket" ? 1 : 0.7);
     return `${fmt(cells)} cells. Roughly ${v < 10 ? fmt(Math.max(1, v)) : fmt(Math.round(v / 10) * 10)} years a second once it runs. ${own || size === 1000 ? "" : "The first time, the ground takes about 10 to 40 seconds to cut. After that it is kept."}`;
@@ -80,7 +81,7 @@
   const close = () => (app.worlds = false);
   function begin(then: "play" | "paint") {
     close();
-    const b = box, p = picker.pin, o: Wanted = { world: own ? place : "place", size, model, precision, disturbance, seed: dice() };
+    const b = box, p = picker.pin, o: Wanted = { world: own ? place : "place", size, model, precision, disturbance, plants: plants && !fed && model !== "height", seed: dice() };
     if (!island) { o.water = water === "bucket" ? "bucket" : "engine"; o.weather = water === "recorded" ? "recorded" : "average"; if (begins) o.begins = begins; if (eat && !roomy) { o.browsing = eat; o.floor = "weald"; } if (!roomy && wolves !== "middle") o.wolves = wolves; }
     if (!own) { o.box = b; o.name = p && p.x >= b[0] && p.x <= b[2] && p.y >= b[1] && p.y <= b[3] ? p.n : spot?.k === "rum" ? "Rum" : toRef(((b[0] + b[2]) / 2e4) | 0, ((b[1] + b[3]) / 2e4) | 0); }
     fresh(o, then);
@@ -112,6 +113,7 @@
         {#if !island}<label id="widelab">Width and height, km<span class="two"><input class="txt" id="bw" type="number" min="1" aria-label="Width, km" value={wide} oninput={(e) => measure(+e.currentTarget.value, high)}><input class="txt" id="bh" type="number" min="1" aria-label="Height, km" value={high} oninput={(e) => measure(wide, +e.currentTarget.value)}></span></label>{/if}
         <label>Trees<select id="model" bind:value={model}><option value="light">10 size classes, faster</option><option value="shared">20 fixed size classes, as before 24 December</option><option value="full">40 size classes</option><option value="height">20 height classes, weald's older rules</option></select></label>
         <label>Storms and fire<select id="disturbance" bind:value={disturbance}><option value="reset">Random, 1 in 300 years</option><option value="storm+fire">Storms and fire, early models</option><option value="storm">Storms, early model</option><option value="fire">Fire, early model</option><option value="none">None</option></select></label>
+        <label title="Grass, heather, bracken and wet grass under the trees, month by month. Deer that eat young trees have plants of their own instead">Ground plants<select id="plants" bind:value={plants} disabled={fed || model === "height"}><option value={false}>None</option><option value={true}>Four kinds, early model</option></select></label>
         {#if !island}<label>Water and weather<select id="water" bind:value={water}><option value="recorded">Wet and dry years</option><option value="average">Average year, repeated</option><option value="bucket">Older rules, faster</option></select></label>{/if}
         {#if !island}<label title="Let them go with the deer tool once the world runs. Two studies, in Scotland and in Germany, disagree on which trees they pick">Deer you let go<select id="eat" bind:value={eat} disabled={roomy}><option value="">{roomy ? "None: over 400 km² or 500 m" : "Leave trees alone"}</option><option value="scottish">Eat young trees, Scottish</option><option value="hainich">Eat young trees, German</option></select></label>{/if}
         {#if !island}<label title="Let them go with the deer tool. How much wolves eat and find is poorly known: these are the two ends and the middle">Wolves you let go<select id="wolves" bind:value={wolves} disabled={roomy}><option value="few">Take few deer</option><option value="middle">Middling</option><option value="many">Take many deer</option></select></label>{/if}

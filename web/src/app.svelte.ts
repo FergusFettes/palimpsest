@@ -62,6 +62,8 @@ class App {
   split = $state(false); // two maps of this world side by side
   other = $state("height"); // the layer of the second
   month = $state(-1);
+  kind = $state(0); // of the ground plants; 0 is all of them
+  most: Record<string, number> = {}; // the most yet seen in each layer of ground plants
   solo = $state<number | null>(null);
   show = $state<Show>({ rivers: true, names: true, contours: true, relief: true, cells: false, deer: true });
   crown = $state(+(localStorage.trees ?? 4)); // how a tree is drawn
@@ -120,7 +122,7 @@ class App {
 
   open(id: string, then?: "play" | "paint") {
     const g = ++this.#gen;
-    Object.assign(this, { id, F: null, E: null, me: null, pick: null, solo: null, hist: [], all: [], ends: [], packet: 0, rate: 0 });
+    Object.assign(this, { id, F: null, E: null, me: null, pick: null, solo: null, hist: [], all: [], ends: [], packet: 0, rate: 0, kind: 0, most: {} });
     this.#queue = []; herder.clear(); blower.clear(); this.#ended = false; this.#flow = this.pace = 0; this.part = 1;
     this.setPlay(false);
     location.hash = id;
@@ -133,6 +135,7 @@ class App {
       await this.ground();
       const recorded = h.kind === "recorded";
       this.packet = recorded ? 0 : h.packets - 1;
+      if (h.plants) await this.plants();
       this.ends = (await ask<{ ends: number[] }>(this.at("years"))).ends;
       if (!recorded) {
         this.me = sessionStorage["me" + id] ?? null;
@@ -191,6 +194,25 @@ class App {
       ...layers] };
   }
 
+  /** The ground plants as they stood at the end of the packet on show. */
+  async plants() {
+    const W = this.W!, r = await bin<{ layers: Layer[] }>(this.at("plants"), { i: this.E?.i ?? 0 });
+    if (!r || W !== this.W) return;
+    for (const l of r.h.layers) l.data = r.take16(12 * l.kinds!.length * W.c);
+    this.G = { ...this.G!, layers: [...this.G!.layers.filter((l) => !l.kinds), ...r.h.layers] };
+  }
+
+  #fetching = false;
+  /** Bring them up to the year on the map, if they are on show. */
+  #regrow() {
+    if (!this.W?.plants || this.#fetching || !(this.layer?.kinds || (this.split && this.second?.kinds))) return;
+    this.#fetching = true;
+    const of = this.E;
+    void this.plants().then(() => paint()).catch(() => {}).finally(() => { this.#fetching = false; if (of !== this.E) this.#regrow(); });
+  }
+
+  setKind(k: number) { this.kind = k; paint(); }
+
   // ---- time ------------------------------------------------------------------------------------------------
 
   async pull() {
@@ -209,7 +231,7 @@ class App {
     for (const k of h.layers) for (const f of frames) (f as unknown as Record<string, Uint8Array>)[k] = r.take(W.c);
     if (h.felt) frames.forEach((f, i) => (f.felt = Object.fromEntries(Object.entries(h.felt!).map(([k, v]) => [k, v[i] ?? undefined])) as Felt));
     const last = frames[n - 1];
-    last.end = { h, frame: last, total: r.take(W.c), share: r.take(W.c * W.detail.labels.length) };
+    last.end = { h, i: this.packet - 1, frame: last, total: r.take(W.c), share: r.take(W.c * W.detail.labels.length) };
     if (h.ms) this.rate = (n * 1000) / h.ms;
     h.deer?.shots.forEach((s, i) => (frames[i].deer = s.map((n) => r.take16(3 * n))));
     this.#queue.push(...frames);
@@ -232,6 +254,7 @@ class App {
     this.#live(f);
     if (!f.end) return;
     this.E = f.end;
+    this.#regrow();
     const y = (f.t / 12) | 0, last = this.hist.at(-1)?.y ?? -1, old = last === y ? this.hist.slice(0, -1) : this.hist;
     if (y < last) return; // looking back
     this.hist = [...old, { y, fate: f.end.h.fate, mean: f.end.h.mean, live: this.#means(f) }];
@@ -370,6 +393,7 @@ class App {
       this.notes = r.notes;
       this.knobs = this.knobs.map((q) => (q.part === k.part && q.key === k.key ? { ...q, value } : q));
       await this.ground(true);
+      if (this.W!.plants) await this.plants();
       painter.world();
       paint();
       this.say(`From ${this.tell(r.year).toLowerCase()}: ${k.label.toLowerCase()} ${value} ${k.unit}.`);
@@ -410,6 +434,7 @@ class App {
     if (k !== "basal" && k !== "stops") this.solo = null;
     if (k === "stops") this.solo ??= this.E!.h.mean.indexOf(Math.max(...this.E!.h.mean));
     paint();
+    this.#regrow();
   }
 
   /** Show what keeps a species out of each cell. */
