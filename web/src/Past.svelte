@@ -186,7 +186,7 @@
     <button class="ib" title="Wolves: how they work so far" aria-label="Wolves: how they work so far" onclick={() => nav.tell("wolf")}><Icon name="wolf" /></button>
     <button class="ib" title="Trees: how they work" aria-label="Trees: how they work" onclick={() => nav.tell("oak")}><Icon name="tree" /></button>
     {#if isles}<button class="ib" title="Deer on Arran, one by one" aria-label="Deer on Arran, one by one" onclick={() => nav.land()}><Icon name="isle" /></button>{/if}
-    <button class="ib" title="Worlds and saved runs" aria-label="Worlds and saved runs" onclick={() => (app.worlds = true)}><Icon name="globe" /></button>
+    <button class="ib" title="Choose your own land, or a saved run" aria-label="Worlds and saved runs" style:width="auto" style:padding="0 12px" style:gap="6px" onclick={() => (app.worlds = true)}><Icon name="globe" />Your land</button>
   </div>
 {/snippet}
 {#snippet dock()}
@@ -199,7 +199,7 @@
     <div class="acts">
       <button class="act" aria-pressed={!opening && !cutting && !cut} onclick={() => { opening = cutting = false; cut = null; }}><Icon name="look" />Inspect</button>
       <button class="act" aria-pressed={cutting || !!cut} title="Draw a line on the map to cut through the land there" onclick={section}><Icon name="slice" />Cross-section<kbd>x</kbd></button>
-      <button class="act" aria-pressed={opening} disabled={!can} title={can ? "Pick 10 km on the map and carry on from what stands there, live" : "This run has no trees to start from"} onclick={() => { opening = !opening; cutting = false; }}><Icon name="plant" />Open a place<kbd>o</kbd></button>
+      <button class="act" aria-pressed={opening} disabled={!can} title={can ? "Pick 10 km on the map and carry on from the woods this run has there. For bare or painted land choose Your land, top right" : "This run has no trees to start from"} onclick={() => { opening = !opening; cutting = false; }}><Icon name="plant" />Open a place<kbd>o</kbd></button>
       {#if sides.length > 1}<button class="act" aria-pressed={diff} disabled={!shared} title={shared ? "Show on the right how much more the left has" : "These runs have no layer in common"} onclick={differ}>Difference<kbd>d</kbd></button>{/if}
     </div>
   </div>
