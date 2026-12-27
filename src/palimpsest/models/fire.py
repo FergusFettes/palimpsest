@@ -5,11 +5,11 @@ live to the part that owns them.
 A fire is an ellipse that grows from a point, stretched by wind and slope. Where fuel and slope change from cell to cell
 it reaches each place by the quickest way there, so the order of the cells cannot matter.
 
-  Moisture of fine dead fuel   Canadian FWI system, daily drying (Van Wagner 1987), here over a dry spell of steady weather
+  Moisture of fine dead fuel   Canadian FWI system, daily drying (Van Wagner 1987, eqs. 4, 6, 8a, 9), here over a dry spell of steady weather
   Spread under trees           Canadian FBP system (1992; Wotton et al. 2009): C-3 for needles, D-1 for bare broadleaves, 0.2 of it in leaf;
                                eq. 54 for how far down the fuel is dry
   Spread on open ground        heather burns in the Cairngorms: R = -0.147 + 0.0011 h² v (Davies et al. 2006, eq. 1, h in cm)
-  Slope, shape, intensity      FBP eqs. 39, 47 to 50, 69, 75 to 81, 89
+  Slope, shape, intensity      FBP eqs. 39 to 50, 69, 75 to 83, as mended in Wotton et al. 2009 (eqs. 39a to 41b; errata to 77 and 80)
   Chance to take, duration     SPITFIRE eqs. 7 and 14, and its 50 kW/m limit (Thonicke et al. 2010)
 The Canadian equations hold for ground fuel; crowns that burn (FBP eqs. 56 to 58) are left out."""
 
@@ -26,7 +26,7 @@ from ..parts import YEAR, Process
 NEEDLE, BROAD, OPEN = range(3)
 C3, D1 = (110.0, 0.0444, 3.0), (30.0, 0.0232, 1.6)
 IN_LEAF = range(4, 10)  # May to October
-LEAFY = 0.2  # speed in broadleaves in leaf beside bare ones: the report assumes it, for want of any fire measured. 0 is the only published guidance at BUILDUP: none under 70 (Alexander 2010, p. 208: for interim use, one aspen stand, not shown by its tests)
+LEAFY = 0.2  # speed in broadleaves in leaf beside bare ones: the report assumes it of the broadleaf part of a mixed wood (FBP eq. 28), for want of any fire measured; here it holds for all broadleaves. 0 is the only published guidance at BUILDUP: none under 70 (Alexander 2010, p. 208: for interim use, one aspen stand, not shown by its tests)
 BUILDUP = 30.0  # the Canadian index of how far down the fuel is dry, in every fire alike
 DEEP = tuple(math.exp(50 * math.log(q) * (1 / BUILDUP - 1 / usual)) for q, usual in ((0.75, 62.0), (0.90, 32.0)))  # speed at that index beside the usual one: needles, bare broadleaves
 MONTH_DAYS = np.array([31, 28.25, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31])
@@ -34,7 +34,7 @@ MONTH_DAYS = np.array([31, 28.25, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31])
 # Stand-ins, until wold or weald publishes the thing itself. None was adjusted to fit a fire record.
 HEATHER_CM = 30.0  # all ground not under trees counts as heather this tall
 CREEP = 0.5  # m/min, the slowest of the fifteen Cairngorm fires
-FUEL_KG = np.array([0.6, 0.6, 0.7])  # kg/m² burned: FBP eqs. 11 and 16 at BUILDUP; heather from the range of intensity over spread in Davies
+FUEL_KG = np.array([0.6, 0.6, 0.7])  # kg/m² burned: FBP eqs. 11 and 16 at BUILDUP give 0.60 and 0.63; heather from the range of intensity over spread in Davies
 WET_AFTER_RAIN = 150.0  # % moisture of fine fuel after a wet day
 EXTINCTION = 30.0  # % moisture above which nothing takes
 GREEN = 5.5  # open ground in leaf takes fire this many times less often (Nikonovas et al. 2024: "a factor of 5-6")
@@ -140,7 +140,7 @@ def ellipses(mix, slope, up, w: Weather, leafy=LEAFY) -> Ellipse:
     """mix: share of each fuel in what can burn, (..., 3). slope as rise over run, up the bearing of uphill in the grid's radians."""
     dry, kmh = _dry(w.moisture), 3.6 * w.wind
     sf = np.where(slope >= 0.7, 10.0, np.exp(3.533 * np.minimum(slope, 0.7) ** 1.2))
-    # the wind that would drive a fire on the flat as fast as this slope does in still air
+    # the wind that would drive a fire on the flat as fast as this slope does in still air. The reports keep one for each fuel; a cell here has one, by share
     same = np.zeros(mix.shape)
     for k, f in ((NEEDLE, C3), (BROAD, D1)):
         isi = np.log(np.maximum(0.01, 1 - (_canadian(dry, f) * sf / f[0]) ** (1 / f[2]))) / -f[1]
@@ -157,6 +157,7 @@ def ellipses(mix, slope, up, w: Weather, leafy=LEAFY) -> Ellipse:
         return (np.stack([_canadian(isi, C3), _canadian(isi, D1), heath], -1) * cut * mix).sum(-1)
 
     head, back = speed(_wind(v), _heather(v)), speed(np.exp(-0.05039 * v), np.full(v.shape, CREEP))
+    # by share too. In the open 1.1 times, as the errata have it, where the 1992 report prints 1.1 plus
     lb = (1 - mix[..., OPEN]) * (1 + 8.729 * (1 - np.exp(-0.03 * v)) ** 2.155) + mix[..., OPEN] * np.where(v >= 1, 1.1 * np.maximum(v, 1) ** 0.464, 1.0)
     back = np.minimum(back, head)
     a = (head + back) / 2
@@ -199,7 +200,7 @@ def spread(shape: Ellipse, burnable, cell: float, start, length: float):
     own, pace = shape.at((j0, i0)), paces[j0, i0]
     if 2 * own.a * pace * length < cell:  # it stays about where it started
         share[j0, i0] = min(1.0, math.pi * own.a * own.b * (pace * length) ** 2 / cell**2)
-        power[j0, i0] = 300 * own.fuel * own.a
+        power[j0, i0] = 300 * own.fuel * own.a  # between the front's mean and its head, since one strength stands for all it burned
         return share, power
     far = int(np.ceil((shape.a + shape.c)[live].max() * length / cell)) + 2
     box = slice(max(0, j0 - far), j0 + far + 1), slice(max(0, i0 - far), i0 + far + 1)

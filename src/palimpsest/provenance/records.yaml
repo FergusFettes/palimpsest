@@ -7,9 +7,9 @@ rules:
     code: [models.fire.moisture, models.fire.Weather.moisture]
     equation: 'm = E + (150 - E) 10^(-k d), E and k from warmth, damp of the air and wind; d dry days alike'
     status: adapted
-    cite: [vanwagner1987, cffdrs]
-    read: secondhand
-    how: the Canadian daily rule, run over a dry spell of equal days instead of day by day; made for litter under pine, used for heather and leaves too
+    cite: [vanwagner1987]
+    read: source
+    how: the Canadian daily rule (eqs. 4, 6, 8a, 9), run over a dry spell of equal days instead of day by day; made for litter under pine, used for heather and leaves too
     numbers: {0.942: E, 0.679: E, 11: E, 0.18: E, 21.1: E, 0.115: E, 0.424: k, 1.7: k, 0.0694: k, 8: k, 0.581: k, 0.0365: k, 3.6: m/s to km/h}
   damp of the air:
     code: [models.fire.humidity]
@@ -38,9 +38,9 @@ rules:
     code: [models.fire._dry, models.fire._wind, models.fire._canadian]
     equation: 'R = a (1 - exp(-b ISI))^c, ISI = 0.208 f(m) f(wind)'
     status: published
-    cite: [fbp1992, wotton2009, cffdrs]
+    cite: [vanwagner1987, fbp1992, wotton2009]
     read: source
-    how: cases 3 and 8 of GLC-X-10 come out to 0.01 m/min; crowns that burn (eqs. 56 to 58) are left out, so the worst fires in pine are about half as hot as published; Canadian pine and aspen stand for Scots pine and all British broadleaves, untried here
+    how: FBP eqs. 26, 45, 52 to 55 and 75 to 77, tables 6 and 7; cases 3 and 8 of GLC-X-10 come out to 0.01 m/min; crowns that burn (eqs. 56 to 58) are left out, so the worst fires in pine are about half as hot as published; Canadian pine and aspen stand for Scots pine and all British broadleaves, untried here
     numbers: {0.208: ISI, 91.9: f(m), 0.1386: f(m), 5.31: f(m), 49300000.0: f(m), 0.05039: f(wind), 40: km/h where the wind's curve bends, 12: f(wind), 0.0818: f(wind), 28: f(wind)}
   spread in the open:
     code: [models.fire._heather]
@@ -54,9 +54,9 @@ rules:
     code: [models.fire.ellipses, models.fire.Ellipse.rate, models.fire.Ellipse.at]
     equation: 'an ellipse of length over breadth from the wind, slope told as the wind that would drive it as fast; heat = 300 x fuel x speed'
     status: adapted
-    cite: [fbp1992, cffdrs]
+    cite: [fbp1992, wotton2009]
     read: source
-    how: FBP eqs. 39, 47 to 50, 69, 75 to 81, 89. Speeds are mixed by the share of each fuel in a cell; the slope's pull in heather is ours; the steepness is wold's of the hillsides inside a cell, all taken to face up the slope between cells, which is the most they can do
+    how: FBP eqs. 39 to 50, 69 and 79 to 83, with the steepest slope, the least logarithm and the length over breadth in the open as GLC-X-10 has them (eqs. 39a to 41b, errata to eq. 80). Speeds, the slope's wind and length over breadth are mixed by the share of each fuel in a cell, where the reports keep each fuel apart; the slope's pull in heather is ours; the steepness is wold's of the hillsides inside a cell, all taken to face up the slope between cells, which is the most they can do
     numbers: {3.533: slope, 1.2: slope, 0.7: steepest slope told apart, 0.05039: f(wind), 0.01: least argument of a logarithm, 8.729: length over breadth, 0.03: length over breadth,
               2.155: length over breadth, 1.1: length over breadth in the open, 0.464: length over breadth in the open, 0.0011: heather, 3.6: m/s to km/h, 90: degrees, 180: degrees}
   the front from cell to cell:
@@ -119,15 +119,15 @@ rules:
     read: none
     how: sizes and places inside a cell are the model's own, not the history's; tools/zoom_hold.py tries whether the box then holds
 tables:
-  models.fire.C3: {what: 'pine: a, b, c of the speed', status: published, cite: [fbp1992, cffdrs], read: source}
-  models.fire.D1: {what: 'bare broadleaves: a, b, c of the speed', status: published, cite: [fbp1992, cffdrs], read: source}
-  models.fire.LEAFY: {what: 'speed in broadleaves in leaf beside bare ones: assumed by the report itself', status: prior, cite: [fbp1992], read: source}
+  models.fire.C3: {what: 'pine: a, b, c of the speed (FBP table 6, C-3)', status: published, cite: [fbp1992], read: source}
+  models.fire.D1: {what: 'bare broadleaves: a, b, c of the speed (FBP table 6, D-1)', status: published, cite: [fbp1992], read: source}
+  models.fire.LEAFY: {what: 'speed in broadleaves in leaf beside bare ones: assumed by the report itself for the broadleaf part of a mixed wood (FBP eq. 28), here for all broadleaves', status: prior, cite: [fbp1992], read: source}
   models.fire.BUILDUP: {what: 'index of how far down fuel is dry, the same in every fire', status: prior, cite: [], read: none}
   models.fire.DEEP: {what: 'speed at that index beside the usual: pine 0.78, bare broadleaves 0.99 (FBP eq. 54, table 7)', status: published, cite: [fbp1992], read: source}
   models.fire.IN_LEAF: {what: months in leaf, May to October, status: prior, cite: [], read: none}
   models.fire.HEATHER_CM: {what: 'height of heather, for all open ground, cm', status: prior, cite: [], read: none}
   models.fire.CREEP: {what: 'slowest fire, m/min', status: published, cite: [davies2006], read: source}
-  models.fire.FUEL_KG: {what: 'fuel burned: pine, broadleaves, heather, kg/m2', status: adapted, cite: [fbp1992, cffdrs, davies2006], read: source}
+  models.fire.FUEL_KG: {what: 'fuel burned: pine, broadleaves, heather, kg/m2; FBP eqs. 11 and 16 give 0.60 and 0.63', status: adapted, cite: [fbp1992, davies2006], read: source}
   models.fire.WET_AFTER_RAIN: {what: 'moisture of fine fuel after a wet day, %', status: prior, cite: [], read: none}
   models.fire.EXTINCTION: {what: 'moisture above which nothing takes, %', status: adapted, cite: [thonicke2010], read: source}
   models.fire.GREEN: {what: how many times less often open ground in leaf takes, status: published, cite: [nikonovas2024], read: source}
