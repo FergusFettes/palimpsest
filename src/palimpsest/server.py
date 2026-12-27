@@ -140,9 +140,11 @@ class Hub:
             return json.dumps(x).encode(), "json"
 
         if path == "/menu":
+            from .models.cuts import found, weathered
+
             with self.lock:
                 live = [dict(id=k, years=s.world.t // 12, players=len(s.world.accounts), **{a: v for a, v in s.settings.items() if a != "start"}) for k, s in self.open.items() if s.kind == "live"]
-            return js({"worlds": live, "runs": runs(self.root), "starts": starts(self.root), "woods": woods(), "histories": laid(self.root), "said": (self.root / "said" / "said.json").exists(), "isles": any((self.root / "islands" / "raw").glob("*.npz"))})
+            return js({"worlds": live, "runs": runs(self.root), "starts": starts(self.root), "woods": woods(), "histories": laid(self.root), "maps": found("os_terrain50") is not None, "records": weathered(), "said": (self.root / "said" / "said.json").exists(), "isles": any((self.root / "islands" / "raw").glob("*.npz"))})
         if path == "/isles":
             from .isles import isles
 

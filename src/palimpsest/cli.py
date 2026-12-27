@@ -28,7 +28,7 @@ def main():
             p.add_argument("--water", default="", choices=["engine", "bucket"], help="wold's engine year by year (usual on real ground), or weald's older monthly bucket")
             p.add_argument("--streams", default="", choices=["limited", "river"], help="streams that can run short (usual), or that lend without limit")
             p.add_argument("--ground", default="", choices=["wet", "dry"], help="wold's and weald's wet-ground rules of 23 December 2026 (usual with the engine), or the drier ones before")
-            p.add_argument("--weather", default="", choices=["recorded", "average"], help="years as recorded, or the average year repeated")
+            p.add_argument("--weather", default="", choices=["recorded", "average"], help="years as recorded (usual where this machine has the records), or the average year repeated")
             p.add_argument("--rain", default="", choices=["haduk", "terraclimate"], help="how rain differs between recorded years: the Met Office's 5 km grid (usual), or TerraClimate, which swings too little")
             p.add_argument("--begins", type=int, default=0, help="the date of year 0; its years then have their own recorded weather")
             p.add_argument("--seed", type=int, default=1)

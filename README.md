@@ -108,7 +108,7 @@ up to a hectare with straight sides. The page blends dots across cell edges; *Sh
 
 ## Data
 
-The island needs none. With nothing set, real places work at 1 km with the average year: `--world britain --weather average`, or *Average year, repeated* on the page. The rest needs files that are not fetched here; wold's README says how to get them.
+The island needs none. With nothing set, real places work at 1 km with the average year, and that is what they then get unless told otherwise: `--world britain`, or any place on the page. The rest needs files that are not fetched here; wold's README says how to get them.
 
 | Variable | Names | If unset |
 |---|---|---|
@@ -119,6 +119,8 @@ The island needs none. With nothing set, real places work at 1 km with the avera
 | `WOLD_DATA` | another release of wold's data, as wold reads it | the one this wold was made with |
 
 `tools/` holds records of what was run, kept as they ran. They also name `SCRATCH`, `TREES` (a folder of git worktrees), `RANNOCH`, `REPORTS`, `LOOK` (a script that runs a line on the rented machine), and `WEALD_AT`, `WOLD_AT`, `SIM_AT`, `PALIMPSEST_AT` for checkouts.
+
+[NOTICE](NOTICE) credits everyone whose data or code comes with palimpsest or is drawn by it.
 
 ## Tests
 

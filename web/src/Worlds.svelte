@@ -12,7 +12,7 @@
 
   type Place = { k: string; t: string; d: string; box?: Box; pin?: Pin; sizes?: [number, string][] };
   type Old = { name: string; world: string; square?: string; place?: string; years: number };
-  type Menu = { worlds: (Old & { id: string })[]; runs: Old[]; starts?: { name: string; title: string }[]; woods: { place: string; size: number; years: number; names: string[] }[]; histories: { name: string; title: string; frames: number }[] };
+  type Menu = { worlds: (Old & { id: string })[]; runs: Old[]; starts?: { name: string; title: string }[]; woods: { place: string; size: number; years: number; names: string[] }[]; histories: { name: string; title: string; frames: number }[]; maps: boolean; records: boolean };
 
   const PLACES: Place[] = [
     { k: "affric", t: "Glen Affric", d: "Native pinewood, lochs and high hills. 10 km, 100 m cells.", box: [214000, 818000, 224000, 828000], pin: { n: "Glen Affric", x: 222722, y: 824319 } },
@@ -27,8 +27,8 @@
   let canvas: HTMLCanvasElement, picker: Picker, loading: Promise<void> | null = null;
   let place = $state("affric"), size = $state(100), model = $state("light"), precision = $state("float32"), disturbance = $state("reset"), plants = $state(false), water = $state("recorded"), eat = $state(""), wolves = $state("middle"), begins = $state<number | null>(null), box = $state.raw<Box>(PLACES[0].box!), menu = $state.raw<Menu | null>(null);
 
-  const spot = $derived(PLACES.find((p) => p.k === place)), island = $derived(place === "island"), own = $derived(!!spot && !spot.pin && spot.k !== "rum"); // own: a world with its own ground, not one cut for a box
-  const sizes = $derived(spot?.sizes ?? CELLS), wide = $derived((box[2] - box[0]) / 1000), high = $derived((box[3] - box[1]) / 1000);
+  const spot = $derived(PLACES.find((p) => p.k === place)), island = $derived(place === "island"), bare = $derived(!!menu && !menu.maps), own = $derived(island || (!bare && !!spot && !spot.pin && spot.k !== "rum")); // own: a world with its own ground, not one cut for a box
+  const sizes = $derived(island ? spot!.sizes! : bare ? CELLS.slice(-1) : (spot?.sizes ?? CELLS)), wide = $derived((box[2] - box[0]) / 1000), high = $derived((box[3] - box[1]) / 1000);
   const cells = $derived(island ? size * size : (wide * high * 1e6) / size ** 2);
   const bad = $derived(island ? "" : cells > MOST ? `That is ${fmt(cells)} cells and the most is ${fmt(MOST)}. Use larger cells or a smaller box.`
     : (Math.min(wide, high) * 1000) / size < 10 ? `Too small. Each side needs at least ${size / 100} km at this cell size.` : "");
@@ -54,7 +54,7 @@
   }
   function ready(p: Place) {
     set(p.k);
-    if (p.k === "rum") { size = picker.cell = 250; eat ||= "scottish"; }
+    if (p.k === "rum" && !bare) { size = picker.cell = 250; eat ||= "scottish"; }
     if (p.box) { picker.box = [...p.box]; picker.pin = p.pin ?? null; box = p.box; }
     if (picker.img) picker.look();
     picker.draw();
@@ -73,7 +73,11 @@
   $effect(() => {
     if (!app.worlds) return;
     const failed = (e: Error) => app.say(e.message);
-    ask<Menu>("/menu").then((m) => (menu = m)).catch(failed);
+    ask<Menu>("/menu").then((m) => {
+      menu = m;
+      if (!m.records && water === "recorded") water = "average";
+      if (!sizes.some(([v]) => v === size)) set(place);
+    }).catch(failed);
     loading ??= bin<{ nx: number; ny: number; x0: number; y1: number }>("/britain").then((r) => { const n = r!.h.nx * r!.h.ny; picker.load(r!.h, r!.take16(n), r!.take(n)); }).catch((e) => { loading = null; throw e; });
     loading.then(tick).then(() => { const p = nav.home && nav.pin; if (p) found({ x: p.e * 1000, y: p.n * 1000, n: toRef(Math.floor(p.e / 10), Math.floor(p.n / 10)) }); else picker.look(); }).catch(failed);
   });
@@ -114,13 +118,14 @@
         <label>Trees<select id="model" bind:value={model}><option value="light">10 size classes, faster</option><option value="shared">20 fixed size classes, as before 24 December</option><option value="full">40 size classes</option><option value="height">20 height classes, weald's older rules</option></select></label>
         <label>Storms and fire<select id="disturbance" bind:value={disturbance}><option value="reset">Random, 1 in 300 years</option><option value="storm+fire">Storms and fire, early models</option><option value="storm">Storms, early model</option><option value="fire">Fire, early model</option><option value="none">None</option></select></label>
         <label title="Grass, heather, bracken and wet grass under the trees, month by month. Deer that eat young trees have plants of their own instead">Ground plants<select id="plants" bind:value={plants} disabled={fed || model === "height"}><option value={false}>None</option><option value={true}>Four kinds, early model</option></select></label>
-        {#if !island}<label>Water and weather<select id="water" bind:value={water}><option value="recorded">Wet and dry years</option><option value="average">Average year, repeated</option><option value="bucket">Older rules, faster</option></select></label>{/if}
+        {#if !island}<label>Water and weather<select id="water" bind:value={water}><option value="recorded" disabled={menu?.records === false}>Wet and dry years</option><option value="average">Average year, repeated</option><option value="bucket">Older rules, faster</option></select></label>{/if}
         {#if !island}<label title="Let them go with the deer tool once the world runs. Two studies, in Scotland and in Germany, disagree on which trees they pick">Deer you let go<select id="eat" bind:value={eat} disabled={roomy}><option value="">{roomy ? "None: over 400 km² or 500 m" : "Leave trees alone"}</option><option value="scottish">Eat young trees, Scottish</option><option value="hainich">Eat young trees, German</option></select></label>{/if}
         {#if !island}<label title="Let them go with the deer tool. How much wolves eat and find is poorly known: these are the two ends and the middle">Wolves you let go<select id="wolves" bind:value={wolves} disabled={roomy}><option value="few">Take few deer</option><option value="middle">Middling</option><option value="many">Take many deer</option></select></label>{/if}
         {#if !island}<label title="Leave it empty for a world without dates. A dated year from 1950 to 2025 has the weather it really had">First year<input class="txt" id="begins" type="number" min="1000" max="2100" placeholder="No date" bind:value={begins}></label>{/if}
         <label>Numbers<select id="precision" bind:value={precision}><option value="float32">32-bit, faster, for trying things</option><option value="float64">64-bit, for runs to keep</option></select></label>
       </div>
       <p id="est" class={{ bad }}>{bad || estimate}</p>
+      {#if !island && menu && (bare || !menu.records)}<p id="lacks">{bare ? "This machine has no raw maps, so real places have 1 km cells only" : "Cells of 100 m and 250 m work here"}{menu.records ? "." : bare ? ", and no weather records, so every year is the average year." : ", but there are no weather records, so every year is the average year."} The README says which files to get.</p>{/if}
       <div class="go2"><button class="b go" id="new" disabled={!!bad} onclick={() => begin("play")}>Start from bare ground</button><button class="b" id="newpaint" disabled={!!bad} onclick={() => begin("paint")}>Paint a forest first</button></div>
       <div id="menu">
         {#if menu?.woods.length}<h3>Grown woods</h3>{#each menu.woods as x (x.names[0])}<button class="run" title="One of {x.names.length} woods grown there with different luck, picked at random" onclick={() => { close(); fresh({ wood: x.names[(Math.random() * x.names.length) | 0], seed: dice() }, "play"); }}><b>{x.place}</b><small>{fmt(x.years)} years grown, {x.size < 1000 ? `${x.size} m` : `${x.size / 1000} km`} cells</small></button>{/each}<small>For trying storms, fire, drought or deer on a full-grown wood. Not for how a wood grows up.</small>{/if}
@@ -130,6 +135,6 @@
         {#if menu?.runs.length}<h3>Saved runs</h3>{#each menu.runs as x (x.name)}<div class="runrow"><button class="run" onclick={() => play(x.name)}><b>{x.name}</b><small>{named(x, x.place)}, {fmt(x.years)} years</small></button><button class="b sm" title="Open it as a live world, from its last year. The saved run stays as it is." onclick={() => resume(x.name)}>Carry on</button></div>{/each}{/if}
       </div>
     </div>
-    <div id="gbside"><canvas id="gb" bind:this={canvas} tabindex="0" aria-label="Map of Britain. Drag the box to move it, its corners to resize it, the map to pan."></canvas><small>Drag the box or its corners. Drag the map to move, scroll to zoom, click to put the box there.</small></div>
+    <div id="gbside"><canvas id="gb" bind:this={canvas} tabindex="0" aria-label="Map of Britain. Drag the box to move it, its corners to resize it, the map to pan."></canvas><small>Drag the box or its corners. Drag the map to move, scroll to zoom, click to put the box there. Contains OS data © Crown copyright and database right 2026, and others named in NOTICE.</small></div>
   </div>
 </Dialog>

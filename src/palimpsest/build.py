@@ -83,7 +83,11 @@ def settle(given: dict) -> dict:
     elif s["square"]:
         raise ValueError("only britain has grid squares")
     s["water"] = s["water"] or ("bucket" if s["world"] == "island" else "engine")
-    s["weather"] = s["weather"] or ("average" if s["opened"] else "recorded" if s["water"] == "engine" else "average")
+    if not s["weather"]:
+        from .models.cuts import weathered
+
+        asked = s["begins"] or s["lived"] or s["rain"] == "haduk"  # only a record can give these: without one they are refused, not left out
+        s["weather"] = "recorded" if s["water"] == "engine" and not s["opened"] and (asked or weathered()) else "average"
     s["ground"] = s["ground"] or ("wet" if s["water"] == "engine" else "dry")
     if s["ground"] not in ("wet", "dry") or (s["ground"] == "wet" and s["water"] != "engine"):
         raise ValueError("ground must be wet or dry, and only wold's engine knows wet ground")

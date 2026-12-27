@@ -24,6 +24,11 @@ def found(name: str) -> Path | None:
     return next((d / name for d in RAW if (d / name).exists()), None)
 
 
+def weathered() -> bool:
+    """Whether a record of past weather lies on this machine, where `engine.nearest` looks for one."""
+    return any((RAW[0] / "terraclimate").glob("*_*.csv"))
+
+
 def where(box, cell_m: int, wold_version: str, home=HOME) -> Path:
     return Path(home) / "ground" / f"{'_'.join(str(int(v)) for v in box)}-{cell_m}m-{wold_version[:7]}-{RECIPE}"
 
