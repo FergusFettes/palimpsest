@@ -137,7 +137,7 @@ class Trees(Process):
     drifts = True
     blows = True
 
-    def __init__(self, classes, model="light", exchange_years=5, precision="float64", seed=None, native=None, yearly=(), wet=False, disturbance="reset", storm_adapt=0.0, browsed=False, past=None, lit=False, stands=1, crowns="", shelter="", rules="today", pet_form="runs"):
+    def __init__(self, classes, model="light", exchange_years=5, precision="float64", seed=None, native=None, yearly=(), wet=False, disturbance="reset", storm_adapt=0.0, browsed=False, past=None, lit=False, stands=1, crowns="", shelter="", rules="today", pet_form="runs", plants=False):
         """exchange_years: how often others hear of the trees, where every year is alike. Where years differ they hear each year.
         yearly: the fields of each year's own weather and water, if something publishes them.
         native: a function from species names to how native each is in each cell, or None for a world that is nowhere.
@@ -155,6 +155,9 @@ class Trees(Process):
         self.pet_form, self.rules = pet_form, "before" if model == "height" else rules
         self.cfg = grown_by(model, rules, pet_form) | {"wet_rule": "limits" if wet else "weald"} | (CROWNS[crowns] if crowns else {}) | ({"browse_shelter": shelter} if shelter else {})
         self.native = native
+        self.plants = plants  # grass, heather, bracken and wet grass under the trees
+        if plants:
+            self.cfg |= {"ground_layer": "simple"}
         self.filming, self._film = False, []
         self.disturbance = disturbance
         self.wind = {"storm_adapt": float(storm_adapt)} if self.windy else {}
@@ -608,6 +611,7 @@ class Trees(Process):
                      + ("They grow by today's rules for crowns, shade, drought and sunshine. " if self.rules == "today" else "They grow by the rules from before 26 December 2026. ") + f"{self._seed_note()}"
                      " Elm's and lime's seed falls some 25 m from the tree, a guess lent by ash; histories filed before 25 December 2026 had 64 m."
                      + (" Run in 32-bit numbers, for trying things." if self.precision == "float32" else "")),
+                *([dict(what="Ground plants", status="prior", text="weald's simple layer of four kinds by month, in the trees' shade. Most of its numbers are assumed. Deer let go here do not eat from it.")] if self.plants else []),
                 dict(what="Work costs", status="invented", text="Game rules. They describe nobody.")]
 
     def _opened_note(self):
@@ -687,6 +691,14 @@ class Trees(Process):
         out[self.seen["ba"][..., t] >= THERE] = names.index("grows")
         out[~self.grid.land | ~ground.any(-1)] = 255
         return out.astype("u1")
+
+    def plant_table(self) -> dict:
+        """The last year of the ground plants by month (weald's Runner.ground_table)."""
+        return self.runner.ground_table(self.trees)
+
+    def plant_ground(self) -> np.ndarray:
+        """How much of each cell each stand of that table is."""
+        return np.asarray(self.trees["frac"], float)
 
     # ---- pictures ------------------------------------------------------------------------------------
 

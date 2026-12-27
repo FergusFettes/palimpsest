@@ -13,7 +13,7 @@ export type Head = {
   detail: { labels: string[]; colours: string[]; per: number };
   layers: { key: string; type: string; label: string; unit: string; per: number; max: number; group?: string; ramp?: string; none?: number; text?: string }[];
   stops?: { label: string; colour: string }[]; tools: Tool[]; choices?: { plant?: string[] }; knobs: Knob[]; notes: Note[]; habitats?: Habitat[]; names?: Record<string, string[]>;
-  work_max?: number; can_paint?: boolean; can_drift?: boolean; can_light?: boolean; can_blow?: boolean; can_deer?: boolean; gust_years?: Record<string, number> | null; drift?: Drift; usual_drift?: Drift; native?: Record<string, number> | null; painted?: number;
+  work_max?: number; can_paint?: boolean; can_drift?: boolean; can_light?: boolean; can_blow?: boolean; can_deer?: boolean; plants?: boolean; gust_years?: Record<string, number> | null; drift?: Drift; usual_drift?: Drift; native?: Record<string, number> | null; painted?: number;
 };
 /** A place a deer thought of: MJ as it expected them, None where the place was dropped. */
 export type Tried = { cell: number; why: string; food: number | null; cold: number | null; walk: number | null; luck: number | null; score: number | null; water: number | null };
@@ -27,8 +27,8 @@ export type World = Head & { c: number; land: Uint8Array; elev: Uint16Array; rgb
 export type Layer = {
   key: string; group: string; label: string; unit: string; status: string; text: string; digits?: number;
   ramp?: string; colours?: string[]; labels?: string[]; live?: string; lo: number; step: number; max?: number; none?: number; span?: number;
-  months?: boolean; agg?: string; data?: Uint16Array;
-  memo?: Record<number, Float32Array>; spans?: Record<string, [number, number]>; means?: number[];
+  months?: boolean; kinds?: string[]; agg?: string; data?: Uint16Array;
+  memo?: Record<number, Float32Array>; spans?: Record<string, [number, number]>; means?: Record<number, number[]>;
 };
 export type Ground = { layers: Layer[]; elev: Float32Array };
 
@@ -38,7 +38,7 @@ export type PacketHead = { why?: string; fate?: Record<string, number>; times: n
 export type Felt = Partial<Record<"warm" | "summer" | "winter" | "rain" | "drink" | "deer" | "born" | "died" | "fat" | "wolves" | "killed", number>>;
 export type Frame = { t: number; felt?: Felt; cover: Uint8Array; height: Uint8Array; taxon: Uint8Array; blown?: Uint8Array; burned?: Uint8Array; end?: End; deer?: Uint16Array[] };
 /** The last year of a packet, which also says what every species has. */
-export type End = { h: PacketHead; frame: Frame; total: Uint8Array; share: Uint8Array };
+export type End = { h: PacketHead; frame: Frame; total: Uint8Array; share: Uint8Array; i: number };
 
 export type Cell = { x: number; y: number; mx: number; my: number };
 export type Pick = Cell & { r: number };

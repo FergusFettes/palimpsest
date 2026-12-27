@@ -22,6 +22,7 @@ from .commands import RULES, WORK_MAX, Blow, Command, Drift, Experiment, Light, 
 from .parts import YEAR
 
 GROUND, STARTS = "ground.bin", "starts"
+WATCHED = 12  # packets
 PATIENCE = 1.5  # s; with deer about, a packet ends with the first year past it, for a year of many deer takes seconds. With wolves too, each year is one
 
 
@@ -94,6 +95,7 @@ class Live:
             self.deer.filming = True
         self.lock = threading.Lock()
         self.packets, self.used = Reel(packets), time.monotonic()
+        self.grown, self.watched = {}, 0  # the ground plants at the last few packets, and the packet up to which someone looks
         self._still("start")
 
     @classmethod
@@ -107,7 +109,7 @@ class Live:
         elev = w.board.now("elevation")
         kinds = {k for p in w.parts for k in p.handles}
         knobs = [k | {"part": p.name, "value": p.values[k["key"]]} for p in w.parts for k in p.knobs]
-        return dict(kind=self.kind, settings={k: v for k, v in w.settings.items() if k != "start"}, ny=g.ny, nx=g.nx, cell_m=g.cell_m, elev_max=float(elev.max()),
+        return dict(kind=self.kind, plants=self.trees.plants, settings={k: v for k, v in w.settings.items() if k != "start"}, ny=g.ny, nx=g.nx, cell_m=g.cell_m, elev_max=float(elev.max()),
                     size=title(self.settings), painted=len(self.start()), notes=[n for p in w.parts for n in p.notes()],
                     can_paint=not w.scientific and any(p.paints for p in w.parts), knobs=[] if w.scientific else knobs, work_max=WORK_MAX, can_drift=not w.scientific and any(p.drifts for p in w.parts), gust_years=self.odds(), drift=self.trees.outside, usual_drift=self.trees.usual, native=self.trees.natives(),
                     tools=[dict(kind=k, min=r.min_size, max=r.max_size, per_ha=r.per_ha) for k, r in RULES.items() if k in kinds],
@@ -140,6 +142,25 @@ class Live:
                 head = head | {"opened": self.trees.opened, "void": [[int(x), int(y)] for y, x in np.argwhere(self.trees.void)]}
         return pack(dict(layers=[m for m, _ in made], year=self.world.t // YEAR, **head), [a for _, a in made] + arrays)
 
+    def plants(self, i: int) -> bytes | None:
+        """The ground plants by month at the end of packet i, or at the nearest packet still kept. While someone looks, the last few packets are kept."""
+        if not self.trees.plants:
+            return None
+        with self.lock:
+            self.watched = len(self.packets) + WATCHED
+            if not self.grown:
+                self._keep_plants()
+            return self.grown[min(self.grown, key=lambda k: abs(k - i))]
+
+    def _keep_plants(self):
+        from .models.plants import plant_layers
+
+        i = len(self.packets) - 1
+        made = plant_layers(self.trees.plant_table(), self.trees.plant_ground(), self.world.grid.land, "prior")
+        self.grown[i] = pack(dict(layers=[m for m, _ in made], year=self.packets.ends[i]), [a for _, a in made])
+        for old in sorted(self.grown)[:-WATCHED]:
+            del self.grown[old]
+
     def _packet(self, frames: list, ms: float, why: str = ""):
         w, d = self.world, self.trees.detail()
         layers = list(frames[0][1])
@@ -164,6 +185,8 @@ class Live:
                     head["felt"] |= {"wolves": [now["wolves"]], "killed": [now["killed"]]}
             head |= {"deer": now | {"shots": [[p.shape[1] for p in s] for s in shots]}}
         self.packets.append(pack(head, [f[k] for k in layers for _, f in frames] + [d["total"], d["share"], *herd]))
+        if self.trees.plants and len(self.packets) <= self.watched:
+            self._keep_plants()
 
     def _still(self, why: str):
         """One picture of the world as it stands, so a command shows at once."""
