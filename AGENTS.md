@@ -3,7 +3,7 @@
 Read these before changing models, parameters, or tests:
 - Canonical protocol: `../wold/docs/protocol.md`
 - House style: `../wold/docs/house-style.md`
-- Cross-repo exposure ledger: `exposure-ledger.md`
+- Shared cross-repo exposure ledger (maintained outside the public repository)
 
 ## Checks & tests
 
@@ -16,7 +16,7 @@ uv run palimpsest provenance    # regenerates docs/numbers.md from records.yaml
 - Keep hard runtime guards intact: **float64 only** for scientific runs, `<90%` peat coverage refusal, `growth_budget=light` requires explicit `sunshine`, and `tools/shock.py` config/ground hash checks.
 - Distinguish numerical noise from capacity saturation: size GPU FP equivalence tolerances to measured reduction noise, and **retain** capacity-saturated runs (e.g., >3% full patches) for diagnosis before rerunning at higher capacity rather than discarding them.
 
-## Data tiers (check `exposure-ledger.md` before opening anything)
+## Data tiers (check the exposure ledger before opening anything)
 
 - **Tier 1 (`dev-panel`, open & reusable — label results `building`):** England 37 Neotoma pollen sites (`c3_1`, `c3_2`), England 2009–2021 & Scotland 2009–2020 fire records (`c1_3`, `c1_4`).
 - **Tier 2 (`shut-confirmation` — DO NOT open until Tier 1 clears and candidate + analysis are frozen):**
