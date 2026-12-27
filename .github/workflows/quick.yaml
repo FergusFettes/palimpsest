@@ -1,4 +1,4 @@
-# Lint and the fast tests, without deer: wights is private. Once a night after a day with commits, on pull requests, or by hand: a push runs nothing. The full suite stays on the laptop.
+# Lint and the fast tests, without deer, which are an extra. Once a night after a day with commits, on pull requests, or by hand: a push runs nothing. The full suite stays on the laptop.
 name: quick
 on:
   workflow_dispatch:

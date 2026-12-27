@@ -18,6 +18,7 @@ LEFT_OUT = (
 )
 HOME = r"/(?:Users|home)/[A-Za-z][\w.-]*"
 FOLDER = r"(?:(?:~|\$HOME|\$\{HOME\})/(?:orchestrator|worldtree|wkt|tmp)|\bworldtree/personal)/(?:[\w.-]+/)*"  # goes, and the file's own name stays
+UNLICENSED = r"(8,500 and 8,000 BP: )[-\d][-\d, ]*\d(, against)"  # five sums in the words of one commit, from a climate file that states no licence
 SESSION = r"/private/tmp/claude-\d+/(?:[\w.-]+/)*"  # a scratch folder of one of the agents
 
 
@@ -65,7 +66,7 @@ def main(new: str, who: str) -> None:
     old = sorted({p[p.index("<") + 1 : -1] for p in was} - {who[who.index("<") + 1 : -1]})
     with tempfile.TemporaryDirectory() as t:
         t = Path(t)
-        words = f"regex:{SESSION}==>\nregex:{HOME}==>~\nregex:{FOLDER}==>\n" + "".join(f"literal:{a}==>\n" for a in old)
+        words = f"regex:{SESSION}==>\nregex:{HOME}==>~\nregex:{FOLDER}==>\nregex:{UNLICENSED}==>\\1[left out: the source states no licence]\\2\n" + "".join(f"literal:{a}==>\n" for a in old)
         (t / "people").write_text("".join(f"{who} {p}\n" for p in sorted(was)))
         (t / "words").write_text(words)
         without = [x for p in LEFT_OUT for x in ("--path", p)]
@@ -73,7 +74,7 @@ def main(new: str, who: str) -> None:
     n = [int(git(r, "rev-list", "--count", "main")) for r in (here, new)]
     a, b = (set(git(r, "-c", "core.quotePath=off", "ls-tree", "-r", "main").decode().splitlines()) for r in (here, new))
     print(f"commits {n[0]} before, {n[1]} after; of today's files changed or left out: {', '.join(sorted(x.split(chr(9))[1] for x in a - b)) or 'none'}")
-    never = re.compile("|".join([SESSION, FOLDER, HOME, *map(re.escape, old)]).encode())
+    never = re.compile("|".join([SESSION, FOLDER, HOME, UNLICENSED, *map(re.escape, old)]).encode())
     bad = faults(new, who, never)
     print("\n".join(bad) if bad else "nothing found that must not be shown")
     sys.exit(bool(bad))
