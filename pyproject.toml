@@ -33,7 +33,7 @@ module-name = "palimpsest"
 
 [tool.uv.sources]
 weald = { git = "https://github.com/FergusFettes/weald", rev = "94a7885a36b5b202ef6c35477204d47ac8d44a1d" }
-wights = { git = "ssh://git@github.com/FergusFettes/wights", rev = "2fa543e40463d4d582cafb8fa8ad8a1f2fdc2f3e" }
+wights = { git = "https://github.com/FergusFettes/wights", rev = "2d8adf9bf5ea334f33572c7036de1aa5638ea3cc" }
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

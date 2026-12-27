@@ -4,10 +4,10 @@ Checked on 26 December 2026 at `11c43c4`, over that day's files and the history 
 
 ## Must be settled first
 
-### 1. wights is private
+### 1. wights was private: settled
 
 - **weald is done:** public since 27 December 2026, and taken from its `https://` address. wold comes from PyPI as `wold-ground`.
-- **wights** may stay private. It is the extra `deer`, and without it worlds have no deer or wolves. But `uv.lock` names its private address, and `uv lock` run by a stranger will fail on it. Opening wights, or leaving the extra out of the public `pyproject.toml`, clears that.
+- **wights is done:** public since 27 December 2026 with a cleaned history, and taken from its `https://` address. It is still the extra `deer`: without it worlds have no deer or wolves.
 
 ### 2. The Canadian fire equations: settled
 
