@@ -28,6 +28,7 @@ from .commands import (
     Command,
     Drift,
     Experiment,
+    Fence,
     Light,
     Paint,
     Refused,
@@ -266,6 +267,25 @@ class World:
         self._post(part, part.publish())
         return self._record(self.experiments, out | {"ok": True, "did": did})
 
+    def fence(self, f: Fence) -> dict:
+        """Put a deer fence round an area, or take fences down inside it, now. A cell is fenced if half of it is inside."""
+        out = {"type": "fence"} | f.as_dict() | {"time": self.t}
+        part = next((p for p in self.parts if p.fences), None)
+        try:
+            if self.scientific:
+                raise Refused("this run is marked scientific")
+            if part is None:
+                raise Refused("there are no deer here to fence out")
+            cells = (painted(self.grid, f.area) >= 0.5) & self.grid.land
+            if not cells.any():
+                raise Refused("that is less than half a cell of land; draw a larger outline or use smaller cells")
+            self._catch_up()
+            did = part.fence(cells, f.up)
+        except Refused as e:
+            return self._record(self.experiments, out | {"ok": False, "reason": str(e)})
+        self._post(part, part.publish())
+        return self._record(self.experiments, out | {"ok": True, "did": did})
+
     def drift(self, d: Drift) -> dict:
         """Change the seed that comes from outside the map. It counts from the next whole step."""
         out = {"type": "drift"} | d.as_dict() | {"time": self.t}
@@ -404,30 +424,35 @@ class World:
         self._show()
         return self
 
+    def repeat(self, e: dict) -> dict:
+        """Do again what one entry of a log says was done, now."""
+        if e["type"] == "join":
+            self.join(e["name"], e["place"], None, e["sight"], **e["settings"])
+            self.accounts[e["name"]].policy = e["policy"]
+            self.log[-1]["policy"] = e["policy"]
+            return e
+        if e["type"] == "free":
+            return self.set_free(e["name"], e["free"])
+        if e["type"] == "paint":
+            return self.paint(Paint.from_dict(e))
+        if e["type"] == "light":
+            return self.light(Light.from_dict(e))
+        if e["type"] == "blow":
+            return self.blow(Blow.from_dict(e))
+        if e["type"] == "fence":
+            return self.fence(Fence.from_dict(e))
+        if e["type"] == "drift":
+            return self.drift(Drift.from_dict(e))
+        if e["type"] == "experiment":
+            return self.experiment(Experiment(e["time"], e["part"], e["knob"], e["value"]))
+        return self._carry_out(Command(*(e[k] for k in ("actor", "time", "kind", "place", "size", "what")), e.get("path", ())))
+
     def replay(self, log: list[dict], experiments: list[dict], until: int) -> World:
         """Run a fresh world through a recorded log. Actors with a policy do not think again: what they
         sent is in the log. Any answer that differs from the recorded one is an error."""
         for e in sorted(log + experiments, key=lambda e: e["seq"]):
             self.advance(e["at"])
-            if e["type"] == "join":
-                self.join(e["name"], e["place"], None, e["sight"], **e["settings"])
-                self.accounts[e["name"]].policy = e["policy"]
-                self.log[-1]["policy"] = e["policy"]
-                continue
-            if e["type"] == "free":
-                new = self.set_free(e["name"], e["free"])
-            elif e["type"] == "paint":
-                new = self.paint(Paint.from_dict(e))
-            elif e["type"] == "light":
-                new = self.light(Light.from_dict(e))
-            elif e["type"] == "blow":
-                new = self.blow(Blow.from_dict(e))
-            elif e["type"] == "drift":
-                new = self.drift(Drift.from_dict(e))
-            elif e["type"] == "experiment":
-                new = self.experiment(Experiment(e["time"], e["part"], e["knob"], e["value"]))
-            else:
-                new = self._carry_out(Command(*(e[k] for k in ("actor", "time", "kind", "place", "size", "what")), e.get("path", ())))
+            new = self.repeat(e)
             if new != e:
                 raise ValueError(f"replay parted from the record at entry {e['seq']}: {new} against {e}")
         self.advance(until)

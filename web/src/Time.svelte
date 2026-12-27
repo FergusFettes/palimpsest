@@ -19,6 +19,7 @@
   <button class="ib" id="bclim" title="Change the climate" disabled={app.recorded} onclick={() => (app.climate = !app.climate)}><Icon name="dial" /></button>
   <button class="ib" id="bsave" title="Save this run" disabled={app.recorded} onclick={save}><Icon name="save" /></button>
   <button class="ib" id="babout" title="What this rests on" onclick={about}><Icon name="info" /></button>
+  {#if app.W?.can_deer}<button class="ib" id="bdeer" title="This wood with and without deer" aria-label="With and without deer" disabled={app.recorded || !app.E?.h.deer?.all} onclick={() => app.compare()}><Icon name="pair" /></button>{/if}
   <button class="ib" id="bsplit" title="Two maps side by side (c)" aria-pressed={app.split} disabled={!app.F} onclick={() => app.setSplit(!app.split)}><Icon name="split" /></button>
   <button class="ib" id="bfull" title="Full screen" onclick={full}><Icon name="full" /></button>
   <button class="ib" id="bworld" title="Worlds and saved runs" onclick={() => (app.worlds = true)}><Icon name="globe" /></button>

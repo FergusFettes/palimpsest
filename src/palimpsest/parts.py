@@ -106,6 +106,7 @@ class Process:
     writes: tuple[str, ...] = ()
     events: tuple[str, ...] = ()  # written fields that are zero unless something happened
     visible: tuple[str, ...] = ()  # written fields an actor may see
+    fences: bool = False  # deer fences can be put up in it
     handles: tuple[str, ...] = ()  # command kinds that change this process
     leads = False  # sets out each step before the others live it: runs first, from the fields as the step begins, and dates its own to then
     suffers: tuple[str, ...] = ()  # events that strike this process as soon as they are published

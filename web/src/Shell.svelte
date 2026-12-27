@@ -11,7 +11,7 @@
   import { cap } from "./util";
   import Worlds from "./Worlds.svelte";
 
-  onMount(() => nav.route(true));
+  onMount(() => { const bare = !location.hash; nav.route(true); if (bare) app.worlds = true; }); // with nowhere asked for, begin by choosing land
   $effect(() => {
     const ready = nav.fresh.filter((s) => s.id);
     document.title = nav.isle ? "Deer on Arran" : nav.run ? "About this run" : nav.who ? (nav.who === "deer" ? "Red deer" : cap(nav.who)) : ready.length ? `${ready[0].name} is ready` : !nav.home && app.W ? `${app.W.settings.name ?? "palimpsest"}, ${app.tell(app.year)}` : "palimpsest";

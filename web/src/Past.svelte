@@ -199,7 +199,7 @@
     <div class="acts">
       <button class="act" aria-pressed={!opening && !cutting && !cut} onclick={() => { opening = cutting = false; cut = null; }}><Icon name="look" />Inspect</button>
       <button class="act" aria-pressed={cutting || !!cut} title="Draw a line on the map to cut through the land there" onclick={section}><Icon name="slice" />Cross-section<kbd>x</kbd></button>
-      <button class="act" aria-pressed={opening} disabled={!can} title={can ? "Pick 10 km on the map and carry on from the woods this run has there. For bare or painted land choose Your land, top right" : "This run has no trees to start from"} onclick={() => { opening = !opening; cutting = false; }}><Icon name="plant" />Open a place<kbd>o</kbd></button>
+      <button class="act" aria-pressed={opening} disabled={!can} title={can ? "Pick 10 km on the map and carry on from the woods this run has there. For bare or painted land choose Your land, top right" : "This run has no trees to start from"} onclick={() => { opening = !opening; cutting = false; }}><Icon name="plant" />Carry on from here<kbd>o</kbd></button>
       {#if sides.length > 1}<button class="act" aria-pressed={diff} disabled={!shared} title={shared ? "Show on the right how much more the left has" : "These runs have no layer in common"} onclick={differ}>Difference<kbd>d</kbd></button>{/if}
     </div>
   </div>

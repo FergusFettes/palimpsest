@@ -134,6 +134,7 @@ class Deer(Process):
             self.reads = self.reads | dict.fromkeys((*TREE_FIELDS, *yearly, "floor_light"), "last")
         self.share, self.wet, self.base = share[..., ~treeless], wet[~treeless], base[..., ~treeless]
         self.water = share[..., treeless].sum(-1)
+        self.held_first = held
         self.browsing, self.held, self.body = browsing, held, BODIES[body] | {"twig_mix": twig_mix}
         if browsing:
             from .trees import BITES, SHELTER, YOUNG
@@ -141,12 +142,26 @@ class Deer(Process):
             self.exchange, self.writes = meets * YEAR, (*BITES, *([SHELTER] if floor == "bramble" else []))
             self.reads = self.reads | dict.fromkeys(YOUNG, "last")
         self.wolves, self.ways = None, wolves
+        self.fenced = None  # cells inside a deer fence
         self.killed = 0  # by wolves, since the last film
         self.filming, self._film = False, []
         self.kept, self.ended = {}, {}  # while filmed: by month, what it takes to live it over; by animal, its last day and what it died of
         self.births = self.deaths = 0  # since the last film
         self.culled = 0  # taken in autumn from a held herd since this world was opened
         self.years, self._year = {}, [0, 0, None]  # by year, for the page: how many, born, died, and the mean fat of the leanest month
+
+    fences = True
+    MOST_HELD = 40  # deer a km2
+
+    def fence(self, cells, up: bool) -> dict:
+        """Deer cannot set foot in a fenced cell; those inside when it goes up are out within the month. No fence here leaks, breaks or is jumped."""
+        was = np.zeros(self.grid.shape, bool) if self.fenced is None else self.fenced
+        self._enclose(was | cells if up else was & ~cells)
+        return {"ha": float(cells.sum() * self.grid.cell_ha), "fenced ha": float(0 if self.fenced is None else self.fenced.sum() * self.grid.cell_ha)}
+
+    def _enclose(self, fenced):
+        self.fenced = fenced if fenced.any() else None
+        self.herd.land.walkable = self.open_land & ~fenced
 
     @staticmethod
     def fits(cell_m: float, km2: float) -> bool:
@@ -228,8 +243,9 @@ class Deer(Process):
         sea = ~g.land
         width = np.where(lake | sea, np.maximum(2 * ndimage.distance_transform_edt(lake | sea) - 1, 1) * g.cell_m, 0.0)
         self.most = int(min(10_000, PER_KM2 * (g.land & ~lake).sum() * g.cell_ha / 100))
-        self.knobs = (dict(key="release", label="Release deer", min=0, max=self.most, step=10, unit="deer"), dict(key="take", label="Take deer away", min=0, max=1, step=0.05, unit="of them"))
-        self.values = {"release": 0, "take": 0, "wolves": 0}
+        self.knobs = (dict(key="release", label="Release deer", min=0, max=self.most, step=10, unit="deer"), dict(key="take", label="Take deer away", min=0, max=1, step=0.05, unit="of them"), dict(key="hold", label="Keep deer down to", min=0, max=self.MOST_HELD, step=0.5, unit="a km²"))
+        self.values = {"release": 0, "take": 0, "wolves": 0, "hold": self.held or 0}
+        self.open_land = g.land & ~lake
         self.food = _pasture()(self.seed, g.cell_m, self.share, self.wet, self.base, g.land & ~lake, width)
         if self.grows:
             from .floor import Floor
@@ -383,6 +399,8 @@ class Deer(Process):
                 h.put_stock(self.food.standing(h.month))
                 self.food.age = self.food.last = None
             founders(h, min(int(value), max(self.most - h.n, 0)), seed=self.seed + h.next_id)
+        elif knob == "hold":
+            self.held = value or None
         elif knob == "take":
             h.reorder(np.flatnonzero(np.random.default_rng([self.seed, 7, h.month, h.n]).random(h.n) >= value))
         elif knob == "wolves":
@@ -415,6 +433,9 @@ class Deer(Process):
     def counts(self) -> dict:
         k = np.bincount(self.kinds().astype(int), minlength=3)
         out = {"all": self.herd.n, "most": self.most, "births": self.births, "deaths": self.deaths} | {n: int(v) for n, v in zip(KIND, k, strict=True)}
+        out["held"] = self.held or 0
+        if self.fenced is not None:
+            out["fenced"] = np.flatnonzero(self.fenced).tolist()
         if self.wolves:
             out |= {"wolves": self.wolves.n, "packs": len(self.wolves.packs), "killed": self.killed}
         self.births = self.deaths = self.killed = 0
@@ -433,6 +454,7 @@ class Deer(Process):
                 | ({f"floor/{k}": v for k, v in self.floor.keep().items()} if self.floor else {})
                 | ({f"took/{k}": v for k, v in self.took.items()} | {f"loop/{k}": np.array(getattr(self, k)) for k in LOOP} if self.browsing else {})
                 | ({} if self.thorns is None else {"thorns": self.thorns})
+                | ({} if self.fenced is None else {"fenced": self.fenced}) | ({} if self.held == self.held_first else {"held": np.array(self.held or 0.0)})
                 | ({"wolves/packs": np.array([[p.x, p.y, p.old, p.young, p.pups, p.owed] for p in self.wolves.packs], float).reshape(-1, 6)} if self.wolves else {}))
 
     def load(self, state):
@@ -451,6 +473,8 @@ class Deer(Process):
         self.herd.load({k[5:]: v for k, v in state.items() if k.startswith("herd/")})
         if self.floor:
             self.floor.load({k[6:]: np.array(v) for k, v in state.items() if k.startswith("floor/")})
+        self._enclose(np.array(state["fenced"]) if "fenced" in state else np.zeros(self.grid.shape, bool))
+        self.held = float(state["held"]) or None if "held" in state else self.held_first
         self.wolves = None
         if "wolves/packs" in state:
             from wights.wolves import Pack

@@ -8,6 +8,7 @@
 
 <div id="deer">
   <small>Red deer, one by one, from wights. They live on {app.W!.settings.floor ? "weald's grass and heather" : "stand-in food"}, so how many there are is not a finding: herds here swing far more than real ones. {app.W!.settings.browsing ? "They eat young trees here." : "They leave the trees alone here."} <button class="link" onclick={() => nav.tell("deer")}>How they work</button></small>
+  <div class="send"><b>Keep at</b><input class="txt" id="keep" type="number" min="0.5" max="40" step="0.5" aria-label="Deer a square kilometre" bind:value={h.keep}><span class="num">a km², by culling each autumn. {fmt(h.keep * km2)} deer here</span><button class="b go" id="hold" disabled={!(h.keep >= 0.5 && h.keep <= 40)} onclick={() => h.hold(km2)}>{d?.held && d.held === h.keep ? "Stop culling" : "Keep"}</button></div>
   <div class="send"><b>Let go</b><input type="range" id="many" min="10" max={Math.min(d?.most ?? 1000, 3000)} step="10" aria-label="How many deer" bind:value={h.many}><output>{fmt(h.many)} deer</output><button class="b go" id="release" onclick={() => h.release()}>Release</button></div>
   {#if d?.all}
     <div class="send"><b>{fmt(d.all)} deer</b><span class="num">{fmt(d.hinds)} hinds, {fmt(d.stags)} stags, {fmt(d.calves)} calves  ·  {fmt(d.all / km2, 1)} a km²{d.births || d.deaths ? `  ·  ${fmt(d.births)} born, ${fmt(d.deaths)} died since the last picture` : ""}</span><button class="b" id="takeaway" onclick={() => h.take()}>Take away</button></div>

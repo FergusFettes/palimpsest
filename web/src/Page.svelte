@@ -6,6 +6,7 @@
   import Beast from "./Beast.svelte";
   import { herder } from "./herder.svelte";
   import Climate from "./Climate.svelte";
+  import Compare from "./Compare.svelte";
   import Dialog from "./Dialog.svelte";
   import Dock from "./Dock.svelte";
   import Key from "./Key.svelte";
@@ -77,6 +78,7 @@
 {#if app.waiting}<div id="wait"><div><b>{app.waiting.title}</b><br><small>{app.waiting.text}</small>{#if !app.waiting.over}<i></i>{/if}</div></div>{/if}
 
 <Dialog id="dabout" title="What this world rests on" bind:open={about}><About /></Dialog>
+<Dialog id="dbeside" title="With and without deer" bind:open={() => !!app.beside, (v) => { if (!v) app.beside = null; }}>{#if app.beside}<Compare />{/if}</Dialog>
 <Dialog id="dsave" title="Save this run" bind:open={saving}>{#if saving}<NameForm button="Save" placeholder="oak-wood-1" done={save} />{/if}</Dialog>
 <Dialog id="dstart" title="Keep this starting forest" bind:open={keeping}>
   {#if keeping}<NameForm button="Keep" placeholder="affric-pinewood" done={keep} />{/if}
