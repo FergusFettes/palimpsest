@@ -10,7 +10,12 @@ import sys
 import tempfile
 from pathlib import Path
 
-LEFT_OUT = ("data/raw",)  # a lock and a list of checksums under a home folder's paths, committed once by mistake
+LEFT_OUT = (
+    "data/raw",  # a lock and a list of checksums under a home folder's paths, committed once by mistake
+    # scripts that run only on one laptop and one rented machine
+    *("tools/arran/box", "tools/beech", "tools/clock", "tools/night"),
+    *("tools/drop_test.sh", "tools/drop_table.py", "tools/fast_britain.sh", "tools/steps_table.sh"),
+)
 HOME = r"/(?:Users|home)/[A-Za-z][\w.-]*"
 FOLDER = r"(?:(?:~|\$HOME|\$\{HOME\})/(?:orchestrator|worldtree|wkt|tmp)|\bworldtree/personal)/(?:[\w.-]+/)*"  # goes, and the file's own name stays
 SESSION = r"/private/tmp/claude-\d+/(?:[\w.-]+/)*"  # a scratch folder of one of the agents

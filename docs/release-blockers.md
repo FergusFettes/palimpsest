@@ -53,7 +53,7 @@ uv run python scripts/clean_history.py ../palimpsest-clean "Name <address>"
 
 - **Notes nobody else can open:** no longer named, and nor is the librarian, outside this file.
 - **`landsim`**, a private forerunner, is named in checks 3.1 and 3.2, `checks/woods.py` and seven files of `tools/`. Checks 3.1 and 3.2 also need runs that are not in git.
-- **`tools/`:** scripts for one laptop and one rented machine, with `/work/...` paths. They no longer name a home folder, but few would run for anyone else. Simplest is to leave `arran/box`, `beech`, `clock`, `night` and `drop_test.sh` out of the copy.
+- **`tools/`:** the scripts for one laptop and one rented machine are left out of the copy and its history by the cleaner (`LEFT_OUT`), and stay in the private archive. What is left runs in part only where our own runs are kept.
 
 ### 8. What a stranger gets
 
