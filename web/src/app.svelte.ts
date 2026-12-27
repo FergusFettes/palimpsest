@@ -235,6 +235,7 @@ class App {
     const last = frames[n - 1];
     last.end = { h, i: this.packet - 1, frame: last, total: r.take(W.c), share: r.take(W.c * W.detail.labels.length) };
     if (h.ms) this.rate = (n * 1000) / h.ms;
+    h.deer?.kills?.forEach((k, i) => (frames[i].kills = k));
     h.deer?.shots.forEach((s, i) => (frames[i].deer = s.map((n) => r.take16(3 * n))));
     this.#queue.push(...frames);
   }
@@ -360,7 +361,7 @@ class App {
       map.fade.uCover = this.part;
       if (this.part < 1 || this.#queue.length || this.#ended) this.#dry = now;
       if (!this.#waits) { const text = now - this.#dry > 600 ? "Working out the next years" : ""; if (this.doing !== text) this.doing = text; }
-      if (forest || herder.herd?.all) map.draw();
+      if (forest || herder.herd?.all || herder.herd?.wolves) map.draw();
       if (this.#ended && !this.#queue.length && this.part >= 1) { this.setPlay(false); this.say("End of the recorded run."); }
     }
     requestAnimationFrame(this.tick);

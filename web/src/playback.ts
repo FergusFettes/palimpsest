@@ -6,7 +6,7 @@ import { rgb } from "./util";
 export type About = { key: string; label: string; type: "u1" | "u2" | "i2"; group?: string; text?: string; none?: number; labels?: string[]; colours?: string[]; lo: number; step: number; unit: string; max: number; ramp: string; digits?: number; least?: number; still?: boolean /* one frame, of today, on the national grid */ };
 export type Head = { nx: number; ny: number; west: number; north: number; cell_m: number; title: string; credit: string; faults: string; layers: About[]; years_bp: number[]; cells: number; elevation: boolean; events: Event[]; told?: { what: string; how: string; when: string[]; by: Record<string, [number, number, number][]> } /* counted by the run's maker: mean, least and most of each layer at some dates */ };
 export type Event = { bp: number; east: number; north: number; kind: string; text: string; path?: [number, number][]; km2?: number };
-export type Entry = { name: string; title: string; frames: number; box: number[]; cell_m: number; begins: number; ends: number };
+export type Entry = { name: string; title: string; frames: number; box: number[]; cell_m: number; begins: number; ends: number; arms?: boolean /* told several ways, which have a page side by side */ };
 /** Runs of one small piece of ground, under one pin. opens: a run with no date of its own, which has its own page and clock. */
 export type Spot = { name: string; at: [number, number]; runs: (Entry & { opens?: () => void; note?: string })[] };
 /** Pollen counted at a site against what a run would shed there: shares of trees, by the older end of each span of years. */
@@ -62,7 +62,7 @@ export function spots(list: Spot["runs"]): Spot[] {
   const wide = (b: number[]) => (b[2] - b[0]) * (b[3] - b[1]), out: Spot[] = [];
   for (const r of list.filter(local).sort((p, q) => wide(p.box) - wide(q.box))) {
     const b = r.box, had = out.find((s) => { const c = s.runs[0].box, e = (c[0] + c[2]) / 2, n = (c[1] + c[3]) / 2; return e > b[0] && e < b[2] && n > b[1] && n < b[3]; });
-    if (had) had.runs.push(r); else out.push({ name: r.title.split(/[,:]/)[0], at: [(b[0] + b[2]) / 2, b[3]], runs: [r] });
+    if (had) had.runs.push(r); else out.push({ name: r.title.split(/[,:]| at /)[0], at: [(b[0] + b[2]) / 2, b[3]], runs: [r] });
   }
   return out;
 }

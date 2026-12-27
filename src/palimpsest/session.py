@@ -194,6 +194,9 @@ class Live:
                 now |= {"grounds": [[float(p.x), float(p.y), p.old + p.young, p.pups] for p in w.packs]}
                 if "felt" in head and len(frames) == 1 and ms:
                     head["felt"] |= {"wolves": [now["wolves"]], "killed": [now["killed"]]}
+            fell = self.deer.felled()
+            if w:  # by the picture they come before: the season of the year, and the cell
+                now["kills"] = [[[t % YEAR // 3, c] for t, c in fell if a <= t < b] for a, b in zip([-1, *(t for t, _ in frames)], [t for t, _ in frames], strict=False)]
             head |= {"deer": now | {"shots": [[p.shape[1] for p in s] for s in shots]}}
         self.packets.append(pack(head, [f[k] for k in layers for _, f in frames] + [d["total"], d["share"], *herd]))
         if self.trees.plants and len(self.packets) <= self.watched:

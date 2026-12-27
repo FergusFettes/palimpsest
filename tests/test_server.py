@@ -278,4 +278,6 @@ def test_each_kept_run_is_listed_with_its_ground_and_dates(tmp_path):
         with Writer(at, years_bp=years, land=np.ones((len(years), 3, 2), bool), west=1000, north=9000, cell_m=500, title="Isle", credit="c", faults="f") as w:
             w.layer(np.zeros((len(years), 6), "u1"), key="cover", label="Cover", lo=0, step=1, unit="%", max=100, ramp="green")
         got = json.loads(hub.handle("/menu", {})[0])["histories"]
-        assert got == [dict(name="isle", title="Isle", frames=len(years), box=[1000, 7500, 2000, 9000], cell_m=500, begins=9000, ends=years[-1])]
+        assert got == [dict(name="isle", title="Isle", frames=len(years), box=[1000, 7500, 2000, 9000], cell_m=500, begins=9000, ends=years[-1], arms=False)]
+    at.with_suffix(".told.json").write_text("{}")
+    assert json.loads(hub.handle("/menu", {})[0])["histories"][0]["arms"]

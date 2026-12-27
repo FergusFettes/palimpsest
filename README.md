@@ -36,6 +36,10 @@ deer cost about half a second a year. `deer: 500` in a world's settings starts w
 
 **Wolves.** Let go up to 100 at a time with the Deer tool. By default they kill until they are fed, 4.5 kg of deer a day each with what ravens and foxes take, however few deer are left; no deer come from outside, so they can take the last one and then starve. wights' older ways, which find less as deer thin out, are still there to choose.
 
+On the map a pack goes from kill to kill, season by season, with a cross where each deer fell. The kills are the model's; how a pack spreads out and the way it takes are drawn, as the model keeps no place for a wolf.
+
+**Runs of small ground** have a pin on the map of Britain. *Watch* makes one the map, with its own dates and layers, and *‹ Britain* goes back. A run told several ways, as Rannoch by its deer, opens as maps side by side on one clock.
+
 **Rivers** are the Ordnance Survey's lines at the width wold gives their mean flow; point at one for its name, width and flow. Where wold's flow is far from what the river's length can carry, as on the lower Trent and the Don beside it, none is shown. The national network is wold's, kept outside git; a copy with the right checksum is kept in `~/.cache/palimpsest/rivers/`.
 
 **Painting trees.** *Paint* sets down a mix of species, each with a share and a range of ages, by crown cover or by trees per hectare, with a brush, inside an

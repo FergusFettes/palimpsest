@@ -76,3 +76,12 @@ def test_hungry_wolves_are_held_back_by_nothing_but_their_appetite():
     assert 200 > kept["hunger"] > 1.3 * kept["middle"] > 0
     w = build(ISLAND | {"wolves": "hunger"})
     assert w.experiment(Experiment(0, "deer", "wolf", 40.0))["ok"] and deer(w).wolves.n == 40
+
+
+def test_the_page_is_told_where_wolves_killed():
+    s = Live(ISLAND | {"wolves": "hunger", "deer": 200})
+    s.act("experiment", {"part": "deer", "knob": "wolf", "value": 3})
+    s.world.advance(YEAR)
+    d = deer(s.world)
+    fell, killed = d.felled(), d.killed
+    assert len(fell) == killed > 0 and all(0 <= t < YEAR and d.open_land.ravel()[c] for t, c in fell) and d.felled() == []
