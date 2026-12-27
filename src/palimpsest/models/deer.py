@@ -20,8 +20,10 @@ BODIES = {"default": dict(newborn=0.004, frail=0.0015), "working": dict(breed=1.
 MEMORY = 200e6  # bytes of past months kept for telling why a deer went where it did
 OCTOBER = 9  # after it a held herd is brought down to its number
 BROWSE = 3  # the food that is young trees
-WOLVES = ("few", "middle", "many")  # wights' ends: the ways of wolves that take fewest deer, those between, and those that take most
+WOLVES = ("few", "middle", "many", "hunger")  # wights' ends: the ways of wolves that take fewest deer, those between, and those that take most
 ISLAND = 0.1  # least share of the map's edge that is land before the land is taken to go on beyond it; ours
+HUNGER = {"half": 1e-6, "ground": 120.0, "eats": 4.5}  # wolves that kill till they are fed however few deer there are: 3.3 kg a day, and a quarter of each deer lost to ravens and foxes (wights 161: 0.17 to 0.37)
+MOST_WOLVES = 100  # let go at a time
 BY_WOLVES = -1  # a cause of death beside wights' own
 
 
@@ -244,7 +246,7 @@ class Deer(Process):
         width = np.where(lake | sea, np.maximum(2 * ndimage.distance_transform_edt(lake | sea) - 1, 1) * g.cell_m, 0.0)
         self.most = int(min(10_000, PER_KM2 * (g.land & ~lake).sum() * g.cell_ha / 100))
         self.knobs = (dict(key="release", label="Release deer", min=0, max=self.most, step=10, unit="deer"), dict(key="take", label="Take deer away", min=0, max=1, step=0.05, unit="of them"), dict(key="hold", label="Keep deer down to", min=0, max=self.MOST_HELD, step=0.5, unit="a km²"))
-        self.values = {"release": 0, "take": 0, "wolves": 0, "hold": self.held or 0}
+        self.values = {"release": 0, "take": 0, "wolves": 0, "wolf": 0, "hold": self.held or 0}
         self.open_land = g.land & ~lake
         self.food = _pasture()(self.seed, g.cell_m, self.share, self.wet, self.base, g.land & ~lake, width)
         if self.grows:
@@ -255,15 +257,15 @@ class Deer(Process):
         self._seen(fields)
         self.herd = Herd(self.food.land, self.food.standing(0), self.seed, species=RED_DEER._replace(**self.body))
         self.packs = len(self._pack().mid)
-        self.knobs = (*self.knobs, dict(key="wolves", label="Let wolves loose", min=0, max=self.packs, step=1, unit="packs"))
+        self.knobs = (*self.knobs, dict(key="wolves", label="Let wolves loose", min=0, max=self.packs, step=1, unit="packs"), dict(key="wolf", label="Let wolves go", min=0, max=MOST_WOLVES, step=1, unit="wolves"))
 
     def _pack(self):
         """wights' wolves for this land, with no pack yet. None come from outside. An island's packs share out all of it, however little,
         and must live on what is there; on a square of a larger land a pack finds the rest of its food beyond the edge."""
         from wights.wolves import FEW, MANY, Pack, Ways, Wolves
 
-        g, ways = self.grid, Ways(**{"few": FEW, "middle": {}, "many": MANY}[self.ways])
-        if np.concatenate([g.land[0], g.land[-1], g.land[:, 0], g.land[:, -1]]).mean() < ISLAND:
+        g, ways = self.grid, Ways(**{"few": FEW, "middle": {}, "many": MANY, "hunger": HUNGER}[self.ways])
+        if self.ways == "hunger" or np.concatenate([g.land[0], g.land[-1], g.land[:, 0], g.land[:, -1]]).mean() < ISLAND:
             km2 = self.herd.land.walkable.sum() * g.cell_ha / 100
             ways = replace(ways, ground=min(ways.ground, km2 / max(1, round(km2 / ways.ground))))
         w = Wolves(self.herd, self.seed, ways, closed=True, packs=[Pack(0.0, 0.0)])
@@ -411,6 +413,17 @@ class Deer(Process):
             held = {(p.x, p.y) for p in self.wolves.packs}
             empty = [m for m in self.wolves.mid if tuple(m) not in held]
             self.wolves.packs += [Pack(*m, young=FOUND) for m in empty[: int(value)]]
+        elif knob == "wolf":
+            from wights.wolves import Pack
+
+            if self.wolves is None:
+                self.wolves = self._pack()
+            w, n = self.wolves, int(value)
+            held = {(p.x, p.y) for p in w.packs}
+            w.packs += [Pack(*m, old=0) for m in w.mid if tuple(m) not in held][: max(1, n // 2)]
+            for _ in range(n):  # each joins the smallest pack, as one that stays
+                min(w.packs, key=lambda p: p.n).old += 1
+            w.packs = [p for p in w.packs if p.n]
         else:
             raise KeyError(knob)
 
@@ -498,4 +511,4 @@ class Deer(Process):
                      f"{eat}, {kept} and cannot leave.{bramble} Left alone, a herd on wights' own test ground settles at some 16 to 31 deer a km², other places will differ, and its numbers change from year to year about three times as much as Rum's did. After a poor summer for grass it can lose most of its deer in one year, at worst nine in ten, which no real herd we know of does{older}. They can also bite off two days' worth of grass in a day, a fault still open. Do not trust the number in any one year. "
                      f"Lakes and sea put them off as fjords did collared Norwegian deer; a river narrower than about half a cell ({self.grid.cell_m / 2:g} m) does not.")] + ([] if self.wolves is None else [dict(what="Wolves", status="prior", text="wights' wolves, by the pack: each has its ground, its pair, their young and what they need to eat, and once a month takes deer "
                      "that live on its ground, calves, the old and the thin first. wights has not taken them up: on its own tests they died out or left no deer, so read this as a trial. "
-                     f"These are its {self.ways} ways: {self.wolves.ways.ground:.0f} km² to a pack. No wolves come from outside, and deer do not learn to fear them.")])
+                     f"These are its {self.ways} ways: {self.wolves.ways.ground:.0f} km² to a pack{'. They kill until they are fed, however few deer are left, so they can take the last one and then starve' if self.ways == 'hunger' else ''}. No wolves come from outside, and deer do not learn to fear them.")])
