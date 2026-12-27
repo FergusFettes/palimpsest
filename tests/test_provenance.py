@@ -9,7 +9,7 @@ import palimpsest
 from palimpsest import cards, provenance
 
 SRC, ROOT = Path(palimpsest.__file__).parent, Path(__file__).parents[1]
-COPIED = {"provenance/walk.py": "99482bd7565cbc79d08968ce579bec30886d6e182c57a01ad418bfd96a3e3f32",  # wold 7b3c355
+COPIED = {"provenance/walk.py": "ce54c2c55687331f61220797e53ce7fa97ac901f3d077d77df9ffb99175710b5",  # wold f5c5b21
           "cards.py": "f57a20e732261e2181a67a16e7bdd432c078ae0fd8cc929044e4307b9b788201"}  # wold ad5c640  # fmt: skip
 
 
