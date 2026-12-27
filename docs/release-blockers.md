@@ -9,11 +9,9 @@ Checked on 26 December 2026 at `11c43c4`, over that day's files and the history 
 - **weald is done:** public since 27 December 2026, and taken from its `https://` address. wold comes from PyPI as `wold-ground`.
 - **wights** may stay private. It is the extra `deer`, and without it worlds have no deer or wolves. But `uv.lock` names its private address, and `uv lock` run by a stranger will fail on it. Opening wights, or leaving the extra out of the public `pyproject.toml`, clears that.
 
-### 2. The Canadian fire equations
+### 2. The Canadian fire equations: settled
 
-- **Holds it:** `_dry`, `_wind`, `_canadian` and the ellipse in `src/palimpsest/models/fire.py`.
-- **Found:** `docs/sources.tsv` says the equations were "read from the code of cffdrs", which is under GPL-2. Equations and constants published in the FWI and FBP reports are not anybody's code, but a translation of cffdrs' code would be, and could not go out under Apache-2.0. The code here is short and laid out in its own way; it was not compared with cffdrs line by line.
-- **Clears it:** hold each equation against the reports (Van Wagner 1987; Forestry Canada 1992, ST-X-3; Wotton et al. 2009, GLC-X-10), cite those, and mend anything that follows cffdrs' code and not the report.
+They were first read from the code of cffdrs, which is under GPL-2. On 27 December 2026 each was held against the pages of the three reports (Van Wagner 1987; Forestry Canada 1992, ST-X-3; Wotton et al. 2009, GLC-X-10). Every equation and constant is in a report, the least argument of the logarithm among them (GLC-X-10, eqs. 41a and 41b), so nothing rests on cffdrs alone, and the reports are what is cited. Where `fire.py` parts from them, mixing fuels in a cell, it is our own doing, and `records.yaml` says so.
 
 ### 3. The history
 
@@ -38,7 +36,7 @@ uv run python scripts/clean_history.py ../palimpsest-clean "Name <address>"
 
 ### 4. Credits: settled
 
-`NOTICE` names everyone whose data or code comes with palimpsest or is drawn by it, wold's whole list and the licences of Svelte and esm-env among them, and goes into the package. The page names them on the map of Britain and in "What this world rests on". **Left:** the Scottish fire records' own page and licence (checks 1.3 and 1.4, `tools/fire_record.py`).
+`NOTICE` names everyone whose data or code comes with palimpsest or is drawn by it, wold's whole list and the licences of Svelte and esm-env among them, and goes into the package. The page names them on the map of Britain and in "What this world rests on".
 
 ### 5. The pollen file
 
@@ -74,7 +72,7 @@ uv run python scripts/clean_history.py ../palimpsest-clean "Name <address>"
 
 ## On the day
 
-1. Settle items 1 and 2, write the credits, and merge what should go.
+1. Settle item 1 and merge what should go.
 2. `git bundle create ../palimpsest-before-clean.bundle --all`, and `git bundle verify` it.
 3. Run the cleaner; it must say "nothing found that must not be shown". Run the tests in the copy.
 4. Copy `.git/filter-repo/commit-map` to `docs/old-commits.txt` in the copy and commit it, for files and messages go on naming old marks.

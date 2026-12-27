@@ -9,11 +9,17 @@ Other people's work comes with it, or is fetched or drawn by it, under terms of 
 checks/data/pollen_england.csv
   Pollen counts summed by site and 500 years from the Neotoma Paleoecology Database, https://www.neotomadb.org, CC BY 4.0,
   https://creativecommons.org/licenses/by/4.0/. The work of the data's contributors, and of the European Pollen Database among
-  Neotoma's constituent databases, is gratefully acknowledged. Changed: counts were added up, and 11 kinds of tree told apart.
+  Neotoma's constituent databases, is gratefully acknowledged. Williams, J.W. et al. (2018) The Neotoma Paleoecology Database,
+  a multiproxy, international, community-curated data resource. Quaternary Research 89, 156-177. Changed: counts were added up, and
+  11 kinds of tree told apart.
 
 Shares of fires by size and season in checks/, tools/fire_record.py
   Forestry Commission (2023), Wildfire statistics for England: report to 2020-21. Contains public sector information licensed
   under the Open Government Licence v3.0.
+
+Shares of fires by season and kind of ground in checks/c1_4_season.py and tools/fire_record.py
+  Scottish Government (2022), Provision of analyses of Scottish Fire and Rescue Service (SFRS) Incident Reporting System (IRS)
+  data in relation to wildfire incidents. Contains public sector information licensed under the Open Government Licence v3.0.
 
 
 2. DATA FETCHED OR DRAWN
