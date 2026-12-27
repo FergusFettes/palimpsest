@@ -4,10 +4,9 @@ Checked on 26 December 2026 at `11c43c4`, over that day's files and the history 
 
 ## Must be settled first
 
-### 1. weald is private
+### 1. wights is private
 
-- `pyproject.toml` takes weald from a private repository over `ssh://`. Nobody else can install palimpsest until weald is open: see `docs/release-blockers.md` there.
-- **Clears it:** weald open, then its address here as `https://`, or a version from PyPI. wold is done: it comes from PyPI as `wold-ground`.
+- **weald is done:** public since 27 December 2026, and taken from its `https://` address. wold comes from PyPI as `wold-ground`.
 - **wights** may stay private. It is the extra `deer`, and without it worlds have no deer or wolves. But `uv.lock` names its private address, and `uv lock` run by a stranger will fail on it. Opening wights, or leaving the extra out of the public `pyproject.toml`, clears that.
 
 ### 2. The Canadian fire equations
@@ -69,7 +68,7 @@ A place's "What this rests on" prints the licence and credits of its wold store.
 
 - Tried with nothing but the published data: the island, and squares and places at 1 km with the average year.
 - **Not without raw maps:** cells of 100 m and 250 m, recorded weather, dates of the past, bogs, rivers and finding a place by name. Recorded weather is the default for real places, so the first try fails with a message that says to choose the average.
-- `.github/workflows/quick.yaml` runs by hand only, and cannot pass until weald is open.
+- `.github/workflows/quick.yaml` runs nightly since 27 December 2026, without deer.
 
 ## Done on 26 December 2026
 
