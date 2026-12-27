@@ -11,7 +11,7 @@
   type Side = { run: string; key: string };
   let events = $state(false); // rings where something first happened
   let list: Entry[] = $state([]), sides: Side[] = $state([]), got: Record<string, Run> = $state.raw({});
-  let year = $state(11700), playing = $state(false), speed = $state(8), trouble = $state(""), none = $state(false), said = $state(false), isles = $state(false), relief = $state(true), coast = $state(true), rivers = $state(true);
+  let year = $state(11700), playing = $state(false), speed = $state(8), trouble = $state(""), none = $state(false), isles = $state(false), relief = $state(true), coast = $state(true), rivers = $state(true);
   let mark: Event | null = $state.raw(null);
   type Spot = { e: number; n: number };
   let point: Spot | null = $state(null), pinned: Spot | null = $state(null), over = $state(0); // under the pointer; clicked and kept; the map the pointer is on
@@ -114,7 +114,7 @@
       if (!stop) requestAnimationFrame(tick);
     };
     requestAnimationFrame(tick);
-    ask<{ histories: Entry[]; worlds: { id: string }[]; said: boolean; isles: boolean }>("/menu").then((m) => { said = m.said; isles = m.isles; if (isles) ask<Kept[]>("/isles").then((d) => (deer = d)).catch(() => {}); nav.known(m.worlds); list = m.histories; if (!list.length) { none = true; if (nav.home && !nav.covered && !nav.waiting.length) app.worlds = true; } }).catch((e: Error) => (trouble = e.message));
+    ask<{ histories: Entry[]; worlds: { id: string }[]; isles: boolean }>("/menu").then((m) => { isles = m.isles; if (isles) ask<Kept[]>("/isles").then((d) => (deer = d)).catch(() => {}); nav.known(m.worlds); list = m.histories; if (!list.length) { none = true; if (nav.home && !nav.covered && !nav.waiting.length) app.worlds = true; } }).catch((e: Error) => (trouble = e.message));
     return () => (stop = true);
   });
 
@@ -186,7 +186,6 @@
     <button class="ib" title="Wolves: how they work so far" aria-label="Wolves: how they work so far" onclick={() => nav.tell("wolf")}><Icon name="wolf" /></button>
     <button class="ib" title="Trees: how they work" aria-label="Trees: how they work" onclick={() => nav.tell("oak")}><Icon name="tree" /></button>
     {#if isles}<button class="ib" title="Deer on Arran, one by one" aria-label="Deer on Arran, one by one" onclick={() => nav.land()}><Icon name="isle" /></button>{/if}
-    {#if said}<button class="ib" title="Everything Fergus said to the swarm" aria-label="Everything Fergus said to the swarm" onclick={() => nav.hear()}><Icon name="said" /></button>{/if}
     <button class="ib" title="Worlds and saved runs" aria-label="Worlds and saved runs" onclick={() => (app.worlds = true)}><Icon name="globe" /></button>
   </div>
 {/snippet}

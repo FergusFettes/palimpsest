@@ -7,7 +7,6 @@
   import Past from "./Past.svelte";
   import Profile from "./Profile.svelte";
   import Run from "./Run.svelte";
-  import Said from "./Said.svelte";
   import Tree from "./Tree.svelte";
   import { cap } from "./util";
   import Worlds from "./Worlds.svelte";
@@ -15,7 +14,7 @@
   onMount(() => nav.route(true));
   $effect(() => {
     const ready = nav.fresh.filter((s) => s.id);
-    document.title = nav.isle ? "Deer on Arran" : nav.said ? "What Fergus said" : nav.run ? "About this run" : nav.who ? (nav.who === "deer" ? "Red deer" : cap(nav.who)) : ready.length ? `${ready[0].name} is ready` : !nav.home && app.W ? `${app.W.settings.name ?? "palimpsest"}, ${app.tell(app.year)}` : "palimpsest";
+    document.title = nav.isle ? "Deer on Arran" : nav.run ? "About this run" : nav.who ? (nav.who === "deer" ? "Red deer" : cap(nav.who)) : ready.length ? `${ready[0].name} is ready` : !nav.home && app.W ? `${app.W.settings.name ?? "palimpsest"}, ${app.tell(app.year)}` : "palimpsest";
   });
   /** After a mouse click the keys go back to the map, so space plays rather than pressing the last button again. */
   function release(e: MouseEvent) {
@@ -29,4 +28,4 @@
 <Past />
 {#if app.message}<div id="say" class="p" role="status">{app.message}</div>{/if}
 <Worlds />
-{#if nav.isle}<Isle />{:else if nav.said}<Said />{:else if nav.run}{#key nav.run}<Run name={nav.run} />{/key}{:else if nav.who === "deer"}<Profile who={nav.who} />{:else if nav.who}{#key nav.who}<Tree who={nav.who} />{/key}{/if}
+{#if nav.isle}<Isle />{:else if nav.run}{#key nav.run}<Run name={nav.run} />{/key}{:else if nav.who === "deer"}<Profile who={nav.who} />{:else if nav.who}{#key nav.who}<Tree who={nav.who} />{/key}{/if}

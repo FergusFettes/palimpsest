@@ -4,8 +4,6 @@ from __future__ import annotations
 
 import json
 import secrets
-import subprocess
-import sys
 import threading
 import traceback
 from functools import lru_cache
@@ -52,7 +50,6 @@ class Hub:
     def __init__(self, root: Path):
         self.root, self.open, self.lock, self.britain, self.kept = root, {}, threading.Lock(), None, {}
         self.once = threading.Lock()
-        self.gathering = threading.Lock()
         self.aging = threading.Lock()
         self.older = None
         root.mkdir(parents=True, exist_ok=True)
@@ -125,16 +122,6 @@ class Hub:
                 self.older = pack(head, [h.cell, h.elevation, np.packbits(h.layer("land").T > 0, axis=1)])
         return self.older
 
-    def said(self, again: bool) -> bytes:
-        """What Fergus wrote to the sessions that build this, kept out of the repository. again: gather it afresh first."""
-        folder = self.root / "said"
-        if again and (folder / "collect.py").exists():
-            with self.gathering:
-                subprocess.run([sys.executable, "-I", str(folder / "collect.py")], check=True, capture_output=True, timeout=120, close_fds=False)  # spawned, not forked: macOS crashes a fork of a process that holds the model
-        if not (folder / "said.json").exists():
-            raise ValueError("nothing is kept here")
-        return (folder / "said.json").read_bytes()
-
     def handle(self, path: str, q: dict) -> tuple[bytes, str]:
         def js(x):
             return json.dumps(x).encode(), "json"
@@ -144,7 +131,7 @@ class Hub:
 
             with self.lock:
                 live = [dict(id=k, years=s.world.t // 12, players=len(s.world.accounts), **{a: v for a, v in s.settings.items() if a != "start"}) for k, s in self.open.items() if s.kind == "live"]
-            return js({"worlds": live, "runs": runs(self.root), "starts": starts(self.root), "woods": woods(), "histories": laid(self.root), "maps": found("os_terrain50") is not None, "records": weathered(), "said": (self.root / "said" / "said.json").exists(), "isles": any((self.root / "islands" / "raw").glob("*.npz"))})
+            return js({"worlds": live, "runs": runs(self.root), "starts": starts(self.root), "woods": woods(), "histories": laid(self.root), "maps": found("os_terrain50") is not None, "records": weathered(), "isles": any((self.root / "islands" / "raw").glob("*.npz"))})
         if path == "/isles":
             from .isles import isles
 
@@ -154,8 +141,6 @@ class Hub:
             from .session import pack
 
             return pack(*isle(self.root, str(q.get("name")))), "bin"
-        if path == "/said":
-            return self.said(bool(q.get("again"))), "json"
         if path == "/britain":
             from .models.ground import overview
             from .session import pack
