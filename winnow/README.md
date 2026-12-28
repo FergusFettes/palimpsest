@@ -28,10 +28,20 @@ Keep at most two investigations live. Each gets a decision and a stop date befor
 
 ## Questions waiting their turn
 
-- **Stand structure.** [Three island forests](forest_memory/) opened with nearly the same cover and diverged over a decade. Does keeping stem count by species as well as crowns narrow the gap?
+Open GitHub issues wait here until someone adds an investigation to the table above. Start with the hill and the saved forest.
 
-- **Weather and succession.** Compare ordered years, shuffled years and a repeated mean year. Which changes recruitment even when mean growth survives? Preserve within-year weather in the shuffle.
-- **Functional types.** First share traits, then pool populations while conserving seed supply. Do the same groups survive drought and browsing?
+- [How many numbers describe a hill?](https://github.com/FergusFettes/wold/issues/51)
+- [What must a saved forest remember beyond crown area?](https://github.com/FergusFettes/palimpsest/issues/16)
+- [How often must trees, water and deer exchange information?](https://github.com/FergusFettes/palimpsest/issues/17)
+- [When does rain need to fall on particular days?](https://github.com/FergusFettes/wold/issues/52)
+- [How many kinds of tree does a forest need?](https://github.com/FergusFettes/weald/issues/29)
+- [Does weather variation keep species in a forest?](https://github.com/FergusFettes/weald/issues/30)
+- [Which deer set the speed of an advancing population?](https://github.com/FergusFettes/wights/issues/14)
+- [When does winter need to happen?](https://github.com/FergusFettes/wights/issues/15)
+- [What sets the natural spacing of settlements?](https://github.com/FergusFettes/wick/issues/15)
+
+## Further idea
+
 - **Winter and predation.** At matched deer abundance, can a mortality rate preserve the spatial pattern of browsing and the return of trees?
 
 The two ends meet here. Start with a detailed process and remove information. Independently start with an invented landscape and add the fewest mechanisms that produce the effect. Vary cell size separately from physical distances to see who chose the scale.
