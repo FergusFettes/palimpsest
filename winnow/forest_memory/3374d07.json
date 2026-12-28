@@ -1,0 +1,1005 @@
+{
+  "status": "building",
+  "versions": {
+    "numpy": "2.5.5",
+    "jax": "0.12.2",
+    "jaxlib": "0.12.2",
+    "python": "3.12.12",
+    "machine": "arm64",
+    "weald": "94a7885a36b5b202ef6c35477204d47ac8d44a1d",
+    "wold": "0.1.0",
+    "wights": "2d8adf9bf5ea334f33572c7036de1aa5638ea3cc",
+    "palimpsest": "3374d07a5a0d494e69b955a040b62caafede7788",
+    "palimpsest_source": "80585752e9612b0c45186fbbf676a5179cd89ecae611ad0bc055c621794d07ef"
+  },
+  "world": {
+    "world": "island",
+    "size": 32,
+    "model": "light",
+    "disturbance": "none",
+    "deer": -1,
+    "scientific": true,
+    "precision": "float64",
+    "exchange_years": 1
+  },
+  "grow_years": 20,
+  "intervals": {
+    "intact": null,
+    "short": 10,
+    "long": 300.0
+  },
+  "rows": [
+    {
+      "island": 1,
+      "future": 101,
+      "lift": "intact",
+      "remove_birch": false,
+      "opening_relative_error": 0.0,
+      "observations": [
+        {
+          "year": 0,
+          "cover_pct": 55.83724413829309,
+          "basal_m2_ha": 26.711824359409384,
+          "stems_ha": 697.4874931469298
+        },
+        {
+          "year": 1,
+          "cover_pct": 56.69468435827042,
+          "basal_m2_ha": 26.980481784870598,
+          "stems_ha": 711.9840209247076
+        },
+        {
+          "year": 10,
+          "cover_pct": 65.37486232592123,
+          "basal_m2_ha": 29.688995098991928,
+          "stems_ha": 868.650630482456
+        }
+      ]
+    },
+    {
+      "island": 1,
+      "future": 102,
+      "lift": "intact",
+      "remove_birch": false,
+      "opening_relative_error": 0.0,
+      "observations": [
+        {
+          "year": 0,
+          "cover_pct": 55.83724413829309,
+          "basal_m2_ha": 26.711824359409384,
+          "stems_ha": 697.4874931469298
+        },
+        {
+          "year": 1,
+          "cover_pct": 56.71479250894363,
+          "basal_m2_ha": 27.00127009989835,
+          "stems_ha": 711.9783100328947
+        },
+        {
+          "year": 10,
+          "cover_pct": 65.3520260159258,
+          "basal_m2_ha": 29.663493025665932,
+          "stems_ha": 868.6794704861112
+        }
+      ]
+    },
+    {
+      "island": 1,
+      "future": 101,
+      "lift": "short",
+      "remove_birch": false,
+      "opening_relative_error": 0.0026715847224801008,
+      "observations": [
+        {
+          "year": 0,
+          "cover_pct": 55.83344454573451,
+          "basal_m2_ha": 13.397706560547173,
+          "stems_ha": 4446.398711622807
+        },
+        {
+          "year": 1,
+          "cover_pct": 65.64168266802784,
+          "basal_m2_ha": 15.642727709298299,
+          "stems_ha": 4422.964352613304
+        },
+        {
+          "year": 10,
+          "cover_pct": 100.0,
+          "basal_m2_ha": 31.292968487095226,
+          "stems_ha": 4176.422297605995
+        }
+      ]
+    },
+    {
+      "island": 1,
+      "future": 102,
+      "lift": "short",
+      "remove_birch": false,
+      "opening_relative_error": 0.0026715847224801008,
+      "observations": [
+        {
+          "year": 0,
+          "cover_pct": 55.83344454573451,
+          "basal_m2_ha": 13.397706560547173,
+          "stems_ha": 4446.398711622807
+        },
+        {
+          "year": 1,
+          "cover_pct": 65.64133541763809,
+          "basal_m2_ha": 15.642690422873347,
+          "stems_ha": 4422.9415090460525
+        },
+        {
+          "year": 10,
+          "cover_pct": 100.0,
+          "basal_m2_ha": 31.290297761201977,
+          "stems_ha": 4176.440001370614
+        }
+      ]
+    },
+    {
+      "island": 1,
+      "future": 101,
+      "lift": "long",
+      "remove_birch": false,
+      "opening_relative_error": 0.010982194162725008,
+      "observations": [
+        {
+          "year": 0,
+          "cover_pct": 55.83417349022477,
+          "basal_m2_ha": 45.039723267946556,
+          "stems_ha": 267.92106405336256
+        },
+        {
+          "year": 1,
+          "cover_pct": 54.87539894577985,
+          "basal_m2_ha": 44.14772617658862,
+          "stems_ha": 283.72338724415204
+        },
+        {
+          "year": 10,
+          "cover_pct": 50.006485849826824,
+          "basal_m2_ha": 38.34244101445921,
+          "stems_ha": 425.83379020467834
+        }
+      ]
+    },
+    {
+      "island": 1,
+      "future": 102,
+      "lift": "long",
+      "remove_birch": false,
+      "opening_relative_error": 0.010982194162725008,
+      "observations": [
+        {
+          "year": 0,
+          "cover_pct": 55.83417349022477,
+          "basal_m2_ha": 45.039723267946556,
+          "stems_ha": 267.92106405336256
+        },
+        {
+          "year": 1,
+          "cover_pct": 54.87710256922917,
+          "basal_m2_ha": 44.15315129905747,
+          "stems_ha": 283.6999725877193
+        },
+        {
+          "year": 10,
+          "cover_pct": 49.98181533075556,
+          "basal_m2_ha": 38.312282245827,
+          "stems_ha": 426.2232730263158
+        }
+      ]
+    },
+    {
+      "island": 1,
+      "future": 101,
+      "lift": "intact",
+      "remove_birch": true,
+      "opening_relative_error": 0.0,
+      "observations": [
+        {
+          "year": 0,
+          "cover_pct": 32.099163280894295,
+          "basal_m2_ha": 18.439730542617752,
+          "stems_ha": 332.6962833516082
+        },
+        {
+          "year": 1,
+          "cover_pct": 32.94854213487404,
+          "basal_m2_ha": 18.747519326715434,
+          "stems_ha": 345.8099186769006
+        },
+        {
+          "year": 10,
+          "cover_pct": 41.98615345467777,
+          "basal_m2_ha": 21.784974480459983,
+          "stems_ha": 499.37808388157896
+        }
+      ]
+    },
+    {
+      "island": 1,
+      "future": 102,
+      "lift": "intact",
+      "remove_birch": true,
+      "opening_relative_error": 0.0,
+      "observations": [
+        {
+          "year": 0,
+          "cover_pct": 32.099163280894295,
+          "basal_m2_ha": 18.439730542617752,
+          "stems_ha": 332.6962833516082
+        },
+        {
+          "year": 1,
+          "cover_pct": 32.965423540436944,
+          "basal_m2_ha": 18.766258735719283,
+          "stems_ha": 345.81819947002924
+        },
+        {
+          "year": 10,
+          "cover_pct": 41.95125578802662,
+          "basal_m2_ha": 21.751988906535342,
+          "stems_ha": 499.31612070540933
+        }
+      ]
+    },
+    {
+      "island": 1,
+      "future": 101,
+      "lift": "short",
+      "remove_birch": true,
+      "opening_relative_error": 0.004232990241438935,
+      "observations": [
+        {
+          "year": 0,
+          "cover_pct": 32.09588223621626,
+          "basal_m2_ha": 9.043213843690301,
+          "stems_ha": 2440.0916027046783
+        },
+        {
+          "year": 1,
+          "cover_pct": 39.38127037166589,
+          "basal_m2_ha": 10.888722798664839,
+          "stems_ha": 2453.9804915935674
+        },
+        {
+          "year": 10,
+          "cover_pct": 83.96448999751914,
+          "basal_m2_ha": 25.4311383775529,
+          "stems_ha": 2557.322791027047
+        }
+      ]
+    },
+    {
+      "island": 1,
+      "future": 102,
+      "lift": "short",
+      "remove_birch": true,
+      "opening_relative_error": 0.004232990241438935,
+      "observations": [
+        {
+          "year": 0,
+          "cover_pct": 32.09588223621626,
+          "basal_m2_ha": 9.043213843690301,
+          "stems_ha": 2440.0916027046783
+        },
+        {
+          "year": 1,
+          "cover_pct": 39.38143072251356,
+          "basal_m2_ha": 10.888754187699886,
+          "stems_ha": 2453.9819193165204
+        },
+        {
+          "year": 10,
+          "cover_pct": 83.95864038971285,
+          "basal_m2_ha": 25.427174706522575,
+          "stems_ha": 2557.354200932017
+        }
+      ]
+    },
+    {
+      "island": 1,
+      "future": 101,
+      "lift": "long",
+      "remove_birch": true,
+      "opening_relative_error": 0.015694928394390042,
+      "observations": [
+        {
+          "year": 0,
+          "cover_pct": 32.090840813614356,
+          "basal_m2_ha": 31.520968053768517,
+          "stems_ha": 46.191120705409354
+        },
+        {
+          "year": 1,
+          "cover_pct": 31.903158301412276,
+          "basal_m2_ha": 31.284397567335617,
+          "stems_ha": 63.42402229532165
+        },
+        {
+          "year": 10,
+          "cover_pct": 31.745051145404968,
+          "basal_m2_ha": 29.43453811818484,
+          "stems_ha": 203.85171098318713
+        }
+      ]
+    },
+    {
+      "island": 1,
+      "future": 102,
+      "lift": "long",
+      "remove_birch": true,
+      "opening_relative_error": 0.015694928394390042,
+      "observations": [
+        {
+          "year": 0,
+          "cover_pct": 32.090840813614356,
+          "basal_m2_ha": 31.520968053768517,
+          "stems_ha": 46.191120705409354
+        },
+        {
+          "year": 1,
+          "cover_pct": 31.904547339021782,
+          "basal_m2_ha": 31.29023276178034,
+          "stems_ha": 63.4131716008772
+        },
+        {
+          "year": 10,
+          "cover_pct": 31.713410075092106,
+          "basal_m2_ha": 29.397817298288686,
+          "stems_ha": 204.1897957785088
+        }
+      ]
+    },
+    {
+      "island": 2,
+      "future": 101,
+      "lift": "intact",
+      "remove_birch": false,
+      "opening_relative_error": 0.0,
+      "observations": [
+        {
+          "year": 0,
+          "cover_pct": 55.67751692144621,
+          "basal_m2_ha": 26.734844599527868,
+          "stems_ha": 689.2954653371321
+        },
+        {
+          "year": 1,
+          "cover_pct": 56.54147088664132,
+          "basal_m2_ha": 27.0075810190631,
+          "stems_ha": 704.2194919278253
+        },
+        {
+          "year": 10,
+          "cover_pct": 65.27871057516785,
+          "basal_m2_ha": 29.733271766383773,
+          "stems_ha": 863.06801994302
+        }
+      ]
+    },
+    {
+      "island": 2,
+      "future": 102,
+      "lift": "intact",
+      "remove_birch": false,
+      "opening_relative_error": 0.0,
+      "observations": [
+        {
+          "year": 0,
+          "cover_pct": 55.67751692144621,
+          "basal_m2_ha": 26.734844599527868,
+          "stems_ha": 689.2954653371321
+        },
+        {
+          "year": 1,
+          "cover_pct": 56.554891492376804,
+          "basal_m2_ha": 27.02165533278064,
+          "stems_ha": 704.2120726495726
+        },
+        {
+          "year": 10,
+          "cover_pct": 65.25490800885004,
+          "basal_m2_ha": 29.706830841393256,
+          "stems_ha": 863.1778252611585
+        }
+      ]
+    },
+    {
+      "island": 2,
+      "future": 101,
+      "lift": "short",
+      "remove_birch": false,
+      "opening_relative_error": 0.002763095961931876,
+      "observations": [
+        {
+          "year": 0,
+          "cover_pct": 55.676562996285654,
+          "basal_m2_ha": 13.445299455443397,
+          "stems_ha": 4358.227089268756
+        },
+        {
+          "year": 1,
+          "cover_pct": 65.51607553146766,
+          "basal_m2_ha": 15.70806237721109,
+          "stems_ha": 4336.045227920228
+        },
+        {
+          "year": 10,
+          "cover_pct": 100.0,
+          "basal_m2_ha": 31.429320245295845,
+          "stems_ha": 4106.576448243115
+        }
+      ]
+    },
+    {
+      "island": 2,
+      "future": 102,
+      "lift": "short",
+      "remove_birch": false,
+      "opening_relative_error": 0.002763095961931876,
+      "observations": [
+        {
+          "year": 0,
+          "cover_pct": 55.676562996285654,
+          "basal_m2_ha": 13.445299455443397,
+          "stems_ha": 4358.227089268756
+        },
+        {
+          "year": 1,
+          "cover_pct": 65.5166759971055,
+          "basal_m2_ha": 15.70826598087768,
+          "stems_ha": 4336.014660493827
+        },
+        {
+          "year": 10,
+          "cover_pct": 100.0,
+          "basal_m2_ha": 31.432094384929584,
+          "stems_ha": 4106.814161918328
+        }
+      ]
+    },
+    {
+      "island": 2,
+      "future": 101,
+      "lift": "long",
+      "remove_birch": false,
+      "opening_relative_error": 0.01130688972768568,
+      "observations": [
+        {
+          "year": 0,
+          "cover_pct": 55.68130502302788,
+          "basal_m2_ha": 45.142251104401424,
+          "stems_ha": 262.6350308641975
+        },
+        {
+          "year": 1,
+          "cover_pct": 54.70836781738064,
+          "basal_m2_ha": 44.236530493654264,
+          "stems_ha": 279.139066951567
+        },
+        {
+          "year": 10,
+          "cover_pct": 49.82535205177728,
+          "basal_m2_ha": 38.39543536932392,
+          "stems_ha": 426.3514957264957
+        }
+      ]
+    },
+    {
+      "island": 2,
+      "future": 102,
+      "lift": "long",
+      "remove_birch": false,
+      "opening_relative_error": 0.01130688972768568,
+      "observations": [
+        {
+          "year": 0,
+          "cover_pct": 55.68130502302788,
+          "basal_m2_ha": 45.142251104401424,
+          "stems_ha": 262.6350308641975
+        },
+        {
+          "year": 1,
+          "cover_pct": 54.72272377727343,
+          "basal_m2_ha": 44.25073911121769,
+          "stems_ha": 279.1473765432099
+        },
+        {
+          "year": 10,
+          "cover_pct": 49.82606884750003,
+          "basal_m2_ha": 38.402172480482236,
+          "stems_ha": 425.9538224121558
+        }
+      ]
+    },
+    {
+      "island": 2,
+      "future": 101,
+      "lift": "intact",
+      "remove_birch": true,
+      "opening_relative_error": 0.0,
+      "observations": [
+        {
+          "year": 0,
+          "cover_pct": 32.07975802711448,
+          "basal_m2_ha": 18.50799844213517,
+          "stems_ha": 326.7945750237417
+        },
+        {
+          "year": 1,
+          "cover_pct": 32.938110652265934,
+          "basal_m2_ha": 18.81996669030253,
+          "stems_ha": 340.3065645773979
+        },
+        {
+          "year": 10,
+          "cover_pct": 42.07302047107611,
+          "basal_m2_ha": 21.882241194081782,
+          "stems_ha": 495.7959401709402
+        }
+      ]
+    },
+    {
+      "island": 2,
+      "future": 102,
+      "lift": "intact",
+      "remove_birch": true,
+      "opening_relative_error": 0.0,
+      "observations": [
+        {
+          "year": 0,
+          "cover_pct": 32.07975802711448,
+          "basal_m2_ha": 18.50799844213517,
+          "stems_ha": 326.7945750237417
+        },
+        {
+          "year": 1,
+          "cover_pct": 32.952277125997846,
+          "basal_m2_ha": 18.83479807045307,
+          "stems_ha": 340.3303062678063
+        },
+        {
+          "year": 10,
+          "cover_pct": 42.0407294514947,
+          "basal_m2_ha": 21.852480463485072,
+          "stems_ha": 495.79267568850895
+        }
+      ]
+    },
+    {
+      "island": 2,
+      "future": 101,
+      "lift": "short",
+      "remove_birch": true,
+      "opening_relative_error": 0.004393884911670253,
+      "observations": [
+        {
+          "year": 0,
+          "cover_pct": 32.07873971804699,
+          "basal_m2_ha": 9.097450785413665,
+          "stems_ha": 2377.2112416904083
+        },
+        {
+          "year": 1,
+          "cover_pct": 39.42694511277143,
+          "basal_m2_ha": 10.966747917294313,
+          "stems_ha": 2391.7370014245016
+        },
+        {
+          "year": 10,
+          "cover_pct": 84.15569245144118,
+          "basal_m2_ha": 25.656570523225067,
+          "stems_ha": 2503.69301994302
+        }
+      ]
+    },
+    {
+      "island": 2,
+      "future": 102,
+      "lift": "short",
+      "remove_birch": true,
+      "opening_relative_error": 0.004393884911670253,
+      "observations": [
+        {
+          "year": 0,
+          "cover_pct": 32.07873971804699,
+          "basal_m2_ha": 9.097450785413665,
+          "stems_ha": 2377.2112416904083
+        },
+        {
+          "year": 1,
+          "cover_pct": 39.42778010127871,
+          "basal_m2_ha": 10.96686903061286,
+          "stems_ha": 2391.749465811966
+        },
+        {
+          "year": 10,
+          "cover_pct": 84.15739695851349,
+          "basal_m2_ha": 25.656422888787244,
+          "stems_ha": 2503.9503205128203
+        }
+      ]
+    },
+    {
+      "island": 2,
+      "future": 101,
+      "lift": "long",
+      "remove_birch": true,
+      "opening_relative_error": 0.016127102138986937,
+      "observations": [
+        {
+          "year": 0,
+          "cover_pct": 32.09286785808103,
+          "basal_m2_ha": 31.670215941424,
+          "stems_ha": 44.414767331434
+        },
+        {
+          "year": 1,
+          "cover_pct": 31.903564661473144,
+          "basal_m2_ha": 31.43291028933821,
+          "stems_ha": 62.27860873694207
+        },
+        {
+          "year": 10,
+          "cover_pct": 31.745429691250592,
+          "basal_m2_ha": 29.55187300563189,
+          "stems_ha": 206.86431623931625
+        }
+      ]
+    },
+    {
+      "island": 2,
+      "future": 102,
+      "lift": "long",
+      "remove_birch": true,
+      "opening_relative_error": 0.016127102138986937,
+      "observations": [
+        {
+          "year": 0,
+          "cover_pct": 32.09286785808103,
+          "basal_m2_ha": 31.670215941424,
+          "stems_ha": 44.414767331434
+        },
+        {
+          "year": 1,
+          "cover_pct": 31.90567249115054,
+          "basal_m2_ha": 31.43516078000787,
+          "stems_ha": 62.281873219373225
+        },
+        {
+          "year": 10,
+          "cover_pct": 31.716017072228315,
+          "basal_m2_ha": 29.536637434828517,
+          "stems_ha": 206.4945394112061
+        }
+      ]
+    },
+    {
+      "island": 3,
+      "future": 101,
+      "lift": "intact",
+      "remove_birch": false,
+      "opening_relative_error": 0.0,
+      "observations": [
+        {
+          "year": 0,
+          "cover_pct": 54.79635308428173,
+          "basal_m2_ha": 26.636315144020855,
+          "stems_ha": 668.6687294798686
+        },
+        {
+          "year": 1,
+          "cover_pct": 55.64016570948025,
+          "basal_m2_ha": 26.896883347371126,
+          "stems_ha": 683.4672541904268
+        },
+        {
+          "year": 10,
+          "cover_pct": 64.23526849927057,
+          "basal_m2_ha": 29.475672145063037,
+          "stems_ha": 842.9092146189736
+        }
+      ]
+    },
+    {
+      "island": 3,
+      "future": 102,
+      "lift": "intact",
+      "remove_birch": false,
+      "opening_relative_error": 0.0,
+      "observations": [
+        {
+          "year": 0,
+          "cover_pct": 54.79635308428173,
+          "basal_m2_ha": 26.636315144020855,
+          "stems_ha": 668.6687294798686
+        },
+        {
+          "year": 1,
+          "cover_pct": 55.65235370523508,
+          "basal_m2_ha": 26.906665038244366,
+          "stems_ha": 683.4991143943321
+        },
+        {
+          "year": 10,
+          "cover_pct": 64.19845023383537,
+          "basal_m2_ha": 29.4305707665573,
+          "stems_ha": 842.9086746155175
+        }
+      ]
+    },
+    {
+      "island": 3,
+      "future": 101,
+      "lift": "short",
+      "remove_birch": false,
+      "opening_relative_error": 0.002817756336591999,
+      "observations": [
+        {
+          "year": 0,
+          "cover_pct": 54.79279594824366,
+          "basal_m2_ha": 13.46788646330446,
+          "stems_ha": 4153.068299637118
+        },
+        {
+          "year": 1,
+          "cover_pct": 64.41976821512596,
+          "basal_m2_ha": 15.693976102555862,
+          "stems_ha": 4132.679389148091
+        },
+        {
+          "year": 10,
+          "cover_pct": 100.0,
+          "basal_m2_ha": 31.148856392822253,
+          "stems_ha": 3929.530628996026
+        }
+      ]
+    },
+    {
+      "island": 3,
+      "future": 102,
+      "lift": "short",
+      "remove_birch": false,
+      "opening_relative_error": 0.002817756336591999,
+      "observations": [
+        {
+          "year": 0,
+          "cover_pct": 54.79279594824366,
+          "basal_m2_ha": 13.46788646330446,
+          "stems_ha": 4153.068299637118
+        },
+        {
+          "year": 1,
+          "cover_pct": 64.42064942747669,
+          "basal_m2_ha": 15.69449359293084,
+          "stems_ha": 4132.648878952825
+        },
+        {
+          "year": 10,
+          "cover_pct": 100.0,
+          "basal_m2_ha": 31.149134094448307,
+          "stems_ha": 3929.585169345084
+        }
+      ]
+    },
+    {
+      "island": 3,
+      "future": 101,
+      "lift": "long",
+      "remove_birch": false,
+      "opening_relative_error": 0.011382648532125008,
+      "observations": [
+        {
+          "year": 0,
+          "cover_pct": 54.79008670799518,
+          "basal_m2_ha": 44.67306997963581,
+          "stems_ha": 255.52990539139452
+        },
+        {
+          "year": 1,
+          "cover_pct": 53.815737829956426,
+          "basal_m2_ha": 43.7652229602316,
+          "stems_ha": 271.66088862968724
+        },
+        {
+          "year": 10,
+          "cover_pct": 48.93520022439997,
+          "basal_m2_ha": 37.888327691521006,
+          "stems_ha": 415.8099511836876
+        }
+      ]
+    },
+    {
+      "island": 3,
+      "future": 102,
+      "lift": "long",
+      "remove_birch": false,
+      "opening_relative_error": 0.011382648532125008,
+      "observations": [
+        {
+          "year": 0,
+          "cover_pct": 54.79008670799518,
+          "basal_m2_ha": 44.67306997963581,
+          "stems_ha": 255.52990539139452
+        },
+        {
+          "year": 1,
+          "cover_pct": 53.8335947369287,
+          "basal_m2_ha": 43.781158978122924,
+          "stems_ha": 271.67492871954386
+        },
+        {
+          "year": 10,
+          "cover_pct": 48.935298291831984,
+          "basal_m2_ha": 37.88790897893296,
+          "stems_ha": 416.54867591152583
+        }
+      ]
+    },
+    {
+      "island": 3,
+      "future": 101,
+      "lift": "intact",
+      "remove_birch": true,
+      "opening_relative_error": 0.0,
+      "observations": [
+        {
+          "year": 0,
+          "cover_pct": 31.30974892652783,
+          "basal_m2_ha": 18.430980947707894,
+          "stems_ha": 310.49955719716604
+        },
+        {
+          "year": 1,
+          "cover_pct": 32.14732451095025,
+          "basal_m2_ha": 18.730641770691886,
+          "stems_ha": 323.93376317608437
+        },
+        {
+          "year": 10,
+          "cover_pct": 41.095800849717754,
+          "basal_m2_ha": 21.62567494292159,
+          "stems_ha": 479.4963387765682
+        }
+      ]
+    },
+    {
+      "island": 3,
+      "future": 102,
+      "lift": "intact",
+      "remove_birch": true,
+      "opening_relative_error": 0.0,
+      "observations": [
+        {
+          "year": 0,
+          "cover_pct": 31.30974892652783,
+          "basal_m2_ha": 18.430980947707894,
+          "stems_ha": 310.49955719716604
+        },
+        {
+          "year": 1,
+          "cover_pct": 32.15476826414252,
+          "basal_m2_ha": 18.737818194207083,
+          "stems_ha": 323.95131328840506
+        },
+        {
+          "year": 10,
+          "cover_pct": 41.04764988007148,
+          "basal_m2_ha": 21.574542807832767,
+          "stems_ha": 479.51199887679275
+        }
+      ]
+    },
+    {
+      "island": 3,
+      "future": 101,
+      "lift": "short",
+      "remove_birch": true,
+      "opening_relative_error": 0.004530834918086534,
+      "observations": [
+        {
+          "year": 0,
+          "cover_pct": 31.30656255049712,
+          "basal_m2_ha": 9.116374125986948,
+          "stems_ha": 2198.032227406255
+        },
+        {
+          "year": 1,
+          "cover_pct": 38.393355044832994,
+          "basal_m2_ha": 10.944909182276591,
+          "stems_ha": 2212.7073613271127
+        },
+        {
+          "year": 10,
+          "cover_pct": 81.46948450565534,
+          "basal_m2_ha": 25.24904689188586,
+          "stems_ha": 2330.2218334197337
+        }
+      ]
+    },
+    {
+      "island": 3,
+      "future": 102,
+      "lift": "short",
+      "remove_birch": true,
+      "opening_relative_error": 0.004530834918086534,
+      "observations": [
+        {
+          "year": 0,
+          "cover_pct": 31.30656255049712,
+          "basal_m2_ha": 9.116374125986948,
+          "stems_ha": 2198.032227406255
+        },
+        {
+          "year": 1,
+          "cover_pct": 38.39455109942838,
+          "basal_m2_ha": 10.9454902003343,
+          "stems_ha": 2212.7065513219286
+        },
+        {
+          "year": 10,
+          "cover_pct": 81.46668005465638,
+          "basal_m2_ha": 25.247336514065086,
+          "stems_ha": 2330.135972870227
+        }
+      ]
+    },
+    {
+      "island": 3,
+      "future": 101,
+      "lift": "long",
+      "remove_birch": true,
+      "opening_relative_error": 0.016417415736356716,
+      "observations": [
+        {
+          "year": 0,
+          "cover_pct": 31.30149183985039,
+          "basal_m2_ha": 31.193248686713154,
+          "stems_ha": 41.00084240539139
+        },
+        {
+          "year": 1,
+          "cover_pct": 31.114070358270773,
+          "basal_m2_ha": 30.95997196680447,
+          "stems_ha": 58.33873336789355
+        },
+        {
+          "year": 10,
+          "cover_pct": 30.958784887934996,
+          "basal_m2_ha": 29.071542516389083,
+          "stems_ha": 199.30123552790738
+        }
+      ]
+    },
+    {
+      "island": 3,
+      "future": 102,
+      "lift": "long",
+      "remove_birch": true,
+      "opening_relative_error": 0.016417415736356716,
+      "observations": [
+        {
+          "year": 0,
+          "cover_pct": 31.30149183985039,
+          "basal_m2_ha": 31.193248686713154,
+          "stems_ha": 41.00084240539139
+        },
+        {
+          "year": 1,
+          "cover_pct": 31.11897931948528,
+          "basal_m2_ha": 30.96281063978358,
+          "stems_ha": 58.342513392085706
+        },
+        {
+          "year": 10,
+          "cover_pct": 30.946400864173356,
+          "basal_m2_ha": 29.060598646349952,
+          "stems_ha": 199.99594997407982
+        }
+      ]
+    }
+  ]
+}
