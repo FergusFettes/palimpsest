@@ -4,6 +4,8 @@ Runs separate land models together as one world, takes commands from players and
 live. Trees come from [weald](https://github.com/FergusFettes/weald), pinned to a commit in `pyproject.toml`; ground from [wold](https://github.com/FergusFettes/wold), on PyPI as `wold-ground`; and deer from [wights](https://github.com/FergusFettes/wights), which is optional: `uv sync --extra deer`. Without it worlds have no deer or wolves.
 It holds no biology or hydrology of its own.
 
+[Winnow](winnow/README.md) asks what a smaller world must remember to reproduce the larger one.
+
 ```sh
 uv run palimpsest serve                                   # http://127.0.0.1:8795, this machine only
 uv run palimpsest record my-run --years 200 --clearer     # run without the page and save

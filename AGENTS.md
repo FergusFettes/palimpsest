@@ -31,3 +31,7 @@ uv run palimpsest provenance    # regenerates docs/numbers.md from records.yaml
 - Put upstream/coupled dev upgrades on a named `integration` profile; keep the release default pinned until paired coupled checks pass.
 - Single-commit `building` probes during exploration (no binding stop-guillotines); strict two-commit pre-registered forecast → result for Tier-2/3 confirmation and default changes.
 - Original verdicts stay verbatim; log revised thresholds/metrics as exploratory until tested prospectively.
+
+## Winnow
+
+[Winnow](winnow/README.md) has its own research agenda. Preserve its active questions during routine model work. When assigned to Winnow, work on the named decision until its stop date or a finding, then record the outcome. Keep calibration and species fixes in their home projects. Read the agenda before opening a new question.
