@@ -24,7 +24,7 @@ Keep at most two investigations live. Each gets a decision and a stop date befor
 
 | Investigation | Decision | Stop by (UTC) | State |
 |---|---|---|---|
-| Forest memory | Should we test saving stand structure alongside crown area? | 2026-12-30 | Open |
+| [Forest memory](forest_memory/) | Should we test saving stand structure alongside crown area? | 2026-12-30 | Open |
 
 ## Questions waiting their turn
 
