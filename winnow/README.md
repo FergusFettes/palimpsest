@@ -24,9 +24,11 @@ Keep at most two investigations live. Each gets a decision and a stop date befor
 
 | Investigation | Decision | Stop by (UTC) | State |
 |---|---|---|---|
-| [Forest memory](forest_memory/) | Should we test saving stand structure alongside crown area? | 2026-12-30 | Open |
+| [Forest memory](forest_memory/) | Should we test saving stand structure alongside crown area? | 2026-12-30 | Closed |
 
 ## Questions waiting their turn
+
+- **Stand structure.** [Three island forests](forest_memory/) opened with nearly the same cover and diverged over a decade. Does keeping stem count by species as well as crowns narrow the gap?
 
 - **Weather and succession.** Compare ordered years, shuffled years and a repeated mean year. Which changes recruitment even when mean growth survives? Preserve within-year weather in the shuffle.
 - **Functional types.** First share traits, then pool populations while conserving seed supply. Do the same groups survive drought and browsing?
