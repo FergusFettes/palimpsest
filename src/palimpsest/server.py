@@ -46,6 +46,18 @@ def _reach(path: Path, _: int) -> dict:
     return dict(box=[k["west"], k["north"] - k["ny"] * k["cell_m"], k["west"] + k["nx"] * k["cell_m"], k["north"]], cell_m=k["cell_m"], begins=int(h.years[0]), ends=int(h.years[-1]))
 
 
+def raised(h: History) -> History:
+    """A fine run that kept no heights, given today's from the 50 m map to shade it by: the 1 km ground would draw a step at every kilometre."""
+    k = h.head
+    if h.elevation is None and k["cell_m"] < 1000:
+        from .models.cuts import heights
+
+        z = heights((k["west"], k["north"] - k["ny"] * k["cell_m"], k["west"] + k["nx"] * k["cell_m"], k["north"]), k["cell_m"])
+        if z is not None and np.isfinite(z).any():
+            h.elevation = np.nan_to_num(z).reshape(-1)[h.cell].round().astype("<i2")
+    return h
+
+
 class Hub:
     def __init__(self, root: Path):
         self.root, self.open, self.lock, self.britain, self.kept = root, {}, threading.Lock(), None, {}
@@ -83,7 +95,7 @@ class Hub:
         path = self.root / FOLDER / f"{name}.npz"
         when = path.stat().st_mtime_ns
         if self.kept.get(name, {}).get("when") != when:
-            self.kept[name] = {"when": when, "run": History(path), "means": {}}
+            self.kept[name] = {"when": when, "run": raised(History(path)), "means": {}}
         return self.kept[name]
 
     def means(self, name, keys: list[str]) -> dict:

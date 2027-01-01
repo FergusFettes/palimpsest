@@ -50,6 +50,21 @@ def test_a_mean_over_some_cells_and_the_height_for_shading(tmp_path):
     assert h.means(["depth"], np.array([1, 0, 1, 0], bool)) == {"depth": [1, 3]}  # each year only one of the two is land
 
 
+def test_a_fine_run_without_heights_is_given_them(tmp_path, monkeypatch):
+    from palimpsest.models import cuts
+    from palimpsest.server import raised
+
+    boxes = []
+    monkeypatch.setattr(cuts, "heights", lambda box, cell_m: boxes.append((box, cell_m)) or np.array([[10.4, 20, np.nan], [40, 50, 60]]))
+    write(tmp_path / "fine.npz", cell_m=100)
+    write(tmp_path / "coarse.npz")
+    write(tmp_path / "own.npz", cell_m=100, elevation=np.ones((2, 3)))
+    assert raised(History(tmp_path / "fine.npz")).elevation.tolist() == [10, 20, 0, 50]
+    assert raised(History(tmp_path / "coarse.npz")).elevation is None
+    assert raised(History(tmp_path / "own.npz")).elevation.tolist() == [1, 1, 1, 1]
+    assert boxes == [((1000, 4800, 1300, 5000), 100)]
+
+
 def test_events_are_kept_oldest_first_and_checked(tmp_path):
     p, row = tmp_path / "x.npz", dict(bp=100, east=2500, north=4500, kind="Herd founded", text="Twelve red deer")
     write(p)

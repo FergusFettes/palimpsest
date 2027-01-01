@@ -69,27 +69,29 @@ export function spots(list: Spot["runs"]): Spot[] {
 /** The picture a run has for a year, and whether the year lies before its first or after its last. */
 export function frameAt(h: Head, year: number) { const k = h.years_bp.findIndex((y) => y <= year); return { frame: k < 0 ? h.years_bp.length - 1 : k, out: year > h.years_bp[0] ? "begins" : year < h.years_bp.at(-1)! ? "ended" : "" }; }
 
-/** How light each cell is, with the sun in the north-west. */
-function lit(cell: Int32Array, nx: number, z: (x: number, y: number) => number) {
+/** How light each cell is, with the sun in the north-west. Small cells are steeper than large ones, so they need less height between them for the same shade, though not in full proportion, or every hillside would be at the darkest. */
+function lit(cell: Int32Array, nx: number, cell_m: number, z: (x: number, y: number) => number) {
+  const full = 1100 * Math.sqrt(Math.min(1, cell_m / 1000));
   return Float32Array.from(cell, (v) => {
     const x = v % nx, y = (v / nx) | 0, m = z(x, y), or = (k: number) => (Number.isNaN(k) ? m : k), d = or(z(x + 1, y)) - or(z(x - 1, y)) + or(z(x, y + 1)) - or(z(x, y - 1));
-    return 1 - Math.max(-0.16, Math.min(0.26, d / 1100));
+    return 1 - Math.max(-0.16, Math.min(0.26, d / full));
   });
 }
 
 export function open(name: string): Promise<Run> {
   if (!runs.has(name)) runs.set(name, (async () => {
-    const [r, g, pollen] = await Promise.all([bin<Head>("/history", { name }), ground(), ask<Pollen | null>("/history-pollen", { name }).catch(() => null)]), h = r!.h, n = h.cells;
+    const [r, g, high, pollen] = await Promise.all([bin<Head>("/history", { name }), ground(), heights(), ask<Pollen | null>("/history-pollen", { name }).catch(() => null)]), h = r!.h, n = h.cells;
     for (const a of h.layers) { a.ramp = LAYERS[a.key] ?? a.ramp; a.colours = a.labels?.map((l, i) => KINDS[l] ?? a.colours![i]); }
     const bytes = r!.take(4 * n), cell = new Int32Array(bytes.slice().buffer), land = r!.take(n * h.years_bp.length), own = h.elevation ? new Int16Array(r!.take16(n).buffer) : null;
     const at = new Int32Array(h.nx * h.ny).fill(-1);
     cell.forEach((v, i) => (at[v] = i));
     const z = (x: number, y: number) => {
       if (own) { const i = x < 0 || y < 0 || x >= h.nx || y >= h.ny ? -1 : at[y * h.nx + x]; return i < 0 ? NaN : own[i]; }
+      if (h.cell_m < 1000) return high((h.west + (x + 0.5) * h.cell_m) / 1000, (h.north - (y + 0.5) * h.cell_m) / 1000);
       const c = Math.floor((h.west + (x + 0.5) * h.cell_m - g.x0) / 1000), k = Math.floor((g.y1 - h.north + (y + 0.5) * h.cell_m) / 1000);
       return c < 0 || k < 0 || c >= g.nx || k >= g.ny ? 100 : g.z[k * g.nx + c];
     };
-    return { name, h, cell, land, at, shade: lit(cell, h.nx, z), data: new Map(), means: {}, over: "", pollen };
+    return { name, h, cell, land, at, shade: lit(cell, h.nx, h.cell_m, z), data: new Map(), means: {}, over: "", pollen };
   })());
   runs.get(name)!.catch(() => runs.delete(name));
   return runs.get(name)!;
@@ -125,7 +127,7 @@ export const oldLand = () => (old ??= bin<Old["h"]>("/old-land").then((r) => {
   const { h } = r, n = h.cells, wide = Math.ceil(h.years_bp.length / 8), cell = new Int32Array(r.take(4 * n).slice().buffer), z = new Int16Array(r.take16(n).buffer), bits = r.take(n * wide);
   const canvas = Object.assign(document.createElement("canvas"), { width: h.nx, height: h.ny }), at = new Int32Array(h.nx * h.ny).fill(-1);
   cell.forEach((v, i) => (at[v] = i));
-  const shade = lit(cell, h.nx, (x, y) => { const i = x < 0 || y < 0 || x >= h.nx || y >= h.ny ? -1 : at[y * h.nx + x]; return i < 0 ? NaN : z[i]; });
+  const shade = lit(cell, h.nx, h.cell_m, (x, y) => { const i = x < 0 || y < 0 || x >= h.nx || y >= h.ny ? -1 : at[y * h.nx + x]; return i < 0 ? NaN : z[i]; });
   return { h, cell, at, shade, bits, wide, canvas, drawn: "" };
 }).catch((e) => { old = null; throw e; }));
 const when = (o: Old, year: number) => { const k = o.h.years_bp.findIndex((y) => y <= year); return k < 0 ? o.h.years_bp.length - 1 : k; };
