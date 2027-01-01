@@ -118,22 +118,45 @@ export class Atlas {
   }
   world(made) {
     this.made = made; const {nx, ny, cell, elev, land, around, rivers, names, origin} = made;
-    Object.assign(this, {nx, ny, cell, W: nx * cell, H: ny * cell, elev, around, origin, names: names || []});
+    Object.assign(this, {nx, ny, cell, W: nx * cell, H: ny * cell, elev, land, around, origin, names: names || []});
     this.put("uElev", nx, ny, "f", elev); this.put("uLand", nx, ny, "r", land);
     if (around) { this.put("uCE", around.nx, around.ny, "f", around.elev); this.put("uCL", around.nx, around.ny, "r", around.land); }
     const s = []; for (let y = 1; y < ny - 1; y += 2) for (let x = 1; x < nx - 1; x += 2) { const i = y * nx + x; if (land[i] > 127) s.push(Math.hypot(elev[i + 1] - elev[i - 1], elev[i + nx] - elev[i - nx]) / 2 / cell); }
     s.sort((a, b) => a - b); this.ex = Math.max(1, Math.min(12, .32 / Math.max(.01, s[s.length * .9 | 0] || .1)));
-    const ox = around ? around.x : 0, oy = around ? around.y : 0, bins = new Map(), long = new Map();
+    const ox = around ? around.x : 0, oy = around ? around.y : 0, bins = new Map(), long = new Map(), lines = [];
     for (const r of rivers || []) {
       const p = r.p; if (r.n) { const l = long.get(r.n), d = Math.hypot(p[0] - p[p.length - 2], p[1] - p[p.length - 1]); if (!l || d > l.d) long.set(r.n, {n: r.n, d, km: r.km, x: (p[0] + p[p.length - 2]) / 2 - ox, y: (p[1] + p[p.length - 1]) / 2 - oy, a: Math.atan2(p[p.length - 1] - p[1], p[p.length - 2] - p[0])}); }
-      if (r.lake || (!r.w && r.km > 1000)) continue; // a side channel of a great river, with no flow of its own
+      if (!r.w && r.km > 1000) continue; // a side channel of a great river, with no flow of its own
       const wide = r.w || 1.3 * Math.max(r.km, .5) ** .45, b = Math.round(Math.log2(Math.max(wide, .7)) * 3); let q = bins.get(b); if (!q) bins.set(b, q = new Path2D());
-      q.moveTo(p[0] - ox, p[1] - oy); for (let i = 2; i < p.length; i += 2) q.lineTo(p[i] - ox, p[i + 1] - oy);
+      const at = p.map((v, i) => v - (i % 2 ? oy : ox));
+      for (const d of r.lake ? this.dry(at) : [at]) { lines.push({r, p: d}); q.moveTo(d[0], d[1]); for (let i = 2; i < d.length; i += 2) q.lineTo(d[i], d[i + 1]); }
     }
     this.rivers = [...bins].sort((a, b) => a[0] - b[0]).map(([b, path]) => ({w: 2 ** (b / 3), path}));
-    this.links = (rivers || []).filter(r => !r.lake).map(r => { const p = r.p.map((v, i) => v - (i % 2 ? oy : ox)), X = p.filter((_, i) => !(i % 2)), Y = p.filter((_, i) => i % 2); return {r, p, a: Math.min(...X), b: Math.max(...X), c: Math.min(...Y), d: Math.max(...Y)}; });
+    this.links = lines.map(({r, p}) => { const X = p.filter((_, i) => !(i % 2)), Y = p.filter((_, i) => i % 2); return {r, p, a: Math.min(...X), b: Math.max(...X), c: Math.min(...Y), d: Math.max(...Y)}; });
     this.riverNames = [...long.values()].sort((a, b) => b.km - a.km);
     this.under = null; this.fit();
+  }
+  /** Whether the map shows water at a place: the same smooth shore that the shader draws. */
+  wet(x, y) {
+    const a = this.around, inn = x >= 0 && y >= 0 && x < this.W && y < this.H;
+    if (!inn && !a) return true;
+    const [T, nx, ny, u, v] = inn ? [this.land, this.nx, this.ny, x / this.cell, y / this.cell] : [a.land, a.nx, a.ny, (x + a.x) / 1000, (y + a.y) / 1000];
+    const i = Math.floor(u - .5), j = Math.floor(v - .5), k = (t) => [(1 - t) ** 3, 3 * t ** 3 - 6 * t * t + 4, 3 * (1 - t) ** 3 - 6 * (1 - t) ** 2 + 4, t ** 3], X = k(u - .5 - i), Y = k(v - .5 - j), on = (q, n) => Math.max(0, Math.min(n - 1, q));
+    let s = 0; for (let q = 0; q < 4; q++) for (let p = 0; p < 4; p++) s += X[p] * Y[q] * T[on(j + q - 1, ny) * nx + on(i + p - 1, nx)];
+    return s / 36 < 127.5;
+  }
+  /** The parts of a line through a mapped lake that lie outside the lake as drawn, which may be smaller: the model has dammed lakes at their old size. Each runs on to the shore. */
+  dry(p) {
+    const out = []; let now = null, last = null;
+    for (let i = 2; i < p.length; i += 2) {
+      const a = p[i - 2], b = p[i - 1], u = p[i] - a, v = p[i + 1] - b, n = Math.max(1, Math.ceil(Math.hypot(u, v) / 25));
+      for (let k = i > 2 ? 1 : 0; k <= n; k++) {
+        const x = a + u * k / n, y = b + v * k / n;
+        if (this.wet(x, y)) { if (now) { now.push(x, y); now = null; } } else { if (!now) out.push(now = last ? [...last] : []); now.push(x, y); }
+        last = [x, y];
+      }
+    }
+    return out.filter(d => d.length > 2);
   }
   size() { const r = Math.min(2, devicePixelRatio || 1), w = this.el.clientWidth, h = this.el.clientHeight; for (const c of [this.el, this.top]) if (c.width !== Math.round(w * r) || c.height !== Math.round(h * r)) { c.width = Math.round(w * r); c.height = Math.round(h * r); } return {r, w, h}; }
   fit() { const w = this.el.clientWidth, h = this.el.clientHeight; this.min = Math.min(w / this.W, h / this.H) * (this.around ? .62 : .5); this.cam = {x: this.W / 2, y: this.H / 2, s: Math.min(w / this.W, h / this.H) * .94}; this.draw(); }
