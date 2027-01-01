@@ -128,6 +128,6 @@ skipped:
 tests:
   text: Our numbers are read from the model as it runs now. {A} {one} in the open, with nothing holding it back.
 # weald's traits of a tree that nothing in our worlds reads.
-unused: [kligha, cast, lc, max_age, gdd5min_est, alpha_min, ntol, est_max, soil_yr, root_depth, ellenberg_r, kddmin, cpa_a1, cpa_b1, cpa_a2, cpa_b2, fol_a1max, fol_a1min, fol_a2, fol_c1, tcmax_est, sat_lim, root_beta, sat_growth, sat_lim_repeated, very_poor_esc]
+unused: [kligha, cast, lc, max_age, gdd5min_est, alpha_min, ntol, est_max, soil_yr, root_depth, ellenberg_r, kddmin, cpa_a1, cpa_b1, cpa_a2, cpa_b2, fol_a1max, fol_a1min, fol_a2, fol_c1, tcmax_est, sat_lim, root_beta, sat_growth, sat_lim_repeated, very_poor_esc, flood_entry_min]
 floods: {rates.FLOOD_FULL: "flood at which harm is full | days a year", rates.FLOOD_HAZARD: "deaths then, of a tree that bears no water | a year"}
 fires: {fire_f: "how high a fire of a strength scorches", bark_slope: "bark for each cm of trunk | cm", bark_0: "bark of the thinnest trunk | cm"}
