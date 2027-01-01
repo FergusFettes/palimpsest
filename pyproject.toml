@@ -32,7 +32,7 @@ build-backend = "uv_build"
 module-name = "palimpsest"
 
 [tool.uv.sources]
-weald = { git = "https://github.com/FergusFettes/weald", rev = "94a7885a36b5b202ef6c35477204d47ac8d44a1d" }
+weald = { git = "https://github.com/FergusFettes/weald", rev = "974b938f8062c94ac40982d67124fc827eb35d34" }
 wights = { git = "https://github.com/FergusFettes/wights", rev = "2d8adf9bf5ea334f33572c7036de1aa5638ea3cc" }
 
 [tool.pytest.ini_options]
