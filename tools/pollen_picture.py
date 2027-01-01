@@ -7,7 +7,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parents[1] / "checks"))
-from woods import TREES, counted, shed  # noqa: E402
+from woods import TREES, counted, kept_back, shed  # noqa: E402
 
 INK, SOFT, GRID = "#0b0b0b", "#52514e", "#e1e0d9"
 
@@ -17,7 +17,9 @@ class Files:
 
 
 def main(out):
-    rows, seen = counted(Path(__file__).parents[1] / "checks/data/pollen_england.csv")
+    file = Path(__file__).parents[1] / "checks/data/pollen_england.csv"
+    rows, seen = counted(file)
+    print(kept_back(file))
     lines = {"counted": (seen, INK, 2.4), "joined history": (shed("weald-on-wold", rows, Files()), "#2a78d6", 2), "landsim": (shed("landsim-forest", rows, Files()), "#eb6834", 1.4)}
     spans = sorted({r["bp"] for r in rows}, reverse=True)
     fig, axes = plt.subplots(2, 4, figsize=(13, 6.6), sharex=True, sharey=True)

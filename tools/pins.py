@@ -14,7 +14,9 @@ from checks import woods  # noqa: E402
 
 
 def main(names):
-    rows, seen = woods.counted(HERE / "checks/data/pollen_england.csv")
+    file = HERE / "checks/data/pollen_england.csv"
+    rows, seen = woods.counted(file)
+    print(woods.kept_back(file))
     for name in names:
         made, sites = woods.shed(name, rows, SimpleNamespace(files={})), {}
         for r, a, b, miss in zip(rows, seen, made, woods.apart(seen, made), strict=True):
