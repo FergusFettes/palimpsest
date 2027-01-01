@@ -2,6 +2,7 @@
 
 import csv
 import hashlib
+import math
 from pathlib import Path
 
 import numpy as np
@@ -16,11 +17,31 @@ WIND, SPREAD, POWER, BASIN, FAR = 3.0, 75.2, 0.125, 0.1, 100  # m/s; Prentice's 
 RUNS = Path(__file__).parents[1] / "runs/histories"
 STEP, LEAST, BLOCK = 500, 100, 50_000  # years; tree grains for a mix to count; m
 
+# landsim's holdout of tree pollen: 1-degree squares by their south-west corner (longitude, latitude), and its sites in our file. Never to choose, start, seed or score by.
+KEPT_SQUARES = {(-10, 53), (-9, 52), (-7, 53), (-7, 54), (-7, 58), (-6, 56), (-6, 58), (-5, 57), (-4, 52), (-4, 56), (-3, 52), (-1, 51), (-1, 53), (0, 51)}
+KEPT_SITES = {"Horton Quarry", "William King Flour Mill", "Cookley", "Beckton", "Hornchurch marshes", "Aveley marshes", "Tilbury Fort", "King's Pool", "The Dowels Walland marsh"}
+
+
+def is_kept(site, lon, lat):
+    return site in KEPT_SITES or (math.floor(float(lon)), math.floor(float(lat))) in KEPT_SQUARES
+
+
+def _split(path):
+    """(open rows, names of the sites kept back). A row is open only if its name, its place and its own mark all say so."""
+    with open(path, newline="") as f:
+        rows = list(csv.DictReader(f))
+    kept = {r["site"] for r in rows if r["kept"] != "0" or is_kept(r["site"], r["lon"], r["lat"])}
+    return [r for r in rows if r["site"] not in kept], sorted(kept)
+
+
+def kept_back(path):
+    """What `counted` leaves out, in words."""
+    return f"{len(_split(path)[1])} sites of landsim's holdout left out"
+
 
 def counted(path):
-    """(rows, share of each tree) of every site and 500 years with enough grains."""
-    with open(path, newline="") as f:
-        rows = [r for r in csv.DictReader(f) if sum(float(r[t]) for t in TREES) >= LEAST]
+    """(rows, share of each tree) of every open site and 500 years with enough grains."""
+    rows = [r for r in _split(path)[0] if sum(float(r[t]) for t in TREES) >= LEAST]
     n = np.array([[float(r[t]) for t in TREES] for r in rows])
     return [dict(site=r["site"], at=(float(r["east"]), float(r["north"])), bp=int(r["from_bp"]), block=(int(float(r["east"]) // BLOCK), int(float(r["north"]) // BLOCK))) for r in rows], n / n.sum(1, keepdims=True)
 

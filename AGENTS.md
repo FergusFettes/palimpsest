@@ -18,11 +18,12 @@ uv run palimpsest provenance    # regenerates docs/numbers.md from records.yaml
 
 ## Data tiers (check the exposure ledger before opening anything)
 
-- **Tier 1 (`dev-panel`, open & reusable — label results `building`):** England 37 Neotoma pollen sites (`c3_1`, `c3_2`), England 2009–2021 & Scotland 2009–2020 fire records (`c1_3`, `c1_4`).
+- **Tier 1 (`dev-panel`, open & reusable — label results `building`):** 28 Neotoma pollen sites of England (`c3_1`, `c3_2`), England 2009–2021 & Scotland 2009–2020 fire records (`c1_3`, `c1_4`).
 - **Tier 2 (`shut-confirmation` — DO NOT open until Tier 1 clears and candidate + analysis are frozen):**
   - Unlooked-at annual burned-area record (`c1_5`)
   - Wohlgemuth & Kramer 2015 Table 2; arXiv 2612.23307 (`docs/parked.md`)
 - **Tier 3 (`sealed-release` — sacred, release-only):**
+  - Nine pollen sites of England in landsim's holdout (`KEPT_SITES`, `checks/woods.py`): rows marked `kept`, which `counted` leaves out. Results of 3.1 and 3.2 from before 1 January 2027 scored on them
   - Scotland, Wales, Ireland, Man pollen + Birks arrival dates (`c3_4`)
   - Kept pinewood **observations** (e.g. Loch Arkaig, Glen Mallie). *Note:* synthetic parameter-sensitivity runs whose bounding box overlaps these coordinates do **not** breach the seal as long as zero pinewood observations are read.
 
