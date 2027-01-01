@@ -67,6 +67,7 @@ class App {
   kind = $state(0); // of the ground plants; 0 is all of them
   most: Record<string, number> = {}; // the most yet seen in each layer of ground plants
   solo = $state<number | null>(null);
+  lit = $state<string | null>(null); // the one tree picked out on the map, by its name in small letters; in finished runs too
   show = $state<Show>({ rivers: true, names: true, contours: true, relief: true, cells: false, deer: true });
   crown = $state(+(localStorage.trees ?? 4)); // how a tree is drawn
   backdrop = $state(false);
@@ -476,11 +477,17 @@ class App {
     if (on && this.other === this.view) this.other = this.view === "forest" ? "height" : "forest";
   }
 
+  /** A click on a species: in the views of one species it chooses which, elsewhere it picks the tree out on the map. */
   alone(species: number) {
-    if (this.view === "stops") { this.solo = species; return; }
-    const off = this.solo === species && this.view === "basal";
-    this.solo = off ? null : species;
-    this.setView(off ? "forest" : "basal");
+    if (this.view === "stops") this.solo = species;
+    else if (this.view === "basal") { this.solo = this.solo === species ? null : species; paint(); }
+    else this.light(this.W!.detail.labels[species]);
+  }
+  /** Pick one tree out in its own colour, the others grey; the same one again lets go. */
+  light(name: string | null) {
+    this.lit = name === this.lit ? null : name;
+    if (!this.W || !this.E) return;
+    if (this.lit && this.view !== "forest" && !(this.split && this.other === "forest")) this.setView("forest"); else paint();
   }
 
   overlay(k: keyof Show, on: boolean) {

@@ -49,7 +49,7 @@
     else if (e.key === "h") { const on = !(app.left || app.right); app.left = app.right = on; }
     else if (e.key === "0") app.map.fit();
     else if (e.key === "b") nav.leave();
-    else if (e.key === "Escape") { if (herder.chosen) herder.drop(); else if (app.tool !== "look") app.setTool("look"); else app.pick = null; }
+    else if (e.key === "Escape") { if (herder.chosen) herder.drop(); else if (app.tool !== "look") app.setTool("look"); else if (app.lit) app.light(null); else app.pick = null; }
   }
 
   function save(name: string) {

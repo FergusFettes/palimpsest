@@ -42,7 +42,7 @@
     <div id="ends"><small>{fmt(ends[0], digits)}</small><small>{l.agg === "sum" && month < 0 ? `${l.unit} a year` : l.unit}</small><small>{fmt(ends[1], digits)}</small></div>
   {:else}
     {#if l.key === "stops"}<select aria-label="Species" value={app.solo} onchange={(e) => { app.solo = +e.currentTarget.value; e.currentTarget.blur(); }}>{#each W.detail.labels as t, k (t)}<option value={k}>{cap(t)}</option>{/each}</select>{#if app.year < app.asked}<small>As in {app.tell(app.asked)}, not the year on show</small>{/if}{/if}
-    <div id="swatches">{#each swatches as [t, c], i (i)}<span><i style:background={c}></i>{cap(t)}</span>{/each}{#if holes}<span>{l.key === "stops" ? "Hatched: no ground for trees" : "Hatched: no data"}</span>{/if}</div>
+    <div id="swatches">{#each swatches as [t, c], i (i)}{#if l.key === "forest"}<button class={{ faint: app.lit && app.lit !== t }} aria-pressed={app.lit === t} title="Pick out on the map" onclick={() => app.light(t)}><i style:background={c}></i>{cap(t)}</button>{:else}<span><i style:background={c}></i>{cap(t)}</span>{/if}{/each}{#if holes}<span>{l.key === "stops" ? "Hatched: no ground for trees" : "Hatched: no data"}</span>{/if}</div>
   {/if}
   {#if l.kinds}<div id="kinds">{#each l.kinds as k, i (k)}<button class="tab" aria-pressed={app.kind === i} onclick={() => app.setKind(i)}>{cap(k)}</button>{/each}</div>{/if}
   {#if l.months}
@@ -51,5 +51,5 @@
       <button class="yr" title="The whole year" aria-pressed={month < 0} onclick={() => turn(-1)}>Year</button>
     </div>
   {/if}
-  <p id="ktext">{l.text}</p>
+  <p id="ktext">{l.key === "forest" && app.lit ? `${cap(app.lit)} has a mark wherever it stands, and more the larger its part. The other trees are grey.` : l.text}</p>
 </section>

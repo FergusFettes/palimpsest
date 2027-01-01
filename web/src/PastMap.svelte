@@ -1,5 +1,6 @@
 <script lang="ts">
   import { untrack, type Snippet } from "svelte";
+  import { app } from "./app.svelte";
   import FindPlace, { type Found } from "./FindPlace.svelte";
   import { nav } from "./nav.svelte";
   import Here from "./Here.svelte";
@@ -8,7 +9,7 @@
   import Strip from "./Strip.svelte";
   import Through from "./Through.svelte";
   import Pinned from "./Pinned.svelte";
-  import { DIFF, draw, drawLess, floor, layer, less, line as history, means, oldAt, oldLand, oldPicture, read, small, type Entry, type Event, type Run, type Spot as Ground } from "./playback";
+  import { DIFF, draw, drawLess, drawLit, floor, layer, less, line as history, means, oldAt, oldLand, oldPicture, read, small, type Entry, type Event, type Run, type Spot as Ground } from "./playback";
   import { RAMPS } from "./ramps";
   import { fmt, sum, toRef, words } from "./util";
 
@@ -36,6 +37,18 @@
     failed = "";
     layer(r, l).then((d) => { if (id === run.name + "/" + key) { data = d; of = id; } }).catch((e: Error) => (failed = e.message));
   });
+  // one tree picked out of the map of leading trees
+  const litLayer = $derived(app.lit && key === "lead" ? shares.find((l) => l.label.toLowerCase() === app.lit) ?? null : null);
+  let lone = $state.raw<{ of: string; d: Awaited<ReturnType<typeof layer>> } | null>(null);
+  $effect(() => {
+    const l = litLayer, r = run;
+    if (l) layer(r, l).then((d) => (lone = { of: `${r.name}/${l.key}`, d })).catch((e: Error) => (failed = e.message));
+  });
+  const much = $derived(litLayer && lone?.of === `${run.name}/${litLayer.key}` ? lone.d : null);
+  const leads = $derived(H.layers.some((l) => l.key === "lead") && shares.length > 0);
+  function light(name: string) { app.light(name); if (app.lit && key !== "lead") change(run.name, "lead"); }
+  const trees = $derived(leads ? shares.map((l) => ({ name: l.label, colour: colour(l.label) })) : []);
+  $effect(() => { if (app.lit && solo) untrack(() => { if (leads && key !== "lead" && shares.some((l) => l.label.toLowerCase() === app.lit)) change(run.name, "lead"); }); }); // chosen in the search
   const same = $derived(first?.h.layers.find((l) => l.key === key && !l.labels) ?? null);
   let others: Awaited<ReturnType<typeof layer>> | null = $state.raw(null), otherOf = $state("");
   $effect(() => {
@@ -107,7 +120,7 @@
     if (!pic || pic.width !== H.nx || pic.height !== H.ny) { pic = document.createElement("canvas"); pic.width = H.nx; pic.height = H.ny; img = new ImageData(H.nx, H.ny); }
     if (!ready) return;
     if (first && !more) return;
-    if (more) drawLess(run, more, frame, most, img!, relief); else draw(run, a, data!, frame, img!, relief);
+    if (more) drawLess(run, more, frame, most, img!, relief); else if (litLayer && much) drawLit(run, a, data!, litLayer, much, colour(litLayer.label), frame, img!, relief); else draw(run, a, data!, frame, img!, relief);
     pic.getContext("2d")!.putImageData(img!, 0, 0);
     show();
   });
@@ -250,23 +263,23 @@
   {#snippet legend()}
     <div class="key">
       <div class="row"><b>{more ? `${a.label}: left less right` : a.label}</b><span>{more ? under : spot && at ? `${at.e >= 0 && at.n >= 0 && at.e < 700 && at.n < 1300 ? toRef((at.e / 10) | 0, (at.n / 10) | 0) + ", " : ""}${spot.text}` : outside ? "Land then, not in this run" : ""}</span></div>
-      {#if a.labels}<div class="kinds">{#each a.labels as l, k (l)}<span><i style:background={a.colours![k]}></i>{l}</span>{/each}</div>
+      {#if a.labels}<div class="kinds">{#each a.labels as l, k (l)}{#if key === "lead" && trees.some((t) => t.name === l)}<button class={{ faint: litLayer && litLayer.label !== l }} aria-pressed={litLayer?.label === l} title="Pick out on the map" onclick={() => light(l.toLowerCase())}><i style:background={a.colours![k]}></i>{l}</button>{:else}<span class={{ faint: litLayer }}><i style:background={a.colours![k]}></i>{l}</span>{/if}{/each}</div>
       {:else if more}<div class="bar" style:background={DIFF}></div><div class="row"><small>Right has {fmt(most)} more</small><small>{gap === null ? "" : `On average ${signed(gap)}`}</small><small>Left has {fmt(most)} {a.unit} more</small></div><small>Grey: only one of them has land there.</small>
       {:else}<div class="bar" style:background="linear-gradient(90deg,{RAMPS[a.ramp]})"></div><div class="row"><small>{ready ? fmt(floor(a, data!), floor(a, data!) % 1 ? 1 : 0) : ""}</small><small>{a.max} {a.unit} or more</small></div>{/if}
-      {#if a.text}<small>{a.text}</small>{/if}
+      {#if litLayer}<small>{litLayer.label} wherever it stands, stronger where it has more of the ground. The rest is pale.</small>{:else if a.text}<small>{a.text}</small>{/if}
       <small>{H.credit}</small>
     </div>
   {/snippet}
   {#snippet chart()}
-    {#if shown.length}<Through years={H.years_bp} {frame} {seek} high={62} kinds={mix ? wooded : []} one={mix ? null : { of: shown[0], label: `${a.label}, ${whose}`, unit: a.unit, digits: a.digits }} />{/if}
+    {#if shown.length}<Through years={H.years_bp} {frame} {seek} high={62} kinds={mix ? wooded : []} lit={litLayer ? app.lit : null} light={leads ? light : undefined} one={mix ? null : { of: shown[0], label: `${a.label}, ${whose}`, unit: a.unit, digits: a.digits }} />{/if}
   {/snippet}
   {#if solo}
     <div class="p west">
-      <FindPlace {found} first={false} />
+      <FindPlace {found} first={false} {trees} />
       <div class="which"><select aria-label="Run" title="Which run of the country is on show" value={run.name} onchange={(e) => change(e.currentTarget.value)}>{#each list as x (x.name)}<option value={x.name}>{x.title}</option>{/each}</select><button class="b" title="About this run: its start, its seed, its settings (i)" onclick={() => nav.about(run.name)}>About</button></div>
       <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
       <p class={["faults", { all }]} title={all ? "Click to shorten" : "Click for all of it"} onclick={() => (all = !all)}><b>Known faults.</b> {faults}</p>
-      <Here {run} cell={spotCell} spot={pinned} {frame} {over} {key} {colour} {seek} choose={(k) => change(run.name, k)} close={() => pin(null)} open={can && crowned && pinned ? () => can!(Math.round(pinned!.e - 5), Math.round(pinned!.n - 5), H.years_bp[frame], toRef(Math.floor(pinned!.e / 10), Math.floor(pinned!.n / 10))) : null} />
+      <Here {run} cell={spotCell} spot={pinned} {frame} {over} {key} {colour} {seek} choose={(k) => change(run.name, k)} light={leads ? light : null} close={() => pin(null)} open={can && crowned && pinned ? () => can!(Math.round(pinned!.e - 5), Math.round(pinned!.n - 5), H.years_bp[frame], toRef(Math.floor(pinned!.e / 10), Math.floor(pinned!.n / 10))) : null} />
     </div>
     <div class="p legend under">{@render legend()}</div>
     <div class="p east">

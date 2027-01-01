@@ -4,7 +4,7 @@ import type { Atlas } from "./atlas.js";
 import { herder } from "./herder.svelte";
 import { RAMPS } from "./ramps";
 import type { Layer, World } from "./types";
-import { MONTH, rgb } from "./util";
+import { MONTH, rgb, strong } from "./util";
 
 export { RAMPS };
 export const GROUPS = ["Forest", "Ground plants", "Deer", "Storms", "Fire", "Water", "Climate", "Ground"];
@@ -94,7 +94,8 @@ function one(map: Atlas, l: Layer | null | undefined, fading: boolean) {
   if (l.key === "forest") {
     const cover = room("cover", 4 * c); // cover, height, burned
     for (let i = 0; i < c; i++) { cover[4 * i] = W.land[i] ? F.cover[i] : 0; cover[4 * i + 1] = F.height[i]; cover[4 * i + 2] = F.burned ? F.burned[i] : 0; }
-    if (map.drew !== E) { map.drew = E; map.next("uTree", 4 * nx, 4 * ny, "c", dots(W, E.share), false); }
+    const lit = app.lit === null ? -1 : W.detail.labels.indexOf(app.lit);
+    if (map.drew !== E || map.lit !== lit) { map.drew = E; map.lit = lit; map.next("uTree", 4 * nx, 4 * ny, "c", dots(W, E.share, lit), false); }
     map.next("uCover", nx, ny, "c", cover, smooth);
     if (!fading) map.fade.uCover = map.fade.uTree = 1;
     map.mode = 0;
@@ -116,8 +117,10 @@ function one(map: Atlas, l: Layer | null | undefined, fading: boolean) {
 const DEAL = [0, 9, 3, 12, 6, 15, 1, 10, 4, 13, 7, 2, 11, 5, 14, 8];
 /** The shape of each kind up close: 1 pointed, 2 low and many-stemmed, 3 thin; the rest are broad. */
 const SHAPE: Record<string, number> = { pine: 1, juniper: 1, hazel: 2, willow: 2, holly: 2, birch: 3, aspen: 3, rowan: 3 };
-/** Sixteen dots a cell, dealt out by each species' share of basal area. */
-function dots({ nx, ny, c, rgb: C, detail }: World, share: Uint8Array) {
+const GREY = [196, 197, 188];
+/** Sixteen dots a cell, dealt out by each species' share of basal area. With one species `lit` the others are grey, and it has a dot wherever it stands. */
+function dots({ nx, ny, c, rgb: C, detail }: World, share: Uint8Array, lit = -1) {
+  const own = lit < 0 ? GREY : strong(C[lit]);
   const T = C.length, out = room("dots", 64 * c);
   for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++) {
     const i = y * nx + x, turn = (x * 7 + y * 11) % 16, m = [0, 0, 0];
@@ -126,9 +129,10 @@ function dots({ nx, ny, c, rgb: C, detail }: World, share: Uint8Array) {
     for (let k = 0; k < 16; k++) {
       const want = ((k + 0.5) / 16) * all;
       while (t < T - 1 && s < want) s += share[i * T + ++t];
+      const here = lit >= 0 && (t === lit || (!k && share[i * T + lit] > 0));
       const d = (DEAL[k] + turn) % 16, o = 4 * ((y * 4 + (d >> 2)) * 4 * nx + x * 4 + (d & 3)), q = C[t];
-      for (let j = 0; j < 3; j++) out[o + j] = all ? 0.5 * q[j] + (0.5 * m[j]) / all : [150, 160, 95][j];
-      out[o + 3] = all ? 85 * (SHAPE[detail.labels[t]] ?? 0) : 0;
+      for (let j = 0; j < 3; j++) out[o + j] = lit >= 0 ? (all && here ? own[j] : GREY[j]) : all ? 0.5 * q[j] + (0.5 * m[j]) / all : [150, 160, 95][j];
+      out[o + 3] = all ? 85 * (SHAPE[detail.labels[here ? lit : t]] ?? 0) : 0;
     }
   }
   return out;

@@ -1,7 +1,7 @@
 // A finished run of the whole country, played back: two maps on one clock.
 import { ask, bin } from "./server";
 import { KINDS, LAYERS, RAMPS } from "./ramps";
-import { rgb } from "./util";
+import { rgb, strong } from "./util";
 
 export type About = { key: string; label: string; type: "u1" | "u2" | "i2"; group?: string; text?: string; none?: number; labels?: string[]; colours?: string[]; lo: number; step: number; unit: string; max: number; ramp: string; digits?: number; least?: number; still?: boolean /* one frame, of today, on the national grid */ };
 export type Head = { nx: number; ny: number; west: number; north: number; cell_m: number; title: string; credit: string; faults: string; layers: About[]; years_bp: number[]; cells: number; elevation: boolean; events: Event[]; told?: { what: string; how: string; when: string[]; by: Record<string, [number, number, number][]> } /* counted by the run's maker: mean, least and most of each layer at some dates */ };
@@ -215,6 +215,19 @@ export function draw(run: Run, a: About, data: Raw, frame: number, img: ImageDat
     if (!run.land[o + i]) { px[p + 3] = 0; continue; }
     const k = 3 * (data[d + i] + off), s = relief ? run.shade[i] : 1;
     px[p] = t[k] * s; px[p + 1] = t[k + 1] * s; px[p + 2] = t[k + 2] * s; px[p + 3] = 255;
+  }
+}
+
+/** The same picture with one tree picked out: the rest gone pale, and its own colour stronger the more of the ground is under it. */
+export function drawLit(run: Run, a: About, data: Raw, tree: About, much: Raw, colour: string, frame: number, img: ImageData, relief: boolean) {
+  const n = run.h.cells, o = frame * n, t = table(a, data), px = img.data, c = strong(rgb(colour)), per = tree.key.startsWith("crown_") ? 10000 : 100;
+  for (let i = 0; i < n; i++) {
+    const p = 4 * run.cell[i];
+    if (!run.land[o + i]) { px[p + 3] = 0; continue; }
+    const k = 3 * data[o + i], s = relief ? run.shade[i] : 1, v = much[o + i], part = v === tree.none ? 0 : (tree.lo + v * tree.step) / per;
+    const grey = 176 + 0.25 * (0.3 * t[k] + 0.6 * t[k + 1] + 0.1 * t[k + 2]), w = part < 0.005 ? 0 : 0.45 + 0.55 * Math.sqrt(Math.min(1, part));
+    for (let j = 0; j < 3; j++) px[p + j] = (grey + (c[j] - grey) * w) * s;
+    px[p + 3] = 255;
   }
 }
 
