@@ -42,6 +42,22 @@ def ground(box, cell_m: int, wold_version: str, home=HOME) -> Path:
     return out
 
 
+def heights(box, cell_m: float, home=HOME):
+    """Metres above the sea today on each cell of a box, nan at sea; None where this machine has no 50 m map or the cells do not fit it."""
+    if found("os_terrain50") is None:
+        return None
+    from wold.grid import Grid
+    from wold.sources import MissingRaw, Raw
+    from wold.sources.terrain import os_terrain50
+
+    mine = Path(home) / "raw"
+    mine.mkdir(parents=True, exist_ok=True)
+    try:
+        return os_terrain50(Raw([mine, *RAW], download=False), Grid("EPSG:27700", cell_m, *box))
+    except (MissingRaw, ValueError):
+        return None
+
+
 def _cut(box, cell_m, out: Path, home: Path):
     from wold.cut import cut
     from wold.grid import Grid
