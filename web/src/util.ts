@@ -1,5 +1,7 @@
 export const MONTH = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 export const rgb = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+/** A colour made full and dark enough to stand out on a pale map. */
+export const strong = (c: number[]) => { const m = (c[0] + c[1] + c[2]) / 3, d = c.map((v) => Math.max(0, Math.min(255, m + 2 * (v - m)))), k = Math.min(1, 105 / (0.3 * d[0] + 0.6 * d[1] + 0.1 * d[2])); return d.map((v) => v * k); };
 export const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
 export const fmt = (v: number, d = 0) => (Object.is(+v.toFixed(d), -0) ? 0 : v).toLocaleString("en-GB", { minimumFractionDigits: d, maximumFractionDigits: d });
 export const sum = (v: number[]) => v.reduce((a, b) => a + b, 0);

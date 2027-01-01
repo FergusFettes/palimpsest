@@ -12,7 +12,7 @@ export class Atlas {
   world(w: { nx: number; ny: number; cell: number; elev: Float32Array; land: Uint8Array; around?: Around; rivers?: River[]; names?: unknown[]; origin?: XY }): void;
   put(name: string, w: number, h: number, kind: string, data: ArrayBufferView, smooth: boolean): void;
   next(name: string, w: number, h: number, kind: string, data: ArrayBufferView, smooth: boolean): void;
-  made?: Parameters<Atlas["world"]>[0]; twin?: Atlas | null; drew?: unknown;
+  made?: Parameters<Atlas["world"]>[0]; twin?: Atlas | null; drew?: unknown; lit?: number;
   follow(lead: Atlas): void; leave(): void; free(): void; keep(): void;
   fit(): void; zoom(f: number, px: number, py: number): void; clamp(): void; draw(): void;
   toMap(px: number, py: number): XY; toPx(x: number, y: number): XY;
