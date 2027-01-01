@@ -23,7 +23,7 @@ WATER = ("bucket", "engine")  # weald's monthly bucket on the average year, or w
 CELLS = (100, 250, 1000)  # metres, for a place anyone picks
 MOST_CELLS, LEAST_SIDE = 40_000, 10
 SIZES["place"] = {c: f"{c} m cells" for c in CELLS}
-DEFAULTS = {"world": "island", "size": 64, "square": "", "box": [], "name": "", "start": [], "model": "light", "rules": "today", "precision": "float64", "seed": 1, "scientific": False, "exchange_years": 5, "begins": 0, "past": None, "lived": [], "grown": "", "water_steps": 0, "level_years": 0, "by_square": False, "opened": {}, "climate": {}, "drift": {}, "water": "", "weather": "", "streams": "", "ground": "", "rain": "", "deer": None, "browsing": "", "held": None, "twig_mix": 0.6, "meets": 1, "body": "working", "wolves": "middle", "floor": "", "disturbance": "reset", "starts": 1.0, "leafy": 0.2, "storm_adapt": 0.0, "stands": 1, "crowns": "", "shelter": "", "bog": "", "plants": False}
+DEFAULTS = {"world": "island", "size": 64, "square": "", "box": [], "name": "", "start": [], "model": "light", "preset": "", "rules": "today", "precision": "float64", "seed": 1, "scientific": False, "exchange_years": 5, "begins": 0, "past": None, "lived": [], "grown": "", "water_steps": 0, "level_years": 0, "by_square": False, "opened": {}, "climate": {}, "drift": {}, "water": "", "weather": "", "streams": "", "ground": "", "rain": "", "deer": None, "browsing": "", "held": None, "twig_mix": 0.6, "meets": 1, "body": "working", "wolves": "middle", "floor": "", "disturbance": "reset", "starts": 1.0, "leafy": 0.2, "storm_adapt": 0.0, "stands": 1, "crowns": "", "shelter": "", "bog": "", "plants": False}
 DISTURBANCE = ("reset", "none", "fire", "storm", "storm+fire")
 OLD = {"water": "bucket", "weather": "average", "streams": "river", "ground": "dry", "rain": "terraclimate", "deer": -1, "water_steps": 1, "level_years": 1, "body": "default", "rules": "before"}  # what a run saved without a word on them was made with
 
@@ -129,13 +129,15 @@ def settle(given: dict) -> dict:
     s["name"] = " ".join(str(s["name"]).split())[:60]
     if (s["world"] == "place") != bool(s["box"]):
         raise ValueError("a place needs a box, and only a place has one")
-    if s["world"] not in SIZES or s["size"] not in SIZES[s["world"]] or s["model"] not in ("light", "shared", "full", "height"):
+    if s["world"] not in SIZES or s["size"] not in SIZES[s["world"]] or s["model"] not in ("light", "shared", "full", "height", "boxes"):
         raise ValueError("unknown world, size or model")
     if s["world"] == "place":
         s["box"] = _box(s["box"], s["size"])
     s["start"] = [Paint.from_dict(p | {"time": 0}).as_dict() for p in s["start"]]
     if s["drift"]:
         s["drift"] = Drift.from_dict({"time": 0, "how": s["drift"]}).how
+    if s["model"] == "boxes":
+        s = _boxes(s, given)
     if s["precision"] not in ("float64", "float32"):
         raise ValueError("precision must be float64 or float32")
     if s["scientific"] and s["precision"] != "float64":
@@ -188,6 +190,23 @@ def settle(given: dict) -> dict:
     if not 1 <= s["exchange_years"] <= 100:
         raise ValueError("exchange_years must be between 1 and 100")
     return s
+
+
+def _boxes(s: dict, given: dict) -> dict:
+    """weald's preset for boxes is taken whole: nothing a world may choose beside it changes what grows."""
+    from .models.boxes import preset
+
+    if given.get("disturbance", "storm") != "storm":
+        raise ValueError("weald's box preset has storms of its own in place of clearing at random, and no fire: choose disturbance storm")
+    if s["world"] == "island" or s["water"] != "engine" or s["ground"] != "wet":
+        raise ValueError("weald's box preset needs real ground with wold's water and wet ground")
+    off = ("rules", "crowns", "shelter", "stands", "storm_adapt", "browsing", "floor", "plants", "opened", "grown", "start", "past")
+    if bad := [k for k in off if s[k] != DEFAULTS[k]]:
+        raise ValueError(f"weald's box preset is taken whole, so {', '.join(bad)} cannot be set beside it")
+    name = preset()[1]
+    if s["preset"] not in ("", name):
+        raise ValueError(f"this world grew under {s['preset']}, and weald's preset is now {name}; it can still be watched, but not gone on with")
+    return s | {"disturbance": "storm", "preset": name}
 
 
 def _opened(s: dict, given: dict) -> dict:
@@ -267,7 +286,13 @@ def build(given: dict | None = None, fresh: bool = True) -> World:
 
         water = Water(ground.root, ground.box, ground.grid.land, ground.publish()["site_fraction"], ground.classes, s["seed"], s["weather"], s["streams"], s["ground"] == "wet", s["rain"], s["begins"], s["lived"], s["water_steps"], s["level_years"], s["by_square"], ground.bog)
         s["streams"] = water.streams
-    trees = Trees(ground.classes, s["model"], int(s["exchange_years"]), s["precision"], {} if s["opened"] else s["drift"], native, water.writes if water else (), wet=s["ground"] == "wet", disturbance=s["disturbance"], storm_adapt=s["storm_adapt"], browsed=bool(s["browsing"]), past=s["past"], lit=bool(s["floor"]), stands=s["stands"], crowns=s["crowns"], shelter=s["shelter"], rules=s["rules"], pet_form="thornthwaite" if s["world"] == "island" else "runs", plants=s["plants"])
+    if s["model"] == "boxes":
+        from .models.boxes import Singles
+
+        ground.for_boxes()
+        trees = Singles(ground.classes, exchange_years=int(s["exchange_years"]), precision=s["precision"], seed=s["drift"], native=native, yearly=water.writes, wet=True)
+    else:
+        trees = Trees(ground.classes, s["model"], int(s["exchange_years"]), s["precision"], {} if s["opened"] else s["drift"], native, water.writes if water else (), wet=s["ground"] == "wet", disturbance=s["disturbance"], storm_adapt=s["storm_adapt"], browsed=bool(s["browsing"]), past=s["past"], lit=bool(s["floor"]), stands=s["stands"], crowns=s["crowns"], shelter=s["shelter"], rules=s["rules"], pet_form="thornthwaite" if s["world"] == "island" else "runs", plants=s["plants"])
     parts = [ground, trees, *([water] if water else [])]
     recorded = s["weather"] == "recorded"
     if trees.burns:

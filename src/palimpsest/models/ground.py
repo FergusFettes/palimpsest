@@ -18,7 +18,7 @@ import numpy as np
 import weald.ground.synthetic as syn
 from weald.ground.contract import CLASS_FIELDS, DEFAULT_CLASSES, SiteClass
 from weald.ground.contract import Grid as WealdGrid
-from weald.processes import water
+from weald.processes import rates, water
 from wold.engine import storm
 from wold.engine.params import VALUE
 
@@ -66,8 +66,19 @@ class GroundPart(Process):
 
     def publish(self):
         if self._made != self.values:
-            self._made, self._out = dict(self.values), self.fields() | ({"dtr": self.daily_range(), "steep": np.tan(np.radians(self.steepness()))} if "dtr" in self.writes else {})
+            self._made, self._out = dict(self.values), self.fields() | ({"dtr": self.daily_range(), "steep": np.tan(np.radians(self.steepness()))} if "dtr" in self.writes else {}) | (self.exposure() if "dams" in self.writes else {})
         return self._out
+
+    def exposure(self) -> dict:
+        """How windy each cell is (DAMS) and the share of its region's timber growth its height and aspect leave, from weald's box runs
+        (experiments/lake_district_sun.py, BoxGround), whose slope and zone are for hills in the north; ground without an aspect counts as facing north there too."""
+        z, facing = (np.nan_to_num(self.raw_tile.fields[k].astype(float)) for k in ("elevation", "aspect"))
+        return {"dams": 16.0 + (z - 400.0) / 100.0, "gyc_share": rates.worrell_share(z, 30.0, facing, 0.0, 16.0)}
+
+    def for_boxes(self):
+        """Also publish how exposed each cell is, which weald's preset for boxes asks for."""
+        self.writes += ("dams", "gyc_share")
+        self._made = None
 
     def for_fire(self):
         """Also publish what a fire needs: the range between day and night, and how steep the hillsides are, as rise over run."""
