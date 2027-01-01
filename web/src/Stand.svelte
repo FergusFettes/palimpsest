@@ -34,7 +34,7 @@
     <button class="tab" title={app.split ? "Close" : "Fold these panels away (h: both sides)"} aria-label="Fold away" onclick={() => { if (app.split) { app.table = false; app.pick = null; } else app.left = false; }}>‹</button>
   </header>
   {#if tab === "folk"}<People />{:else if tab === "sizes"}<Inside what="sizes" />{:else}
-    {#if !pick}<small class="sizeline">{W.cell_m < 1000 ? `${W.cell_m} m` : `${W.cell_m / 1000} km`} cells, trees kept by size class</small>{/if}
+    {#if !pick}<small class="sizeline">{W.cell_m < 1000 ? `${W.cell_m} m` : `${W.cell_m / 1000} km`} cells, {W.preset ? "every tree by itself" : "trees kept by size class"}</small>{#if W.preset}<small class="sizeline" id="preset" title="Weald's own settings for boxes, by name. Building: a picture, not a proof">{W.preset}, building</small>{/if}{/if}
     <div id="facts">{#each facts as [value, what], i (i)}<div><b>{value}</b><small>{what}</small></div>{/each}</div>
     <table><thead><tr><th>Species</th><th class="trend" title="Over the whole map, whatever is picked">{pick ? "Trend, whole map" : "Trend"}</th><th>m²/ha</th><th>Share</th></tr></thead>
       <tbody id="rows">

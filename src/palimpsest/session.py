@@ -120,7 +120,7 @@ class Live:
         elev = w.board.now("elevation")
         kinds = {k for p in w.parts for k in p.handles}
         knobs = [k | {"part": p.name, "value": p.values[k["key"]]} for p in w.parts for k in p.knobs]
-        return dict(kind=self.kind, plants=self.trees.plants, settings={k: v for k, v in w.settings.items() if k != "start"}, ny=g.ny, nx=g.nx, cell_m=g.cell_m, elev_max=float(elev.max()),
+        return dict(kind=self.kind, preset=self.trees.preset, plants=self.trees.plants, settings={k: v for k, v in w.settings.items() if k != "start"}, ny=g.ny, nx=g.nx, cell_m=g.cell_m, elev_max=float(elev.max()),
                     size=title(self.settings), painted=len(self.start()), notes=[n for p in w.parts for n in p.notes()],
                     can_paint=not w.scientific and any(p.paints for p in w.parts), knobs=[] if w.scientific else knobs, work_max=WORK_MAX, can_drift=not w.scientific and any(p.drifts for p in w.parts), gust_years=self.odds(), drift=self.trees.outside, usual_drift=self.trees.usual, native=self.trees.natives(),
                     tools=[dict(kind=k, min=r.min_size, max=r.max_size, per_ha=r.per_ha) for k, r in RULES.items() if k in kinds],

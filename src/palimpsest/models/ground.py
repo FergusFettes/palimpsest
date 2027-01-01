@@ -66,8 +66,18 @@ class GroundPart(Process):
 
     def publish(self):
         if self._made != self.values:
-            self._made, self._out = dict(self.values), self.fields() | ({"dtr": self.daily_range(), "steep": np.tan(np.radians(self.steepness()))} if "dtr" in self.writes else {})
+            self._made, self._out = dict(self.values), self.fields() | ({"dtr": self.daily_range(), "steep": np.tan(np.radians(self.steepness()))} if "dtr" in self.writes else {}) | (self.exposure() if "dams" in self.writes else {})
         return self._out
+
+    def exposure(self) -> dict:
+        from .boxes import exposed
+
+        return exposed(*(np.nan_to_num(self.raw_tile.fields[k].astype(float)) for k in ("elevation", "aspect")))
+
+    def for_boxes(self):
+        """Also publish how exposed each cell is, which weald's preset for boxes asks for."""
+        self.writes += ("dams", "gyc_share")
+        self._made = None
 
     def for_fire(self):
         """Also publish what a fire needs: the range between day and night, and how steep the hillsides are, as rise over run."""

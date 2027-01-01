@@ -50,7 +50,7 @@ OF_ITSELF = {"fire": "none", "storm+fire": "storm"}  # what weald clears within 
 STOPS = {"grows": ("Grows here", "#2f7d4f"), "cold": ("Too cold", "#4a7fb5"), "dry": ("Too dry", "#d9a441"), "wet": ("Too wet", "#6a5a9c"),
          "full": ("Would grow, but trees cover half the cell or more", "#9aa89a"), "seed": ("Would grow, but no seed gets here", "#c9654f"), "room": ("Would grow, and has room and seed", "#cfe0a8")}
 THERE = 0.25  # m² of trunk a hectare from which a species counts as growing in a cell
-GROUND_FIELDS = (*TREE_FIELDS, "gust", "gust_50")
+GROUND_FIELDS = (*TREE_FIELDS, "gust", "gust_50", "dams", "gyc_share")
 SHELTER = "bramble_cover"  # by stand, 0 to 1: weald may turn bites away from it
 BY_CELL = ("tas", "pr", "pet")  # by month; every other field with a third axis has the kinds of ground there
 BITES = ("browse_lost", "browsed", "est_scale")  # by species, what browsers take: growth and stems within reach, and the share of seedlings that still come through
@@ -136,6 +136,7 @@ class Trees(Process):
     handles = ("clear", "plant")
     drifts = True
     blows = True
+    preset = None  # the name of weald's own settings, where they are taken whole
 
     def __init__(self, classes, model="light", exchange_years=5, precision="float64", seed=None, native=None, yearly=(), wet=False, disturbance="reset", storm_adapt=0.0, browsed=False, past=None, lit=False, stands=1, crowns="", shelter="", rules="today", pet_form="runs", plants=False):
         """exchange_years: how often others hear of the trees, where every year is alike. Where years differ they hear each year.
@@ -189,11 +190,11 @@ class Trees(Process):
 
     def begin(self, fields):
         self.ground = BoardGround(self.grid, self.kinds, fields, self.stands, self.pet_form)
-        self.runner = make(recipe.load("forclim-like"), self.ground, dtype=self.precision, observe="stand", seed_rain=0.0, **({"chunk": 1} if self.ground.yearly else {}),
-                           dispersal="two_dt", support_m=REACH, disturbance=OF_ITSELF.get(self.disturbance, self.disturbance), **self.wind, **self.cfg)
+        self.runner = make(recipe.load("forclim-like"), self.ground, dtype=self.precision, **({"chunk": 1} if self.ground.yearly else {}),
+                           **({"observe": "stand", "seed_rain": 0.0, "dispersal": "two_dt", "support_m": REACH, "disturbance": OF_ITSELF.get(self.disturbance, self.disturbance)} | self.wind | self.cfg))
         self.taxa = list(self.runner.lib.names)
         self.native = self.native and self.native(self.taxa)
-        self.usual = drift.usual(self.taxa, "" if self.native is None else "today")
+        self.usual = self._usual()
         self.drift(self.outside or self.usual)
         self.trees = self.runner.init_state(0)
         self.acts = 0
@@ -204,6 +205,9 @@ class Trees(Process):
         self.fallen, self.years = np.zeros(self.grid.shape), 0  # stems felled by the yearly storms, over how many years
         self._look, self._told = jax.jit(self._observe), jax.jit(self._stand)
         self.seen = self._see()
+
+    def _usual(self):
+        return drift.usual(self.taxa, "" if self.native is None else "today")
 
     def natives(self) -> dict | None:
         """Share of the land where each species is native. None for a world that is nowhere."""
@@ -270,7 +274,7 @@ class Trees(Process):
         draw = np.random.SeedSequence(key).generate_state(1)[0]
         burned = np.repeat(np.asarray(event["burned"]), self.stands, 2)
         self.trees, killed = self.runner.burn(self.trees, burned, np.asarray(event["fire_intensity"]), seed=draw)
-        gone = killed.sum((0, 1, 2), dtype=float)
+        gone = self._all(killed).sum((0, 1, 2), dtype=float)
         self.ledger["burned"] += gone
         return int(gone.sum())
 
@@ -290,6 +294,14 @@ class Trees(Process):
         self.seen = self._see()
         return {"stems killed": gone}
 
+    def _all(self, stems):
+        """Stems of all the ground, from those weald counts by stand."""
+        return stems
+
+    def _patch(self, stems, draw):
+        """The other way: how many weald is to set down by stand."""
+        return stems
+
     BANDS = (0, 5, 10, 15, 20, 25, 30)  # heights in m that a storm's toll is counted by; the last is open
 
     def blow(self, how):
@@ -300,7 +312,8 @@ class Trees(Process):
             p = m.live(self.runner.params)
             h, n, _, _ = m._elements(self.trees, p)
         self.trees, gone = self.runner.blow(self.trees, how["gust"], seed=draw)
-        h, n, left = (np.asarray(v, float) for v in (h, n, self.trees["n"]))
+        gone = self._all(gone)
+        h, n, left = np.asarray(h, float), np.asarray(self._all(n), float), np.asarray(self._all(self.trees["n"]), float)
         after = self._raw_now()[..., I["ba"]].sum((2, 3))
         self.blown = np.where(before > 0, 1 - after / np.maximum(before, 1e-12), 0.0).clip(0, 1)
         self.ledger["died"] += gone.sum((0, 1, 2), dtype=float)
@@ -369,11 +382,12 @@ class Trees(Process):
         if kind == "clear":
             # Felling part of a cell thins its stands: weald has no place inside a cell to put a gap.
             self.trees, moved = self.runner.clear(self.trees, share, seed=draw, year=0)
-            book, done = "felled", 1.0
+            moved, book, done = self._all(moved), "felled", 1.0
         elif what in self.taxa:
             stand_ha = np.asarray(self.trees["frac"]) * self.grid.cell_ha
             asked = PLANTED_PER_HA * stand_ha * share[..., None]
-            self.trees, moved = self.runner.plant(self.trees, what, asked)
+            self.trees, moved = self.runner.plant(self.trees, what, self._patch(asked, draw))
+            moved = self._all(moved)
             book, done = "planted", float(moved.sum() / max(asked.sum(), 1e-9))
         else:
             raise Refused(f"cannot plant {what!r}; choose from {', '.join(self.taxa)}")
@@ -607,12 +621,16 @@ class Trees(Process):
         self.seen = self._see()
 
     def notes(self):
-        return self._opened_note() + [dict(what="Trees", status="prior", text=f"weald's trees, kept by size class: {self.cfg['n_bins']} classes of {'height' if self.runner.model.fixed_h else 'trunk'} to a species, not tree by tree. "
-                     + ("They grow by today's rules for crowns, shade, drought and sunshine. " if self.rules == "today" else "They grow by the rules from before 26 December 2026. ") + f"{self._seed_note()}"
+        return self._opened_note() + [dict(what="Trees", status="prior", text=self._kept() + f"{self._seed_note()}"
                      " Elm's and lime's seed falls some 25 m from the tree, a guess lent by ash; histories filed before 25 December 2026 had 64 m."
                      + (" Run in 32-bit numbers, for trying things." if self.precision == "float32" else "")),
                 *([dict(what="Ground plants", status="prior", text="weald's simple layer of four kinds by month, in the trees' shade. Most of its numbers are assumed. Deer let go here do not eat from it.")] if self.plants else []),
                 dict(what="Work costs", status="invented", text="Game rules. They describe nobody.")]
+
+    def _kept(self):
+        """How the trees are counted, and by which rules they grow."""
+        return (f"weald's trees, kept by size class: {self.cfg['n_bins']} classes of {'height' if self.runner.model.fixed_h else 'trunk'} to a species, not tree by tree. "
+                + ("They grow by today's rules for crowns, shade, drought and sunshine. " if self.rules == "today" else "They grow by the rules from before 26 December 2026. "))
 
     def _opened_note(self):
         o = self.opened
@@ -653,7 +671,7 @@ class Trees(Process):
         if not at.size or at.min() < 0 or at.max() >= self.grid.land.size:
             raise ValueError("no such cells")
         flat = lambda a: np.asarray(a, float).reshape(self.grid.land.size, *np.shape(a)[2:])[at]  # noqa: E731
-        frac, basal, n = flat(self.trees["frac"]), flat(self._raw_now()[..., I["ba"]]), flat(self.trees["n"])
+        frac, basal = flat(self.trees["frac"]), flat(self._raw_now()[..., I["ba"]])
         area, ha = frac.sum(0) * self.grid.cell_m**2, len(at) * self.grid.cell_ha
         water = {k: flat(self.ground.year[k]) for k in ("aet_pet_tm", "wetness") if k in self.ground.year}
         known = bool(water) and any(v.any() for v in water.values())
@@ -666,12 +684,20 @@ class Trees(Process):
             wet = {k: round(float((v[:, c] * frac[:, c]).sum() / frac[:, c].sum()), 3) for k, v in water.items()} if known else {}
             rows.append(dict(label=kind.name.replace("_", " "), bare=bool(kind.treeless), share=round(float(area[c] / ha / 1e4), 4), basal=round(float(1e4 * m2.sum() / area[c]), 2), top=top,
                              drink=wet.get("aet_pet_tm"), wet=wet.get("wetness")))
-        stems = np.zeros((len(SIZES), len(self.taxa)))
+        return dict(habitats=rows, sizes=list(SIZES), stems=np.round(self._trunks(at) / ha, 2).tolist())
+
+    def _trunks(self, at):
+        """Stems in these cells by size of trunk and species."""
+        flat = lambda a: np.asarray(a, float).reshape(self.grid.land.size, *np.shape(a)[2:])[at]  # noqa: E731
+        n, stems = flat(self.trees["n"]), np.zeros((len(SIZES), len(self.taxa)))
         for t in range(len(self.taxa)):
             here = n[:, :, t]
             thick = np.where(here > 0, flat(self.trees["d"])[:, :, t], SIZES[0]) if "d" in self.trees else np.broadcast_to(self._classes(t)[2], here.shape)
             np.add.at(stems[:, t], (np.searchsorted(SIZES, thick, side="right") - 1).ravel(), here.ravel())
-        return dict(habitats=rows, sizes=list(SIZES), stems=np.round(stems / ha, 2).tolist())
+        return stems
+
+    def _has(self, t):
+        return np.asarray(self.trees["n"])[..., t, :].any()
 
     def stops(self, species: str) -> np.ndarray:
         """What keeps a species out of each cell, as a place in STOPS; 255 where no ground could hold a tree. Told for the kind of ground that suits it best there."""
@@ -684,7 +710,7 @@ class Trees(Process):
         pick = lambda a: np.take_along_axis(a, best, -1)[..., 0]  # noqa: E731
         limits, names = self._vigour[2], list(STOPS)
         out = np.where(self.seen["cover"] >= 0.5, names.index("full"), names.index("room"))
-        if not np.asarray(self.trees["n"])[..., t, :].any():
+        if not self._has(t):
             out[self.arriving[..., t] <= 0] = names.index("seed")
         weak = np.stack([pick(limits[k][..., t]) for k in ("cold", "dry", "wet")]).argmin(0) + names.index("cold")
         out = np.where(pick(fit) < rates.STRESS_R, weak, out)

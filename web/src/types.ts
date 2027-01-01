@@ -9,7 +9,7 @@ export type Settings = { browsing?: string; floor?: string; wolves?: string; ope
 
 /** What a world says about itself when it is opened. */
 export type Head = {
-  kind: string; nx: number; ny: number; cell_m: number; packets: number; size: string; settings: Settings;
+  kind: string; preset?: string | null; nx: number; ny: number; cell_m: number; packets: number; size: string; settings: Settings;
   detail: { labels: string[]; colours: string[]; per: number };
   layers: { key: string; type: string; label: string; unit: string; per: number; max: number; group?: string; ramp?: string; none?: number; text?: string }[];
   stops?: { label: string; colour: string }[]; tools: Tool[]; choices?: { plant?: string[] }; knobs: Knob[]; notes: Note[]; habitats?: Habitat[]; names?: Record<string, string[]>;

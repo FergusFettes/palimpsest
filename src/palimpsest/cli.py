@@ -24,7 +24,7 @@ def main():
             p.add_argument("--size", type=int, default=64)
             p.add_argument("--square", default="", help="grid square for britain, like SE82")
             p.add_argument("--box", type=int, nargs=4, default=[], metavar=("WEST", "SOUTH", "EAST", "NORTH"), help="metres on the British grid, for --world place; --size is then the cell, 100, 250 or 1000")
-            p.add_argument("--model", default="light")
+            p.add_argument("--model", default="light", help="light, shared, full, height, or boxes: weald's own preset for boxes, every tree by itself")
             p.add_argument("--water", default="", choices=["engine", "bucket"], help="wold's engine year by year (usual on real ground), or weald's older monthly bucket")
             p.add_argument("--streams", default="", choices=["limited", "river"], help="streams that can run short (usual), or that lend without limit")
             p.add_argument("--ground", default="", choices=["wet", "dry"], help="wold's and weald's wet-ground rules of 23 December 2026 (usual with the engine), or the drier ones before")
@@ -36,7 +36,7 @@ def main():
             p.add_argument("--float32", action="store_true", help="faster 32-bit numbers, for trying things")
             p.add_argument("--every-species", action="store_true", help="let in seed of every species, not only those native to the place today")
             p.add_argument("--clearer", action="store_true", help="add the scripted clearer")
-            p.add_argument("--disturbance", default="reset", help="what kills whole stands: reset (weald's random one), none, fire, storm or storm+fire")
+            p.add_argument("--disturbance", default="", help="what kills whole stands: reset (weald's random one, usual but with --model boxes, which has its own storms), none, fire, storm or storm+fire")
             p.add_argument("--storm-adapt", type=float, default=0.0, help="how far trees are used to the wind of their place, 0 to 1")
             p.add_argument("--starts", type=float, default=1.0, help="fires started per 100 km2 a year, with --disturbance fire")
             p.add_argument("--scientific", action="store_true", help="refuse experiments")
@@ -73,7 +73,7 @@ def main():
     elif a.do == "record":
         from .session import Live
 
-        s = Live(dict(world=a.world, size=a.size, square=a.square, box=a.box, model=a.model, seed=a.seed, scientific=a.scientific, water=a.water, weather=a.weather, streams=a.streams, ground=a.ground, rain=a.rain, begins=a.begins, disturbance=a.disturbance, starts=a.starts, storm_adapt=a.storm_adapt, precision="float32" if a.float32 else "float64"))
+        s = Live(dict(world=a.world, size=a.size, square=a.square, box=a.box, model=a.model, seed=a.seed, scientific=a.scientific, water=a.water, weather=a.weather, streams=a.streams, ground=a.ground, rain=a.rain, begins=a.begins, disturbance=a.disturbance or ("storm" if a.model == "boxes" else "reset"), starts=a.starts, storm_adapt=a.storm_adapt, precision="float32" if a.float32 else "float64"))
         if a.every_species:
             s.act("drift", {"how": s.trees.usual | {"native": ""}})
         if a.clearer:

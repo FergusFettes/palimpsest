@@ -1,13 +1,13 @@
 # Every number and rule that is palimpsest's own
 
-Fire, native ranges, seed from outside and boxes opened from a history. Made by `palimpsest provenance` from `src/palimpsest/provenance/records.yaml` and the code; a test holds it to both. How trees grow and die, how water moves and how deer live is in the same tables of weald, wold and wights.
+Fire, native ranges, seed from outside, boxes opened from a history, and how weald's box preset is asked for. Made by `palimpsest provenance` from `src/palimpsest/provenance/records.yaml` and the code; a test holds it to both. How trees grow and die, how water moves and how deer live is in the same tables of weald, wold and wights.
 
 **Published**: as the source has it. **Adapted**: changed from the source. **Assumed**: nobody has given it, or no source was written down. None was moved to suit a record. Sources by key are in [sources.tsv](sources.tsv).
 
 |  | measured | published | adapted | assumed | all |
 |---|---|---|---|---|---|
-| rules | 0 | 3 | 6 | 6 | 15 |
-| tables | 2 | 8 | 3 | 19 | 32 |
+| rules | 0 | 3 | 7 | 7 | 17 |
+| tables | 2 | 8 | 4 | 21 | 35 |
 
 ## Rules
 
@@ -28,6 +28,8 @@ Fire, native ranges, seed from outside and boxes opened from a history. Made by 
 | seed from a wood beyond the edge | `1/2 (1 - d / sqrt(u^2 + d^2)), averaged over each cell` | adapted, read there | weald | weald's own dispersal curve added up over a half plane, so the seed is the one its trees send |  | `models.drift.beyond` |
 | seed from larger cells around | `the same curve added up over each cell of the rim, by its corners` | adapted, read there | weald | exact but for the mean over a cell, taken at four points; what lies beyond the rim is left out, under 1 part in 500 at 3 km |  | `models.drift.ring`, `models.drift._corner` |
 | a box opened from a history | `crowns of a coarse cell go to ground by area x growth there; after 150 years of growth each species is scaled to what is filed` | assumed |  | sizes and places inside a cell are the model's own, not the history's; tools/zoom_hold.py tries whether the box then holds |  | `models.zoom.share_out`, `models.zoom.back_to`, `models.zoom.begin` |
+| how exposed a cell is, for weald's box preset | `DAMS = 16 + (height - 400) / 100; growth left = weald's worrell_share(height, topex 30, aspect), zone 16` | adapted, read there | weald | as weald's own box runs work it out (experiments/lake_district_sun.py); slope and zone are for northern hills, used in the lowlands too | 16.0 DAMS and zone; 400.0 m; 30.0 topex | `models.boxes.exposed` |
+| trees set down by the patch | `stems of the ground / ground a patch speaks for, to whole trees by chance` | assumed |  | right on average; the numbers are a seed for the draw | 20270101 seed | `models.boxes.Singles._patch` |
 
 ## Numbers and tables
 
@@ -65,3 +67,6 @@ Fire, native ranges, seed from outside and boxes opened from a history. Made by 
 | `models.zoom.MOST` | most a species' stems are scaled up at once | 8.0 | assumed |  |
 | `models.zoom.RIM` | coarse cells around a box that send seed | 3 | assumed |  |
 | `models.zoom.ANY` | m; cells a box is read in where it does not follow the squares of its history | 1000 | assumed |  |
+| `models.boxes.ENDS` | the ends weald's box preset makes a run name: its main case for young trees, and the two its own box runs name | in the code | adapted, read there | weald |
+| `models.boxes.FROM_OUTSIDE` | share of a ripe wood's seed that comes in everywhere, as in weald's box runs | 0.05 | assumed, read there | weald |
+| `models.boxes.MOST_CELLS` | cells, so that the trees fit in memory | 2500 | assumed |  |

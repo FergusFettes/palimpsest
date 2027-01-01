@@ -51,7 +51,7 @@ class Storm(Process):
 
     def notes(self):
         return [dict(what="Storms", status="prior", text="One storm a year, the same one over the whole map. Gusts follow the UK wind map and three weather stations (wold). Ridges and summits get more, by the shape of the land; that rule passed on German hills and is untried on British ones. "
-                     "Which trees fall follows weald: the wind's load on the crown, less what taller neighbours shelter, against the roots' hold. Which species fall first is not to be trusted yet.")]
+                     "Which trees fall follows weald: the wind's load on the crown, less what taller neighbours shelter, against the roots' hold. Since weald mended a load counted twice (29 December 2026) its storms fell very little: on our test island none at 35 m/s, 1 in 100 of those 15 to 20 m tall at 55. Which species fall first is not to be trusted yet.")]
 
     def look(self) -> list:
         return [dict(key="gust", group="Storms", label="Strongest gust of the year", type="ramp", ramp="wind", status="modelled", unit="m/s", per=0.25, max=60, text="Over open ground. The harder it blows and the more slender the tree, the likelier it falls; short trees stand."),

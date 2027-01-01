@@ -118,6 +118,22 @@ rules:
     cite: []
     read: none
     how: sizes and places inside a cell are the model's own, not the history's; tools/zoom_hold.py tries whether the box then holds
+  how exposed a cell is, for weald's box preset:
+    code: [models.boxes.exposed]
+    equation: 'DAMS = 16 + (height - 400) / 100; growth left = weald''s worrell_share(height, topex 30, aspect), zone 16'
+    status: adapted
+    cite: [weald]
+    read: source
+    how: as weald's own box runs work it out (experiments/lake_district_sun.py); slope and zone are for northern hills, used in the lowlands too
+    numbers: {16.0: DAMS and zone, 400.0: m, 30.0: topex}
+  trees set down by the patch:
+    code: [models.boxes.Singles._patch]
+    equation: 'stems of the ground / ground a patch speaks for, to whole trees by chance'
+    status: prior
+    cite: []
+    read: none
+    how: right on average; the numbers are a seed for the draw
+    numbers: {20270101: seed}
 tables:
   models.fire.C3: {what: 'pine: a, b, c of the speed (FBP table 6, C-3)', status: published, cite: [fbp1992], read: source}
   models.fire.D1: {what: 'bare broadleaves: a, b, c of the speed (FBP table 6, D-1)', status: published, cite: [fbp1992], read: source}
@@ -151,7 +167,11 @@ tables:
   models.zoom.MOST: {what: 'most a species'' stems are scaled up at once', status: prior, cite: [], read: none}
   models.zoom.RIM: {what: coarse cells around a box that send seed, status: prior, cite: [], read: none}
   models.zoom.ANY: {what: 'm; cells a box is read in where it does not follow the squares of its history', status: prior, cite: [], read: none}
+  models.boxes.ENDS: {what: 'the ends weald''s box preset makes a run name: its main case for young trees, and the two its own box runs name', status: adapted, cite: [weald], read: source}
+  models.boxes.FROM_OUTSIDE: {what: 'share of a ripe wood''s seed that comes in everywhere, as in weald''s box runs', status: prior, cite: [weald], read: source}
+  models.boxes.MOST_CELLS: {what: 'cells, so that the trees fit in memory', status: prior, cite: [], read: none}
 constants: {default_read: {}}
 implied: {}
-plumbing: [models.fire.Fire.__init__, models.fire.Fire.start, models.fire.Fire._clear, models.fire.Fire.begin, models.fire.Fire.light, models.fire.Fire.publish, models.fire.Fire.turn, models.fire.Fire.state,
+plumbing: [models.boxes.preset, models.boxes.Singles._usual, models.boxes.Singles.begin, models.boxes.Singles.detail, models.boxes.Singles.load, models.boxes.Singles.notes, models.boxes.Singles.run, models.boxes.Singles.state,
+           models.fire.Fire.__init__, models.fire.Fire.start, models.fire.Fire._clear, models.fire.Fire.begin, models.fire.Fire.light, models.fire.Fire.publish, models.fire.Fire.turn, models.fire.Fire.state,
            models.fire.Fire.load, models.fire.Fire.notes, models.fire.Fire.look, models.fire.Fire.pixels, models.fire.Fire.film, models.zoom.step, models.zoom.crowns, models.zoom.seed_around, models.zoom.void]

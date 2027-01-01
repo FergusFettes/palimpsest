@@ -15,7 +15,7 @@
 
   type Num = { name: string; value: number; what: string; unit: string; kind: string; who: string; note: string };
   type Part = Box & { life: string; text: string; note: string; math: string; faults: string; numbers: Num[]; charts: Plotted[] };
-  type Told = { name: string; latin: string; many: string; line: string; old: boolean; parts: Part[]; never: string[]; off: { title: string; text: string }[]; tests: { title?: string; heads?: string[]; text: string; rows: string[][]; after: string }; kinds: Record<string, number>; icon?: string; where?: string; flag?: string; label?: string; scale?: [string, string]; note?: string };
+  type Told = { name: string; latin: string; many: string; line: string; old: boolean | "single"; parts: Part[]; never: string[]; off: { title: string; text: string }[]; tests: { title?: string; heads?: string[]; text: string; rows: string[][]; after: string }; kinds: Record<string, number>; icon?: string; where?: string; flag?: string; label?: string; scale?: [string, string]; note?: string };
   let { who }: { who: string } = $props();
   const KINDS: Record<string, [string, string, string]> = {
     counted: ["#1f5a4c", "Counted", "someone measured it, in the field or in a trial"], model: ["#7a93a0", "Another model's", "taken over from another forest model"],
@@ -51,7 +51,7 @@
       <div class="told">
         <p class="lead">{p.line}</p>
         {#if p.flag}<p class="flag">{p.flag}</p>{/if}
-        {#if p.old}<p class="flag">This world runs weald's older growth rules. Its heights and shade follow other sums than those told here.</p>{/if}
+        {#if p.old === "single"}<p class="flag">This world runs weald's box preset, whose young trees enter, grow and die by other rules. What is told here is the ordinary choice.</p>{:else if p.old}<p class="flag">This world runs weald's older growth rules. Its heights and shade follow other sums than those told here.</p>{/if}
         <figure>
           <div class="mix">{#each Object.entries(p.kinds) as [k, n] (k)}{#if n}<i style:flex={n} style:background={KINDS[k][0]} title="{n} {KINDS[k][1].toLowerCase()}"></i>{/if}{/each}</div>
           <figcaption><b>{count} numbers make ours.</b>{#each Object.entries(p.kinds) as [k, n] (k)}{#if n}<span title={cap(KINDS[k][2])}><i style:background={KINDS[k][0]}></i>{n} {KINDS[k][1].toLowerCase()}</span>{/if}{/each}</figcaption>

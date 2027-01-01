@@ -38,12 +38,12 @@ def test_a_storm_fells_by_the_gust_and_is_replayed(tmp_path):
         assert np.asarray(t.trees["n"]).sum() == stems - did["stems felled"] == stems - (t.ledger["died"].sum() - died)
         return w, did
 
-    still, mild, hard = blow(0)[1], blow(35)[1], blow(50)[1]
+    still, mild, hard = blow(0)[1], blow(60)[1], blow(75)[1]  # weald 8539890 halved a load counted twice: 35 and 50 m/s did this before
     assert still["stems felled"] == 0 and 0 < mild["basal area felled %"] < hard["basal area felled %"]
     part = {b["above"]: b["fell"] / b["stood"] for b in hard["by height"] if b["stood"]}
     assert part[0] == 0 and max(part.values()) > 0.1
 
-    w, _ = blow(50)
+    w, _ = blow(75)
     w.advance(65 * YEAR)
     w.save(tmp_path / "after")
     assert load(tmp_path / "after").digest() == w.digest() and replay(tmp_path / "after")[1]

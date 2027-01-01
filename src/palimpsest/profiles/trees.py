@@ -66,9 +66,11 @@ def world(settings: dict | None = None) -> dict:
     from ..models.trees import MODELS, RULES
 
     s = {k: (settings or {}).get(k, DEFAULTS[k]) for k in ("world", "model", "rules", "ground", "disturbance", "browsing", "storm_adapt")}
+    single = s["model"] == "boxes"  # its pages tell the newest rules they know, and say that the world has others
+    s |= {"model": "light"} if single else {}
     if s["model"] not in MODELS or s["rules"] not in RULES or s["disturbance"] not in DISTURBANCE or s["ground"] not in ("", "wet", "dry") or s["browsing"] not in ("", "scottish", "hainich"):
         raise ValueError("no such trees")
-    return s | {"storm_adapt": float(s["storm_adapt"])} | ({"rules": "before"} if s["model"] == "height" else {})
+    return s | {"single": single, "storm_adapt": float(s["storm_adapt"])} | ({"rules": "before"} if s["model"] == "height" else {})
 
 
 @lru_cache(4)
@@ -256,7 +258,7 @@ def tree(name: str, settings: dict | None = None) -> dict:
         off = max(values[k] / real, real / max(values[k], 1e-9))
         rows.append([what, _short(round(values[k], 1)), said[0] if said else _short(real), unit, who, "hit" if off <= 1.25 else "near" if off <= 2 else "miss"])
     return {
-        "name": page["name"], "latin": page["latin"], "many": page["words"]["many"], "line": page["line"], "tree": name, "old": s["model"] == "height", "parts": parts, "never": page["never"], "off": [{"title": k, "text": v} for k, v in page["skipped"].items()],
+        "name": page["name"], "latin": page["latin"], "many": page["words"]["many"], "line": page["line"], "tree": name, "old": "single" if s["single"] else s["model"] == "height", "parts": parts, "never": page["never"], "off": [{"title": k, "text": v} for k, v in page["skipped"].items()],
         "tests": page["tests"] | {"rows": rows}, "kinds": {k: sum(v == k for v in kinds.values()) for k in MARKS}, "settings": s,
     }  # fmt: skip
 

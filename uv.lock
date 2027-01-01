@@ -559,7 +559,7 @@ dev = [
 requires-dist = [
     { name = "numpy", specifier = ">=2.5.5" },
     { name = "pyyaml", specifier = ">=6.0.5" },
-    { name = "weald", git = "https://github.com/FergusFettes/weald?rev=94a7885a36b5b202ef6c35477204d47ac8d44a1d" },
+    { name = "weald", git = "https://github.com/FergusFettes/weald?rev=974b938f8062c94ac40982d67124fc827eb35d34" },
     { name = "wights", marker = "extra == 'deer'", git = "https://github.com/FergusFettes/wights?rev=2d8adf9bf5ea334f33572c7036de1aa5638ea3cc" },
     { name = "wold-ground", specifier = ">=0.1.0" },
 ]
@@ -1156,7 +1156,7 @@ wheels = [
 [[package]]
 name = "weald"
 version = "0.1.0"
-source = { git = "https://github.com/FergusFettes/weald?rev=94a7885a36b5b202ef6c35477204d47ac8d44a1d#94a7885a36b5b202ef6c35477204d47ac8d44a1d" }
+source = { git = "https://github.com/FergusFettes/weald?rev=974b938f8062c94ac40982d67124fc827eb35d34#974b938f8062c94ac40982d67124fc827eb35d34" }
 dependencies = [
     { name = "jax" },
     { name = "numpy" },
