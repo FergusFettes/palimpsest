@@ -51,7 +51,7 @@
       <div class="told">
         <p class="lead">{p.line}</p>
         {#if p.flag}<p class="flag">{p.flag}</p>{/if}
-        {#if p.old}<p class="flag">This world runs weald's older growth rules. Its heights and shade follow other sums than those told here.</p>{/if}
+        {#if p.old === "single"}<p class="flag">This world runs weald's box preset, whose young trees enter, grow and die by other rules. What is told here is the ordinary choice.</p>{:else if p.old}<p class="flag">This world runs weald's older growth rules. Its heights and shade follow other sums than those told here.</p>{/if}
         <figure>
           <div class="mix">{#each Object.entries(p.kinds) as [k, n] (k)}{#if n}<i style:flex={n} style:background={KINDS[k][0]} title="{n} {KINDS[k][1].toLowerCase()}"></i>{/if}{/each}</div>
           <figcaption><b>{count} numbers make ours.</b>{#each Object.entries(p.kinds) as [k, n] (k)}{#if n}<span title={cap(KINDS[k][2])}><i style:background={KINDS[k][0]}></i>{n} {KINDS[k][1].toLowerCase()}</span>{/if}{/each}</figcaption>

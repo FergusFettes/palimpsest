@@ -94,6 +94,10 @@ gains 100 a year and can hold 2000. A player on the page has no limit until they
 
 **Runs saved before 24 December 2026** can be watched, not carried on: weather and water were not yet a part of their own.
 
+**Weald's box preset.** Off unless chosen as *Every tree by itself* (`--model boxes`). It runs the settings weald uses for its own boxes of Britain, taken from `weald.run.boxes` and named with their hash on the page,
+with the middle numbers for young trees. Every tree is kept, so it is slow: 1 km² of 100 m cells is comfortable, and 2,500 cells is the most. It needs real ground. `tools/forest.sh wicken` (or `lakes`) makes one and opens it. A picture, not a proof:
+cells, weather and edges differ from weald's runs, so its woods do not equal weald's tables.
+
 **Bare squares.** weald clears each stand once in 300 years on average, all at once, for storms and fire. A stand here is one habitat in one cell, so at 100 m a hole is
 up to a hectare with straight sides. The page blends dots across cell edges; *Show cells* turns that off.
 

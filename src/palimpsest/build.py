@@ -194,6 +194,7 @@ def settle(given: dict) -> dict:
 
 def _boxes(s: dict, given: dict) -> dict:
     """weald's preset for boxes is taken whole: nothing a world may choose beside it changes what grows."""
+    from .models.boxes import MOST_CELLS as MOST
     from .models.boxes import preset
 
     if given.get("disturbance", "storm") != "storm":
@@ -203,6 +204,9 @@ def _boxes(s: dict, given: dict) -> dict:
     off = ("rules", "crowns", "shelter", "stands", "storm_adapt", "browsing", "floor", "plants", "opened", "grown", "start", "past")
     if bad := [k for k in off if s[k] != DEFAULTS[k]]:
         raise ValueError(f"weald's box preset is taken whole, so {', '.join(bad)} cannot be set beside it")
+    cells = (s["box"][2] - s["box"][0]) * (s["box"][3] - s["box"][1]) // s["size"] ** 2 if s["box"] else (10_000 // s["size"]) ** 2 if s["world"].endswith("_fine") else s["size"] ** 2
+    if cells > MOST:
+        raise ValueError(f"that box has {cells:,} cells, and with every tree by itself the most is {MOST:,}")
     name = preset()[1]
     if s["preset"] not in ("", name):
         raise ValueError(f"this world grew under {s['preset']}, and weald's preset is now {name}; it can still be watched, but not gone on with")

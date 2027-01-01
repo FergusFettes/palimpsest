@@ -13,12 +13,19 @@ from .trees import SIZES, Trees
 
 ENDS = {"young_end": "middle", "seedling_end": "hill", "bog": "thin"}  # the preset has no default: weald's own main case for young trees, and the two its box runs of today's map name (weald experiments/sun_boxes.py)
 FROM_OUTSIDE = 0.05  # of the seed a ripe wood of each kind drops, everywhere: weald's box runs (experiments/lake_district_sun.py, EXT_SEED_SHARE)
+MOST_CELLS = 2500  # some 800 MB of trees; ours
 EXPOSED = ("dams", "gyc_share")
 
 
 def preset(pet_form="runs"):
     """weald's settings for a box, and its one-line name with the hash."""
     return boxes(**ENDS, drought_slopes=pet_form, seed_rain=0.0, observe="stand", fit_slots=True)
+
+
+def exposed(height, facing) -> dict:
+    """How windy each cell is (DAMS) and the share of its region's timber growth its height (m) and aspect (degrees) leave, as weald's box runs work them out
+    (experiments/lake_district_sun.py, BoxGround). Slope and zone are for hills in the north; ground without an aspect counts as facing north, there too."""
+    return {"dams": 16.0 + (height - 400.0) / 100.0, "gyc_share": rates.worrell_share(height, 30.0, facing, 0.0, 16.0)}
 
 
 class Singles(Trees):
