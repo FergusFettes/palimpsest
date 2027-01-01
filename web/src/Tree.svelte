@@ -15,7 +15,7 @@
 
   type Num = { name: string; value: number; what: string; unit: string; kind: string; who: string; note: string };
   type Part = Box & { life: string; text: string; note: string; math: string; faults: string; numbers: Num[]; charts: Plotted[] };
-  type Told = { name: string; latin: string; many: string; line: string; old: boolean; parts: Part[]; never: string[]; off: { title: string; text: string }[]; tests: { title?: string; heads?: string[]; text: string; rows: string[][]; after: string }; kinds: Record<string, number>; icon?: string; where?: string; flag?: string; label?: string; scale?: [string, string]; note?: string };
+  type Told = { name: string; latin: string; many: string; line: string; old: boolean | "single"; parts: Part[]; never: string[]; off: { title: string; text: string }[]; tests: { title?: string; heads?: string[]; text: string; rows: string[][]; after: string }; kinds: Record<string, number>; icon?: string; where?: string; flag?: string; label?: string; scale?: [string, string]; note?: string };
   let { who }: { who: string } = $props();
   const KINDS: Record<string, [string, string, string]> = {
     counted: ["#1f5a4c", "Counted", "someone measured it, in the field or in a trial"], model: ["#7a93a0", "Another model's", "taken over from another forest model"],
